@@ -1,9 +1,11 @@
 """Abertura de arquivos do catálogo: tipos, filtros, busca sem acento e exportação."""
+import duckdb
 import pytest
 from openpyxl import load_workbook
 
 from central import config, consulta
-from central.deposito import csv_para_parquet, salvar_json
+from central.deposito import csv_para_parquet, gravar, salvar_json
+from central.rede import FalhaRede
 
 CSV = """codigo;nome;valor;data;nota
 007;São José;1.234,50;01/12/2026;=1+1
@@ -64,6 +66,19 @@ def test_paginas_nao_repetem_linhas_empatadas():
 def test_filtro_invalido_explica(arquivo, filtro):
     with pytest.raises(consulta.NaoAbre):
         consulta.ver(arquivo, [filtro])
+
+
+def test_arquivo_vazio_nao_toma_o_lugar_do_bom(tmp_path):
+    bom, vazio = config.CACHE / "bom.parquet", tmp_path / "vazio.csv"
+    gravar("select 1 x", bom)
+    with pytest.raises(ValueError, match="veio sem linhas"):
+        gravar("select 1 x where false", bom)
+    vazio.write_text("a;b\n", "utf-8")
+    with pytest.raises(FalhaRede, match="o arquivo veio sem linhas"):
+        csv_para_parquet(vazio, bom)
+    with pytest.raises(duckdb.Error):
+        gravar("select nada", bom)
+    assert duckdb.read_parquet(str(bom)).fetchall() == [(1,)] and [a.name for a in config.CACHE.iterdir()] == ["bom.parquet"]
 
 
 def test_exportar_csv_e_excel(arquivo):

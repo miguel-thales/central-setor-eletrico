@@ -1,7 +1,7 @@
 """Rotina de atualização: uma por vez, uma fonte fora do ar não derruba as outras."""
 import os
 import time
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 
 import pytest
 
@@ -58,6 +58,16 @@ def test_catalogo_da_ccee_so_e_relido_depois_de_seis_horas(monkeypatch, idade, c
     monkeypatch.setattr(ccee, "sincronizar", lambda *a, **k: Relatorio("ccee"))
     ccee.atualizar()
     assert len(pedidos) == chamadas
+
+
+@pytest.mark.parametrize("hoje, recentes", [(date(2026, 12, 27), {"pld_horario_2027"}), (date(2027, 1, 3), {"pld_horario_2026", "pld_horario_2027"}), (date(2027, 2, 1), {"pld_horario_2027"})])
+def test_em_janeiro_o_pld_do_ano_que_acabou_ainda_se_confere(hoje, recentes):
+    salvar_json(config.ESTADO / "catalogo_ccee.json", {"obtido": "2026-12-27T00:00:00", "conjuntos": [
+        {"id": "pld_horario", "titulo": "", "descricao": "", "tags": [], "modificado": "",
+         "recursos": [{"id": str(a), "nome": f"PLD_HORARIO_{a}", "formato": "CSV", "url": f"https://x/{a}", "modificado": ""} for a in (2025, 2026, 2027)]}]})
+    lista, avisos = ccee.remotos(hoje)
+    assert {r.destino.split("/")[1].removesuffix(".parquet") for r in lista if r.recente} == recentes and len(lista) == 3
+    assert avisos == ["mre_mensal: sem arquivos no catálogo"]
 
 
 def _catalogo_ons(*urls):

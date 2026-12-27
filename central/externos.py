@@ -146,6 +146,4 @@ def _importar(a, destino) -> None:
             ).fetchone()
             if r[0]:
                 raise ValueError(f"coluna “{v}”: {r[0]} valor(es) que não são número, por exemplo “{r[1]}”")
-        n = gravar(f"select {data} data, {local} dim, {campos} from {csv} group by all order by dim, data", destino, c)
-    if not n:
-        raise ValueError("arquivo sem linhas")
+        gravar(f"select {data} data, {local} dim, {campos} from {csv} group by all order by dim, data", destino, c)

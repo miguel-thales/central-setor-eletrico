@@ -22,6 +22,15 @@ MARCA = ".copia-da-central"
 DIAS_FINOS = 366    # séries horárias e semi-horárias: só o fim, para a cópia continuar leve
 JANELAS = (3, 6, 12, 24)  # meses comparados que a página de anos parecidos oferece
 FORA = {"reservatorio.diario"}  # fora do explorador, por ser grande demais; a página de hidrologia mostra cada reservatório
+ESSENCIAIS = ("resumo", "series")  # sem estas a cópia não sai: melhor o site de duas horas atrás do que um quebrado
+LICENCAS = """Os arquivos desta pasta foram calculados a partir de dados abertos.
+
+decisoes, tarifas, expansao, leiloes e serie/bandeira.mensal vêm dos dados abertos da ANEEL (https://dadosabertos.aneel.gov.br),
+disponíveis sob a Open Database License (ODbL): https://opendatacommons.org/licenses/odbl/1-0/. Estes arquivos seguem a mesma licença.
+
+Os demais vêm de ONS e CCEE (Creative Commons Atribuição), NOAA (domínio público), ECMWF, Copernicus, CHIRPS e UNIFEI.
+Os créditos completos estão na página Fontes.
+"""
 
 
 def _codigo() -> str | None:
@@ -118,20 +127,25 @@ def exportar(pasta: str, aviso=print) -> Path:
         raise RuntimeError("web/index.html mudou: não achei onde marcar o modo de leitura")
     (destino / "index.html").write_text(html, "utf-8", newline="\n")
 
-    todas, total = rotas(), 0
+    todas, fora, total = rotas(), [], 0
+    todas["situacao"] = lambda s=todas.pop("situacao"): s() | {"fora": fora}  # por último, para dizer o que faltou
     for i, (caminho, produzir) in enumerate(todas.items(), 1):
         alvo = destino / "dados" / f"{caminho}.json"
         alvo.parent.mkdir(parents=True, exist_ok=True)
         try:
             corpo = texto_json(produzir())
         except (FileNotFoundError, ValueError) as e:  # fonte que ainda não respondeu: a cópia sai sem esta parte
+            if caminho in (*ESSENCIAIS, "situacao"):
+                raise
             aviso(f"Fora da cópia: {caminho}. {e}")
+            fora.append(caminho)
             continue
         json.loads(corpo)
         alvo.write_bytes(corpo)
         total += len(corpo)
         if i % 50 == 0:
             aviso(f"{i} de {len(todas)} arquivos")
-    aviso(f"Cópia pronta em {destino}: {len(todas)} arquivos de dados, {total / 1e6:.0f} MB.")
+    (destino / "dados" / "LICENCAS.txt").write_text(LICENCAS, "utf-8", newline="\n")
+    aviso(f"Cópia pronta em {destino}: {len(todas) - len(fora)} arquivos de dados, {total / 1e6:.0f} MB.")
     aviso("Publique a pasta em um servidor de páginas. Aberto direto do disco, o navegador bloqueia a leitura dos dados.")
     return destino

@@ -165,9 +165,10 @@ def situacao() -> dict:
     for d in series.descrever():
         fim = date.fromisoformat(d["fim"][:10])
         prazo = _PRAZO_SERIE.get(d["id"], _PRAZO.get(d["frequencia"], 45))
+        atraso = max(0, (hoje - fim).days - prazo) if d["fonte"] != "Interno" else 0  # dias além do prazo
         itens.append({
             "id": d["id"], "nome": d["nome"], "fonte": d["fonte"], "inicio": d["inicio"], "fim": d["fim"],
-            "linhas": d["linhas"], "atrasada": d["fonte"] != "Interno" and hoje - fim > timedelta(days=prazo),
+            "linhas": d["linhas"], "atrasada": atraso > 0, "atraso": atraso,
         })
     return {
         "agora": datetime.now().isoformat(timespec="seconds"), "fontes": fontes, "series": itens,

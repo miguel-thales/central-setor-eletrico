@@ -7,7 +7,7 @@ espera entre chamadas e para no primeiro bloqueio (ver rede.py).
 from __future__ import annotations
 
 import re
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 
 from .. import catalogo, config
 from ..deposito import Relatorio, Remoto, sincronizar
@@ -21,17 +21,18 @@ CONJUNTOS = {
 CATALOGO_VALE = timedelta(hours=6)  # os endereços dos arquivos quase não mudam, e o catálogo custa três chamadas
 
 
-def remotos() -> tuple[list[Remoto], list[str]]:
-    saida, avisos = [], []
+def remotos(hoje: date | None = None) -> tuple[list[Remoto], list[str]]:
+    """Só o arquivo mais novo se confere sempre; em janeiro, também o do ano que acabou, até ele se fechar."""
+    saida, avisos, quantos = [], [], 2 if (hoje or date.today()).month == 1 else 1
     for conjunto, chave in CONJUNTOS.items():
         c = catalogo.conjunto("ccee", conjunto)
         recursos = [r for r in (c or {}).get("recursos", []) if r["formato"] == "CSV"]
         if not recursos:
             avisos.append(f"{conjunto}: sem arquivos no catálogo")
-        ultimo = max((r["nome"] for r in recursos), default="")
+        novos = sorted({r["nome"] for r in recursos})[-quantos:]
         for r in sorted(recursos, key=lambda r: r["nome"], reverse=True):
             nome = re.sub(r"\W+", "_", r["nome"].casefold()).strip("_")
-            saida.append(Remoto(r["url"], f"{chave}/{nome}.parquet", recente=r["nome"] == ultimo, csv=True))
+            saida.append(Remoto(r["url"], f"{chave}/{nome}.parquet", recente=r["nome"] in novos, csv=True))
     return saida, avisos
 
 

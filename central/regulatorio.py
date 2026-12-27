@@ -145,8 +145,7 @@ def construir(aviso=lambda _: None) -> dict[str, str]:
             continue
         aviso(f"Montando tabela {nome}")
         try:
-            if not gravar(sql(), arquivo(nome)):
-                raise ValueError("a consulta não devolveu linhas")
+            gravar(sql(), arquivo(nome))
             marcas[nome] = nova
         except Exception as e:
             erros[nome] = f"{type(e).__name__}: {e}"[:300]

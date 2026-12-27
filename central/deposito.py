@@ -40,19 +40,24 @@ def ler_parquet(arquivos: Iterable[Path]) -> str:
 
 
 def gravar(sql: str, destino: Path, c: duckdb.DuckDBPyConnection | None = None) -> int:
-    """Grava o resultado do SELECT em Parquet, trocando o arquivo só no fim."""
+    """Grava o resultado do SELECT em Parquet, trocando o arquivo só no fim. Sem nenhuma linha sobe erro, e o arquivo anterior continua valendo."""
     destino.parent.mkdir(parents=True, exist_ok=True)
     parcial = destino.with_name(f"{destino.name}.{os.getpid()}.parte")
     alvo = str(parcial).replace("\\", "/").replace("'", "''")
     propria = c is None
     c = c or con()
     try:
-        c.execute(f"copy ({sql}) to '{alvo}' (format parquet, compression zstd)")
-        n = c.execute(f"select count(*) from read_parquet('{alvo}')").fetchone()[0]
+        try:
+            c.execute(f"copy ({sql}) to '{alvo}' (format parquet, compression zstd)")
+            n = c.execute(f"select count(*) from read_parquet('{alvo}')").fetchone()[0]
+        finally:
+            if propria:
+                c.close()
+        if not n:
+            raise ValueError("veio sem linhas")
+        trocar(parcial, destino)
     finally:
-        if propria:
-            c.close()
-    trocar(parcial, destino)
+        parcial.unlink(missing_ok=True)
     return n
 
 
@@ -80,14 +85,17 @@ def csv_para_parquet(origem: Path, destino: Path) -> int:
         origem = origem.with_suffix(".utf8.csv")
         origem.write_text(texto, "utf-8", newline="")
     caminho = str(origem).replace("\\", "/").replace("'", "''")
-    n = gravar(
-        f"select * from read_csv('{caminho}', delim='{sep}', quote='\"', escape='\"', header=true, "
-        "all_varchar=true, null_padding=true, strict_mode=false, max_line_size=20000000)",
-        destino,
-    )
-    if origem.suffixes[-2:] == [".utf8", ".csv"]:
-        origem.unlink()
-    return n
+    try:
+        return gravar(
+            f"select * from read_csv('{caminho}', delim='{sep}', quote='\"', escape='\"', header=true, "
+            "all_varchar=true, null_padding=true, strict_mode=false, max_line_size=20000000)",
+            destino,
+        )
+    except ValueError as e:
+        raise FalhaRede(f"o arquivo {e}") from None
+    finally:
+        if origem.suffixes[-2:] == [".utf8", ".csv"]:
+            origem.unlink()
 
 
 # ---------------------------------------------------------------- manifesto

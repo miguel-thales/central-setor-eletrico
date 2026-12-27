@@ -38,7 +38,8 @@ const link = (href, texto) => h('a', { href, target: '_blank', rel: 'noopener' }
 const CCBY = () => link('https://creativecommons.org/licenses/by/4.0/', 'CC BY 4.0');
 /** De quem é cada dado e o que a licença pede que se diga. */
 const creditos = () => secao('Créditos e licenças', 'A central transforma os dados: soma, calcula médias por bacia e período, compara com referências.', h('dl', { class: 'ficha' }, [
-  ['ONS, CCEE e ANEEL', ['Dados abertos. A licença de cada conjunto aparece no ', h('a', { href: '#catalogo' }, 'Catálogo'), '.']],
+  ['ONS e CCEE', ['Dados abertos em Creative Commons Atribuição, modificados. A licença de cada conjunto aparece no ', h('a', { href: '#catalogo' }, 'Catálogo'), '.']],
+  ['ANEEL', ['Decisões, expansão, leilões, tarifas e bandeiras. Contém informação dos ', link('https://dadosabertos.aneel.gov.br', 'dados abertos da ANEEL'), ', disponíveis sob a ', link('https://opendatacommons.org/licenses/odbl/1-0/', 'Open Database License (ODbL)'), '. Os arquivos deste site feitos com eles seguem a mesma licença.']],
   ['NOAA', 'Índices climáticos, previsão GEFS e chuva por dia. Domínio público.'],
   ['ECMWF', ['Previsão para 15 dias. Copyright © European Centre for Medium-Range Weather Forecasts, ', link('https://www.ecmwf.int', 'www.ecmwf.int'), ', ', CCBY(), ', modificada. O ECMWF não responde por erro ou omissão nos dados.']],
   ['Copernicus', 'Previsão sazonal dos modelos europeus. Contém informação modificada do Copernicus Climate Change Service; nem a Comissão Europeia nem o ECMWF respondem pelo uso feito aqui.'],

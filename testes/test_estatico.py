@@ -13,6 +13,10 @@ def poucas(monkeypatch):
     monkeypatch.setattr(estatico, "rotas", lambda: {"situacao": estatico._situacao, "serie/a/b": lambda: {"x": [1, float("nan")]}})
 
 
+def falta():
+    raise FileNotFoundError("Ainda sem dados: RONI (NOAA).")
+
+
 def test_grava_e_regrava(tmp_path, poucas):
     alvo = tmp_path / "copia"
     estatico.exportar(str(alvo), lambda m: None)
@@ -21,17 +25,23 @@ def test_grava_e_regrava(tmp_path, poucas):
     assert 'data-modo="estatico"' in (alvo / "index.html").read_text("utf-8") and (alvo / "js" / "paginas" / "mesa.js").exists()
     assert not (alvo / "dados" / "sobra.json").exists()
     assert json.loads((alvo / "dados" / "serie" / "a" / "b.json").read_text()) == {"x": [1, None]}
+    assert "opendatacommons.org/licenses/odbl" in (alvo / "dados" / "LICENCAS.txt").read_text("utf-8")
 
 
 def test_parte_sem_dados_fica_fora_sem_derrubar_a_copia(tmp_path, monkeypatch):
-    def falta():
-        raise FileNotFoundError("Ainda sem dados: RONI (NOAA).")
-
     avisos = []
-    monkeypatch.setattr(estatico, "rotas", lambda: {"clima": falta, "resumo": lambda: {"a": 1}})
+    monkeypatch.setattr(estatico, "rotas", lambda: {"situacao": estatico._situacao, "clima": falta, "resumo": lambda: {"a": 1}})
     estatico.exportar(str(tmp_path / "copia"), avisos.append)
     assert (tmp_path / "copia/dados/resumo.json").exists() and not (tmp_path / "copia/dados/clima.json").exists()
     assert avisos[0] == "Fora da cópia: clima. Ainda sem dados: RONI (NOAA)."
+    assert json.loads((tmp_path / "copia/dados/situacao.json").read_text("utf-8"))["fora"] == ["clima"]
+
+
+@pytest.mark.parametrize("parte", ["situacao", "resumo", "series"])
+def test_sem_o_essencial_a_copia_nao_sai(tmp_path, monkeypatch, parte):
+    monkeypatch.setattr(estatico, "rotas", lambda: {"situacao": estatico._situacao, "resumo": dict, "series": list} | {parte: falta})
+    with pytest.raises(FileNotFoundError):
+        estatico.exportar(str(tmp_path / "copia"), lambda m: None)
 
 
 def test_nao_mexe_em_pasta_de_outro_uso(tmp_path, poucas):

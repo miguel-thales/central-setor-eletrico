@@ -17,8 +17,9 @@ Página independente, sem vínculo com ONS, CCEE ou ANEEL. Confira na fonte ante
 | [Vigia](.github/workflows/vigia.yml) | Religa o relógio se ele parou. Uma vez por dia confere o site e falha se algo estiver errado | Cinco vezes por dia |
 
 - **Por que um relógio próprio:** o agendador do GitHub atrasa horas. Em dezembro de 2026, os horários marcados do monitor de teleconexões rodaram de 5 a 9 horas depois. O relógio usa a espera do ambiente `relogio` (Settings > Environments > relogio > Wait timer, 120 minutos), que não atrasa nem ocupa máquina. O agendador fica só para a vigia.
-- **Aviso por e-mail:** quando a vigia falha, o GitHub avisa quem mantém o repositório. Ela falha se o site ficar 12 horas parado, se uma fonte passar três dias sem resposta ou se uma série não montar, o que costuma ser mudança no formato do arquivo.
-- **Atualizar na hora:** em Actions, abra Atualizar o site e clique em Run workflow. Leva uns cinco minutos.
+- **Aviso por e-mail:** quando a vigia falha, o GitHub avisa quem mantém o repositório. Ela falha se o site ficar 12 horas parado, se uma fonte passar três dias sem resposta ou se uma série não montar, o que costuma ser mudança no formato do arquivo. O que só a fonte resolve ela repete uma vez por semana.
+- **Uma vez por ano, à mão:** no fim de dezembro, acrescente a `referencias/limites_pld.csv` o piso e os tetos do PLD do ano seguinte, que a ANEEL publica em despacho. A vigia avisa a partir do dia 26 se a linha faltar. O resto não pede nada.
+- **Atualizar na hora:** em Actions, abra Atualizar o site e clique em Run workflow. Leva uns dois minutos.
 - **Pausar:** em Actions, desligue Relógio e Vigia. Para voltar, religue os dois e rode a Vigia.
 - **Onde ficam os dados:** os arquivos baixados ficam no cache do GitHub, entre uma atualização e outra. Se ele se perder, a seguinte baixa tudo de novo. O que nenhuma fonte guarda, as rodadas antigas da previsão sazonal, vai para `referencias/previsoes/`.
 
@@ -186,6 +187,8 @@ dados/         o que foi baixado, cerca de 240 MB; fica fora do repositório e a
 ## Créditos e licenças
 
 ONS e CCEE publicam os dados em Creative Commons Atribuição; a licença de cada conjunto dos três portais aparece no Catálogo. A central os transforma: soma, calcula médias e compara com referências.
+
+Decisões, expansão, leilões, tarifas e bandeiras contêm informação dos [dados abertos da ANEEL](https://dadosabertos.aneel.gov.br), disponíveis sob a [Open Database License (ODbL)](https://opendatacommons.org/licenses/odbl/1-0/). Os arquivos do site feitos com eles seguem a mesma licença.
 
 O repositório [Dados-Abertos-Setor-Eletrico-Brasileiro](https://github.com/diegonerii/Dados-Abertos-Setor-Eletrico-Brasileiro) serviu de mapa das fontes. Os conectores daqui são próprios.
 

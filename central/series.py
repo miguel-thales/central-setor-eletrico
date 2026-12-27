@@ -608,9 +608,7 @@ def construir(aviso=lambda _: None) -> dict[str, str]:
                 continue
             aviso(f"Montando {s.nome}")
             try:
-                n = gravar(s.sql(), arquivo(s.id))
-                if not n:
-                    raise ValueError("a consulta não devolveu linhas")
+                gravar(s.sql(), arquivo(s.id))
                 assinaturas[s.id] = nova
             except Exception as e:  # uma série com problema não derruba as outras
                 erros[s.id] = f"{type(e).__name__}: {e}"[:300]

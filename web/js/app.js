@@ -85,10 +85,10 @@ function mostrarEstado(st) {
     return;
   }
   botao.disabled = false;
-  const fim = (fonte) => st.series.filter((x) => x.fonte === fonte && x.fim).map((x) => x.fim.slice(0, 10)).sort().at(-1);
+  const ate = st.series.find((x) => x.id === 'ena.subsistema')?.fim; // a data que vale para a mesa: o ONS solta parte dos reservatórios um dia antes
   // Os três portais do setor aparecem sempre; as fontes de clima, só quando há problema.
   estado.replaceChildren(...(estatico ? [feitaEm(st)] : []), ...st.fontes.filter((f) => ['ons', 'ccee', 'aneel'].includes(f.id) || f.pausa || f.bloqueio || f.falhas?.length).map((f) => {
-    const bloqueada = f.pausa || f.bloqueio, falhou = f.falhas?.length, ate = fim(f.nome);
+    const bloqueada = f.pausa || f.bloqueio, falhou = f.falhas?.length;
     const [tipo, texto] = bloqueada ? ['critico', `${f.nome} ${f.id === 'ons' ? 'bloqueado' : 'bloqueada'}`] : falhou ? ['atencao', `${f.nome} com falha`]
       : f.conferido ? ['bom', f.id === 'ons' && ate ? `ONS até ${dia(ate)}` : `${f.nome} em dia`] : ['neutro', `${f.nome} ainda sem conferência`];
     return h('a', { href: '#fontes' }, icone(tipo), texto);

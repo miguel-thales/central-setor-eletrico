@@ -20,6 +20,7 @@ Página independente, sem vínculo com ONS, CCEE ou ANEEL. Confira na fonte ante
 - **Aviso por e-mail:** quando a vigia falha, o GitHub avisa quem mantém o repositório. Ela falha se o site ficar 12 horas parado, se uma fonte passar três dias sem resposta ou se uma série não montar, o que costuma ser mudança no formato do arquivo. O que só a fonte resolve ela repete uma vez por semana.
 - **Uma vez por ano, à mão:** no fim de dezembro, acrescente a `referencias/limites_pld.csv` o piso e os tetos do PLD do ano seguinte, que a ANEEL publica em despacho. A vigia avisa a partir do dia 26 se a linha faltar. O resto não pede nada.
 - **Atualizar na hora:** em Actions, abra Atualizar o site e clique em Run workflow. Leva uns dois minutos.
+- **Mudar o código:** abra uma PR. Os testes rodam nela e de novo na `main`, antes de o site sair.
 - **Pausar:** em Actions, desligue Relógio e Vigia. Para voltar, religue os dois e rode a Vigia.
 - **Onde ficam os dados:** os arquivos baixados ficam no cache do GitHub, entre uma atualização e outra. Se ele se perder, a seguinte baixa tudo de novo. O que nenhuma fonte guarda, as rodadas antigas da previsão sazonal, vai para `referencias/previsoes/`.
 

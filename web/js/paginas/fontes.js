@@ -1,0 +1,75 @@
+// Fontes: o que foi conferido, o que falhou, o bloqueio da CCEE e até quando vai cada série.
+import { h, dados, num, data, quando, icone, cabeca, tabela, secao, aviso, estatico } from '../nucleo.js';
+
+function mensagemCCEE(p) {
+  return [
+    `O portal de dados abertos da CCEE passou a responder "acesso bloqueado" (HTTP ${p.status}) para a nossa rede em ${data(p.desde)} às ${p.desde.slice(11, 16)}, horário de Brasília.`
+      + (p.ultima && p.ultima !== p.desde ? ` Última tentativa: ${data(p.ultima)} às ${p.ultima.slice(11, 16)}.` : ''),
+    'Endereços: dadosabertos.ccee.org.br e pda-download.ccee.org.br.', p.ip && `IP de saída: ${p.ip}.`, p.codigo && `Código do erro${p.ultima && p.ultima !== p.desde ? ' na última tentativa' : ''}: ${p.codigo}.`,
+    p.contexto, 'A ferramenta só lê dados públicos, um arquivo por vez, com intervalo entre as chamadas. Pedimos a liberação e a orientação sobre o limite de chamadas aceito.',
+  ].filter(Boolean).join('\n');
+}
+
+function bloqueio(f) {
+  const p = f.pausa, ccee = f.id === 'ccee', texto = ccee ? mensagemCCEE(p) : '', ok = h('span', { class: 'fino', role: 'status' });
+  const post = async (b) => {
+    b.disabled = true;
+    const r = await fetch(`tentar/${f.id}`, { method: 'POST', headers: { 'X-Central': '1' } }).then((x) => x.json()).catch(() => ({ ok: false, mensagem: 'A central não respondeu.' }));
+    ok.textContent = r.ok ? 'Tentando. O resultado aparece no topo da página.' : r.mensagem;
+    if (!r.ok) b.disabled = false;
+  };
+  return h('div', { class: 'aviso', style: { display: 'block' } },
+    h('div', { style: { display: 'flex', gap: '10px', 'margin-bottom': '8px' } }, h('span', { style: { 'margin-top': '3px' } }, icone('critico')), h('strong', {}, `${f.nome} bloqueou o acesso desta rede`)),
+    h('p', { style: { 'max-width': '90ch' } }, `Nenhuma chamada sai para ${f.id === 'ons' ? 'o' : 'a'} ${f.nome} até ${quando(p.ate)}. Insistir tende a prolongar o bloqueio. ${ccee ? 'Outras pessoas na mesma rede podem estar sem acesso ao portal. ' : `Depois disso a central tenta de novo sozinha. Resposta do portal: HTTP ${p.status}.`}`,
+      ccee ? 'Encaminhe a mensagem abaixo à TI ou à própria CCEE: 0800 591 4185 ou atendimento@ccee.org.br.' : null),
+    ccee ? h('pre', { style: { margin: '10px 0' } }, texto) : null,
+    h('div', { class: 'opcoes', style: { 'margin-top': '10px' } }, !ccee ? null : h('button', { type: 'button', class: 'botao', onclick: async () => { try { await navigator.clipboard.writeText(texto); ok.textContent = 'Mensagem copiada.'; } catch { ok.textContent = 'O navegador não deixou copiar: selecione o texto.'; } } }, 'Copiar mensagem'),
+      h('button', { type: 'button', class: 'botao', onclick: (e) => post(e.currentTarget) }, 'Já liberaram: tentar de novo'), ok));
+}
+
+/** Como o site se mantém e de quem são os dados. */
+function doSite(st) {
+  return h('div', { class: 'tese' },
+    h('p', {}, `O site se refaz sozinho a cada duas horas. Esta versão é de ${data(st.agora)} às ${st.agora.slice(11, 16)}, horário de Brasília. `, link(`${st.codigo}/actions`, 'Ver as atualizações'), ' · ', link(st.codigo, 'Código, método e limites')),
+    h('p', { class: 'fino' }, 'Página independente, sem vínculo com ONS, CCEE ou ANEEL. Confira na fonte antes de usar em contrato. Nada aqui é recomendação de compra ou venda de energia.'));
+}
+
+const link = (href, texto) => h('a', { href, target: '_blank', rel: 'noopener' }, texto);
+const CCBY = () => link('https://creativecommons.org/licenses/by/4.0/', 'CC BY 4.0');
+/** De quem é cada dado e o que a licença pede que se diga. */
+const creditos = () => secao('Créditos e licenças', 'A central transforma os dados: soma, calcula médias por bacia e período, compara com referências.', h('dl', { class: 'ficha' }, [
+  ['ONS, CCEE e ANEEL', ['Dados abertos. A licença de cada conjunto aparece no ', h('a', { href: '#catalogo' }, 'Catálogo'), '.']],
+  ['NOAA', 'Índices climáticos, previsão GEFS e chuva por dia. Domínio público.'],
+  ['ECMWF', ['Previsão para 15 dias. Copyright © European Centre for Medium-Range Weather Forecasts, ', link('https://www.ecmwf.int', 'www.ecmwf.int'), ', ', CCBY(), ', modificada. O ECMWF não responde por erro ou omissão nos dados.']],
+  ['Copernicus', 'Previsão sazonal dos modelos europeus. Contém informação modificada do Copernicus Climate Change Service; nem a Comissão Europeia nem o ECMWF respondem pelo uso feito aqui.'],
+  ['CHIRPS v3', ['Chuva por mês. ', link('https://doi.org/10.15780/G2JQ0P', 'Climate Hazards Center, UC Santa Barbara'), ', ', CCBY(), ', modificada.']],
+  ['UNIFEI', ['Índices do Atlântico Sul: ', link('https://meteorologia.unifei.edu.br/teleconexoes/', 'grupo de Souza e Reboita'), '.']],
+  ['Contornos', 'Bacias e estados, IBGE; costa, Natural Earth.'],
+].flatMap(([k, v]) => [h('dt', {}, k), h('dd', {}, v)])));
+
+export default async function fontes() {
+  const st = await dados('situacao');
+  const situacao = (f) => {
+    if (f.pausa) return [icone('critico'), ` Bloqueada até ${quando(f.pausa.ate)}`];
+    if (f.bloqueio) return [icone('critico'), ` ${f.bloqueio}`];
+    if (f.falhas?.length) return [icone('atencao'), ` ${num(f.falhas.length)} ${f.falhas.length === 1 ? 'falha' : 'falhas'}`];
+    return f.conferido ? [icone('bom'), ' Em dia'] : [icone('neutro'), ' Ainda não conferida'];
+  };
+  const falhas = estatico ? [] : st.fontes.flatMap((f) => (f.falhas || []).map(([nome, erro]) => ({ fonte: f.nome, nome, erro })));
+  const erros = Object.entries(st.erros).filter(([k]) => !(k.startsWith('pld.') && st.fontes.find((f) => f.id === 'ccee').pausa));
+  const presa = st.fontes.filter((f) => f.pausa);
+  return [
+    cabeca('Fontes', 'O que a central baixa sozinha e até quando vai cada série'), st.codigo ? doSite(st) : null, presa.map(bloqueio),
+    tabela({ linhas: st.fontes, semOrdem: true, colunas: [
+      { id: 'nome', nome: 'Fonte', tipo: 'texto' }, { id: 's', nome: 'Situação', tipo: 'texto', ver: (f) => h('span', { style: { display: 'inline-flex', gap: '6px', 'align-items': 'center' } }, situacao(f)) },
+      { id: 'conferido', nome: 'Última conferência', tipo: 'texto', ver: (f) => quando(f.conferido) }, { id: 'novidade', nome: 'Último arquivo novo', tipo: 'texto', ver: (f) => quando(f.novidade) },
+      { id: 'conjuntos', nome: 'Conjuntos no catálogo', tipo: 'numero' }, { id: 'portal', nome: 'Portal', tipo: 'texto', ver: (f) => (f.portal ? [h('a', { href: f.portal, target: '_blank', rel: 'noopener' }, f.portal.replace('https://', '')), f.id === 'monitor' ? ' e unifei.edu.br' : null] : f.id === 'monitor' ? 'cópia local do monitor' : 'noaa.gov (CPC, NCEI e PSL)') }] }),
+    falhas.length ? secao('Falhas na última atualização', 'O arquivo anterior continua valendo até o novo chegar inteiro.', tabela({ linhas: falhas, colunas: [{ id: 'fonte', nome: 'Fonte', tipo: 'texto' }, { id: 'nome', nome: 'Arquivo', tipo: 'texto' }, { id: 'erro', nome: 'Erro', tipo: 'texto' }] })) : null,
+    erros.length ? secao('Séries que não montaram', null, erros.map(([k, v]) => aviso('atencao', h('strong', {}, k), `: ${v}`))) : null,
+    series(st), creditos(),
+  ];
+}
+
+const series = (st) => secao('Séries', 'Atrasada: passou do prazo habitual da fonte.', tabela({ linhas: st.series, altura: '620px', colunas: [
+  { id: 'nome', nome: 'Série', tipo: 'texto', ver: (s) => (estatico && s.id === 'reservatorio.diario' ? s.nome : h('a', { href: `#series?id=${encodeURIComponent(s.id)}` }, s.nome)) }, { id: 'fonte', nome: 'Fonte', tipo: 'texto' }, { id: 'inicio', nome: 'Desde', tipo: 'data' }, { id: 'fim', nome: 'Até', tipo: 'data' },
+  { id: 'atrasada', nome: 'Situação', tipo: 'texto', valor: (s) => (s.atrasada ? 'Atrasada' : 'Em dia'), ver: (s) => h('span', { style: { display: 'inline-flex', gap: '6px', 'align-items': 'center' } }, icone(s.atrasada ? 'atencao' : 'bom'), s.atrasada ? 'Atrasada' : 'Em dia') }, { id: 'linhas', nome: 'Linhas', tipo: 'numero' }] }));

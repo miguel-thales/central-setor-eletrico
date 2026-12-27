@@ -1,0 +1,11 @@
+{
+  "nome": "Chuva observada por bacia",
+  "grupo": "Meteorologia",
+  "fonte": "Escreva a fonte",
+  "unidade": "mm",
+  "frequencia": "diaria",
+  "dimensao": "Bacia",
+  "agregacao": "soma",
+  "fator": true,
+  "nota": "Valores do modelo são ilustrativos."
+}

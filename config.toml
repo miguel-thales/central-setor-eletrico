@@ -1,0 +1,37 @@
+# Configuração da Central do Setor Elétrico.
+
+[servidor]
+porta = 8055
+# false: só esta máquina abre a central.
+# true: colegas na mesma rede abrem em http://<nome-desta-maquina>:8055
+rede_local = false
+
+[atualizacao]
+# Com o servidor ligado, busca novidades a cada N horas (0 desliga).
+intervalo_horas = 3
+# Arquivos de anos anteriores são reconferidos a cada N dias, porque o ONS revisa o histórico.
+revisar_historico_dias = 7
+
+[ccee]
+ativa = true
+# O portal da CCEE bloqueia rajadas: uma chamada por vez, com este intervalo entre elas.
+intervalo_segundos = 5
+# Se vier "acesso bloqueado", a central para de chamar a CCEE por este período.
+pausa_apos_bloqueio_horas = 12
+
+[monitor]
+# De onde vêm as teleconexões, as grades do mar e as previsões por mês: o site do monitor de teleconexões,
+# ou a pasta site/data dele, se você rodar o monitor nesta máquina.
+endereco = "https://ta7alo.github.io/monitor-teleconexoes/data"
+
+[previsao]
+# Previsão de chuva do ECMWF, 50 cenários: cerca de 110 MB por dia. false desliga só ela; o GEFS e a chuva observada continuam.
+ecmwf = true
+
+[dados]
+# Pasta dos dados baixados (relativa ao projeto ou caminho completo).
+pasta = "dados"
+# Limite do cache de arquivos abertos pelo catálogo.
+cache_max_gb = 2
+# Maior arquivo que a tela do catálogo abre; acima disso, só o link da fonte.
+arquivo_max_mb = 400

@@ -1,0 +1,196 @@
+# Central do Setor Elétrico
+
+### [Abrir a central](https://ta7alo.github.io/central-setor-eletrico/)
+
+Consulta única aos dados abertos de ONS, CCEE e ANEEL para a mesa de trading e o research, com índices climáticos, previsão de chuva por bacia para 15 dias e para os próximos meses e a comparação com anos parecidos.
+
+O site se refaz sozinho a cada duas horas, no GitHub, sem depender de nenhum computador ligado. O alto de cada página diz quando foi a última vez e como estão as três fontes do setor.
+
+Página independente, sem vínculo com ONS, CCEE ou ANEEL. Confira na fonte antes de usar em contrato. Nada aqui é recomendação de compra ou venda de energia.
+
+## Como o site se mantém
+
+| Rotina | O que faz | Quando |
+|---|---|---|
+| [Atualizar o site](.github/workflows/atualizar.yml) | Baixa só o que mudou nas fontes, refaz as contas e publica. Se uma fonte falhar, o site sai com o último dado bom dela | Chamada pelo relógio e a cada mudança no código, depois dos testes |
+| [Relógio](.github/workflows/relogio.yml) | Espera duas horas, chama a atualização e recomeça | O tempo todo |
+| [Vigia](.github/workflows/vigia.yml) | Religa o relógio se ele parou. Uma vez por dia confere o site e falha se algo estiver errado | Cinco vezes por dia |
+
+- **Por que um relógio próprio:** o agendador do GitHub atrasa horas. Em dezembro de 2026, os horários marcados do monitor de teleconexões rodaram de 5 a 9 horas depois. O relógio usa a espera do ambiente `relogio` (Settings > Environments > relogio > Wait timer, 120 minutos), que não atrasa nem ocupa máquina. O agendador fica só para a vigia.
+- **Aviso por e-mail:** quando a vigia falha, o GitHub avisa quem mantém o repositório. Ela falha se o site ficar 12 horas parado, se uma fonte passar três dias sem resposta ou se uma série não montar, o que costuma ser mudança no formato do arquivo.
+- **Atualizar na hora:** em Actions, abra Atualizar o site e clique em Run workflow. Leva uns cinco minutos.
+- **Pausar:** em Actions, desligue Relógio e Vigia. Para voltar, religue os dois e rode a Vigia.
+- **Onde ficam os dados:** os arquivos baixados ficam no cache do GitHub, entre uma atualização e outra. Se ele se perder, a seguinte baixa tudo de novo. O que nenhuma fonte guarda, as rodadas antigas da previsão sazonal, vai para `referencias/previsoes/`.
+
+### O que só existe na versão local
+
+Exportar em Excel, abrir e filtrar os arquivos do catálogo, dar pesos próprios em Anos parecidos, ver as séries horárias além dos últimos 12 meses e a pasta `externos/`, para dados seus. **Nada de `externos/` vai para o site nem para o repositório.**
+
+## Usar na sua máquina
+
+Baixe o repositório (Code > Download ZIP) e dê dois cliques em `iniciar.bat`. Na primeira vez ele instala as bibliotecas em `%USERPROFILE%\.central-energia\venv` e abre `http://localhost:8055`. Precisa do Python 3.11 ou mais novo.
+
+Com a janela aberta, a central procura arquivos novos a cada três horas. O ONS costuma publicar por volta das 19h. O botão **Atualizar** faz isso na hora.
+
+### Abrir para a mesa
+
+1. Em `config.toml`, mude `rede_local` para `true`.
+2. Reinicie e autorize o acesso quando o Firewall do Windows perguntar.
+3. Os colegas abrem `http://<nome-do-seu-computador>:8055`.
+
+Não há senha: quem estiver na mesma rede vê tudo, inclusive o que estiver na pasta `externos/`. Para uso permanente, peça à TI uma máquina que fique ligada.
+
+## O que tem em cada página
+
+| Página | Para que serve |
+|---|---|
+| Mesa | Fatos do dia, do PLD à chuva prevista, e a situação de CMO, PLD, ENA, EAR e carga por subsistema, sempre contra uma referência |
+| Hidrologia | EAR e ENA por subsistema, REE e bacia; matriz de ENA desde 2000; reservatórios com volume e vazão |
+| Carga e geração | Ano contra ano, geração por fonte, dia médio hora a hora, intercâmbio |
+| Preço e térmicas | PLD por dia e por hora, CMO semi-horário e semanal, ordem de mérito, motivo do despacho, CVU |
+| Regulatório | Busca nas decisões da Diretoria da ANEEL, expansão, leilões, tarifas, bandeiras e limites do PLD |
+| Clima | **Situação:** El Niño contra os do passado e a previsão, mapa do mar, quadro de índices. **Próximos 15 dias:** chuva por bacia e semana operativa no GEFS e no ECMWF, o que mudou desde a rodada anterior, mapas, dia a dia e quanto confiar. **Próximos meses:** chuva por bacia nos modelos sazonais e a ENA que combina com ela. **Relação com a ENA:** cada índice por mês, mapa de correlação, episódios passados |
+| Anos parecidos | Quais anos desde 1970 mais se parecem com o atual em ENA e temperatura do mar, a ENA, a EAR e a chuva que vieram depois e se a comparação acertou no histórico |
+| Séries | Qualquer série, com agregação, comparação de anos, CSV e Excel |
+| Catálogo | Os conjuntos dos três portais; abre, filtra e exporta arquivos Parquet e CSV |
+| Fontes | O que foi conferido, o que falhou e até quando vai cada série |
+
+## Clima
+
+### De onde vem
+
+| Origem | O que traz |
+|---|---|
+| NOAA, direto | RONI, ONI, regiões Niño por mês e por semana, SOI, Atlântico tropical, PDO e AAO |
+| [Monitor de teleconexões](https://ta7alo.github.io/monitor-teleconexoes) | Temperatura do mar em grade desde 1950; previsão do NMME e dos modelos europeus; AAO prevista pelo GEFS; MJO; e os índices que faltavam: DMI, AMO, MEI, TNI, QBO, calor do Pacífico, Atl3, SAODI e padrões do Hemisfério Norte |
+| NOAA, GEFS | Chuva prevista dia a dia até 15 dias, média de 31 cenários. Só a rodada das 00Z, que fica pronta de madrugada |
+| [ECMWF](https://www.ecmwf.int/en/forecasts/datasets/open-data) | Chuva prevista por semana operativa até 14 dias, 50 cenários, rodada das 00Z. São cerca de 110 MB por dia e três minutos; `ecmwf = false` em `config.toml` desliga só ela |
+| NOAA, CPC | Chuva observada por dia, análise de pluviômetros |
+| [CHIRPS v3](https://www.chc.ucsb.edu/data/chirps3), Universidade da Califórnia | Chuva observada por mês desde 1981, de satélite e pluviômetros. O mês entra como preliminar por volta do dia 2 e vira definitivo na terceira semana |
+| UNIFEI, direto | SASDI, RG2, RG2+RG3 e IASAS, do Atlântico Sul. O servidor dela manda o certificado sem o do emissor, e no Linux a conexão é recusada; a central leva o que falta em `referencias/certificado_rnp.pem` e confere a cadeia até o fim |
+
+O monitor se refaz uma vez por dia. A central pergunta por ele a cada atualização, confere os arquivos entre si e troca o conjunto inteiro ou nada: se algo não casa, vale o que já estava guardado e a página Fontes avisa. O endereço fica em `config.toml`, na seção `[monitor]`; pode ser a pasta `site/data` dele, se você rodar o monitor nesta máquina.
+
+A chuva mensal até 1980 é a PREC/L, da NOAA, levada ao nível do CHIRPS pela razão entre as médias das duas de 1991 a 2020. O histórico até dezembro de 2025 acompanha a central, em `referencias/chuva_mensal.npz`; ela só baixa os meses seguintes, uns 3 MB cada. O site do monitor continua com a PREC/L, por isso a chuva observada de lá não bate com a daqui.
+
+O RONI é o índice com que a NOAA classifica El Niño e La Niña desde fevereiro de 2026. O ONI fica para comparar com textos antigos.
+
+### Próximos 15 dias
+
+- **A % da média é contra o próprio modelo.** GEFS e ECMWF previram cerca de 30% mais chuva do que o CPTEC mediu nos dias 1 a 7, e 45% mais nos dias 8 a 14. Contra a média observada, quase tudo pareceria acima do normal. Por isso cada modelo é comparado com o que ele mesmo costuma prever para a época. Os mm são os que o modelo publica.
+- **Essa média vem pronta** em `referencias/chuva_modelos.npz`. Foi feita com 216 rodadas do GEFS, 143 do ECMWF e o normal de 1991 a 2020 do CHIRPS v3. Quando um dos modelos trocar de versão, o viés muda: refaça com `central.bat medias <pasta>`.
+- **Acerto**, em 101 rodadas de dezembro de 2024 a março de 2025 e de novembro de 2025 a novembro de 2026: com os dois modelos em até 80% da média, choveu abaixo dela em 96% dos casos nos dias 1 a 7 e em 91% nos dias 8 a 14; com os dois em 120% ou mais, choveu acima em 86% e 76%. Com um modelo só, os números caem para 74% e 80% na seca e para 62% e 48% na chuva.
+- **O dia da chuva** vai das 9h da véspera às 9h, em Brasília, como nos pluviômetros. A semana operativa vai de sábado a sexta.
+
+### Próximos meses
+
+- **Chuva por bacia** é a média na área de 13 bacias, com os contornos do IBGE, sobre a grade do CHIRPS e a dos modelos.
+- **Cada rodada de previsão fica guardada** em `referencias/previsoes/`, desde dezembro de 2026. A tela mostra o que mudou de uma para outra. Com o tempo dará para medir o acerto; por enquanto ele não foi medido.
+- **A ENA que combina com a chuva** sai de uma regressão entre os anos desde 1970, com a ENA do mês atual e a chuva do trimestre. Conhecida a chuva, o erro típico de janeiro a março é de 10 pontos da MLT no SE/CO e 20 no Sul; só com a mediana da história seria de 16 e 39. A previsão de chuva também erra, e esse erro se soma.
+
+### Relação com a ENA
+
+São 33 índices, cinco locais e doze meses: quase duas mil correlações, das quais perto de cem passariam do limite de 5% por sorte. Por isso a tela só chama de firme a que resiste ao controle de falsas descobertas. Em 27/12/2026, 138 resistem, e nenhuma delas é de dezembro para a ENA de janeiro a março.
+
+### Anos parecidos
+
+A conta compara os últimos meses com os mesmos meses de cada ano desde 1970. A tela oferece três receitas e pesos próprios, e repete a conta para cada mês do passado para dizer se a receita acerta mais que a mediana de todos os anos. Em 27/12/2026, com três meses comparados e a ENA dos três meses seguintes:
+
+- **Hidrologia e clima**, a receita padrão, soma a ENA e o padrão do mar: o mapa de temperatura do Pacífico e do Atlântico tropicais, com metade do peso. O erro no SIN cai 13%, contra 9% só com a ENA. No SE/CO, no Nordeste e no Norte as duas dão quase o mesmo: perto de 12%, 23% e 16%.
+- O padrão do mar, sozinho, não melhora a conta em nenhum subsistema.
+- No Sul, nenhuma receita ganha da mediana. O Niño 3 com peso alto parecia ajudar com dados desde 1981; com a série desde 1950, o ganho cai para perto de 1% e a margem inclui o zero.
+
+### O que ficou só no monitor
+
+Diagrama de Hovmöller, altura de 200 hPa, previsão por modelo do NMME, previsão de índices por regressão e o teste do método de análogos dele.
+
+## Acrescentar meteorologia e outros fatores
+
+Ponha um CSV em `externos/` e descreva em um JSON. O guia está em [externos/LEIA-ME.md](externos/LEIA-ME.md). Com `"fator": true`, a série entra na conta de Anos parecidos com peso ajustável na tela. Ainda faltam na central a temperatura e a chuva diária do CPTEC, que é melhor que a da NOAA, mas cujo portal só libera uso comercial com autorização por escrito.
+
+Para uma fonte baixada automaticamente, siga o exemplo dos índices em `central/fontes/clima.py` e registre a série em `central/series.py`.
+
+## Usar em Python
+
+Direto do site, só com pandas e requests. O endereço de cada série está em Séries, em “Usar em Python”:
+
+```python
+import pandas as pd, requests
+
+d = requests.get("https://ta7alo.github.io/central-setor-eletrico/dados/serie/ena.subsistema/se.json").json()
+ena = pd.DataFrame(d["campos"], index=pd.to_datetime(d["datas"]))
+```
+
+Com a versão local, com o histórico completo:
+
+```python
+from central import serie, series_disponiveis
+
+series_disponiveis()                                   # o que existe
+ena = serie("ena.subsistema", "SE", de="2020-01-01")   # DataFrame indexado por data
+```
+
+Rode a partir desta pasta, com o Python de `%USERPROFILE%\.central-energia\venv\Scripts` ou com o seu, depois de `pip install -r requirements.txt`.
+
+## Comandos
+
+```
+central.bat atualizar            baixa o que mudou, sem abrir a tela (serve para o Agendador de Tarefas)
+central.bat montar               remonta as séries e lê externos/, sem internet
+central.bat situacao             até quando vai cada série
+central.bat exportar <pasta>     cópia de leitura, igual ao site, para publicar em um servidor de páginas
+central.bat arquivar             copia para referencias/previsoes/ as rodadas novas da previsão sazonal; no site é automático
+central.bat liberar ccee         encerra a pausa depois que a CCEE liberar o acesso
+central.bat reconstruir          refaz a ENA estimada de 1970 a 1999, se o ONS revisar a vazão antiga
+central.bat medias <pasta>       refaz o histórico da chuva mensal e a média do GEFS e do ECMWF, se uma das fontes trocar de versão (uma hora, uns 3 GB)
+```
+
+No PowerShell, escreva `.\central.bat`. Para os testes, instale `pytest` e `httpx` no mesmo Python e rode `python -m pytest testes`.
+
+## Cuidados com os dados
+
+- **CMO não é PLD.** O CMO vem do ONS e não tem piso nem teto. O PLD é da CCEE.
+- **PLD conferido em 27/12/2026.** De 01/01/2021 a 27/12/2026 não falta nenhuma hora. O menor valor de cada ano é o piso, nenhum passa do teto horário, o preço de cada hora acompanha o CMO da mesma hora e as médias de outubro de 2024 são iguais às de uma tabela da CCEE. A cada atualização a central confere os limites de novo e, na dúvida, não grava: linha ilegível, submercado desconhecido ou valor fora do piso e do teto da ANEEL viram aviso na página Fontes.
+- **Limites do PLD** ficam em `referencias/limites_pld.csv` e são mantidos à mão, uma linha por ano. Confirme no despacho da ANEEL antes de usar em contrato.
+- **Carga:** até fev/2021 a série não inclui usinas não despachadas pelo ONS; desde 29/04/2023 inclui a MMGD estimada. A comparação entre anos usa só 2024 em diante.
+- **Dia sem geração distribuída:** às vezes o ONS publica um dia sem a MMGD e a carga sai muito abaixo da real. Foi assim em 09/11/2024 e 25/12/2026. Esses dias ficam fora da carga e do balanço, com aviso, e voltam sozinhos quando o ONS completa o arquivo. Pelo mesmo motivo, a demanda máxima horária fica em branco quando vem abaixo de 80% da instantânea.
+- **ENA em %** de mês, semana ou SIN sai da razão das somas (MWmed sobre MLT), nunca da média de percentuais. A MLT é um valor por mês: no dia 1º o percentual muda de patamar mesmo com a afluência estável.
+- **ENA de 1970 a 1999 é estimada.** O ONS publica ENA em dados abertos desde 2000. Antes disso, a central multiplica a vazão natural do ONS pela produtibilidade das usinas de hoje. Comparada com a ENA publicada de 2000 em diante, mês a mês, a estimativa erra em média 0,2 ponto da MLT no Nordeste, 1,9 no Sul, 2,7 no SE/CO e 5,6 no Norte. Ela só aparece em Clima, em Anos parecidos e na série “ENA desde 1970”.
+- **Chuva por bacia** vem de grade, de 0,5° na chuva de cada mês e nos próximos 15 dias e de 2° na previsão dos próximos meses: serve para comparar períodos, anos e modelos, não para medir um posto.
+- **Chuva observada por mês** é a do CHIRPS v3. Em 25 meses conferidos, sem contar os secos, a % da média ficou a uma distância típica de 6 a 17 pontos da do CPTEC, conforme a bacia; com a PREC/L, usada até 27/12/2026, a distância era de 10 a 28. Os pontos fracos são o Teles Pires e o Norte em setembro e outubro de 2026: Xingu com 62% e 71%, contra 112% e 90% no CPTEC. Em mm, o CHIRPS soma de 16% a 51% mais que o CPTEC: compare em % da média.
+- **Mês preliminar:** o mês mais novo aparece marcado até sair o dado definitivo. Em 15 meses, um diferiu do outro em 11 pontos da média, em média, e em 5 de dezembro a março. O pior foi setembro de 2026: o Tietê passou de 91% para 228%.
+- **Chuva observada por dia** soma cerca de 10% menos que a do CPTEC e tem poucos postos no Tocantins, no Teles Pires e no Xingu. Aparece só em mm, sem % da média.
+- **Previsão dos europeus** é diferença para a média de 1993 a 2016; a do NMME e a chuva observada, para a de 1991 a 2020. De janeiro a março, uma média difere da outra em até 4%.
+- **RONI previsto** é conversão da central a partir do Niño 3.4 dos modelos, com erro típico de 0,07 °C só nessa conversão.
+- **SASDI** tem o sinal que a UNIFEI publica: nordeste menos sudoeste do Atlântico Sul. Parte dos estudos usa o contrário.
+- **CMO semanal** tem a data da sexta-feira que encerra a semana operativa.
+- **Geração incompleta:** quando a soma das fontes não fecha com a carga em um dia, a central avisa no gráfico e na nota da série.
+- **Expansão (RALIE):** a viabilidade média concentra datas que parecem limite de outorga, e não previsão de obra.
+
+## Limites de acesso
+
+O portal da CCEE bloqueia chamadas em rajada. A central faz uma por vez, espera entre elas e, se vier “acesso bloqueado”, para por 12 horas. A página Fontes traz a mensagem pronta para a TI ou para a CCEE. Não reduza o intervalo em `config.toml`: o bloqueio vale para a rede inteira.
+
+## Pastas
+
+```
+central/       coleta, contas e servidor
+web/           a tela
+externos/      seus dados
+referencias/   limites do PLD, mantidos à mão; ENA estimada de 1970 a 1999; chuva de cada mês de 1950 a 2025; média dos modelos de chuva; rodadas da previsão sazonal; contornos de bacias e estados (IBGE) e da costa (Natural Earth)
+testes/        testes automáticos
+.github/       as rotinas que mantêm o site
+dados/         o que foi baixado, cerca de 240 MB; fica fora do repositório e a central baixa tudo de novo
+```
+
+## Créditos e licenças
+
+ONS e CCEE publicam os dados em Creative Commons Atribuição; a licença de cada conjunto dos três portais aparece no Catálogo. A central os transforma: soma, calcula médias e compara com referências.
+
+O repositório [Dados-Abertos-Setor-Eletrico-Brasileiro](https://github.com/diegonerii/Dados-Abertos-Setor-Eletrico-Brasileiro) serviu de mapa das fontes. Os conectores daqui são próprios.
+
+O [monitor de teleconexões](https://github.com/ta7alo/monitor-teleconexoes) (licença MIT) trata os dados de NOAA e Copernicus que a central mostra em Clima. Contém informação modificada do Copernicus Climate Change Service; nem a Comissão Europeia nem o ECMWF respondem pelo uso feito aqui.
+
+A previsão de 15 dias usa dados abertos do ECMWF (Copyright © European Centre for Medium-Range Weather Forecasts, www.ecmwf.int, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)) e do GEFS (NOAA), modificados pela central: médias por bacia e por período. O ECMWF não responde por erro ou omissão nos dados.
+
+A chuva observada por mês e a média com que a previsão de 15 dias se compara vêm do [CHIRPS v3](https://doi.org/10.15780/G2JQ0P) (Climate Hazards Center, UC Santa Barbara, CC BY 4.0), modificado pela central: médias em células de 0,5°, por bacia e por período.

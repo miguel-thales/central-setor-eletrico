@@ -1,0 +1,8 @@
+dados/
+site/
+__pycache__/
+.pytest_cache/
+.claude/
+externos/*
+!externos/LEIA-ME.md
+!externos/_modelo.*

@@ -1,0 +1,39 @@
+# Marca o passo das atualizações. O agendador do GitHub atrasa horas; aqui quem conta o tempo é o ambiente "relogio":
+# o trabalho abaixo só começa depois da espera configurada nele (Settings > Environments > relogio > Wait timer, 120 minutos),
+# sem ocupar máquina. No fim, chama a atualização e a si mesmo. Se a corrente parar, vigia.yml recomeça.
+name: Relógio
+
+on:
+  workflow_dispatch:
+
+permissions:
+  actions: write
+
+concurrency:   # nunca dois relógios
+  group: relogio
+
+jobs:
+  esperar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: {name: relogio, deployment: false}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      MINIMO: ${{ vars.RELOGIO_MINIMO || 30 }}   # minutos
+    steps:
+      - name: Conferir se a espera aconteceu
+        run: |
+          inicio=$(gh api "repos/$GH_REPO/actions/runs/$GITHUB_RUN_ID" --jq .run_started_at)
+          passou=$(( ($(date +%s) - $(date -d "$inicio" +%s)) / 60 ))
+          echo "Passaram $passou minutos."
+          if [ "$passou" -lt "$MINIMO" ]; then
+            echo "::error::O ambiente relogio está sem a espera. Ponha 120 minutos em Settings > Environments > relogio > Wait timer. Parei para não girar sem fim."
+            exit 1
+          fi
+      - name: Chamar a atualização e a próxima volta
+        run: |
+          tentar() { "$@" || { sleep 60; "$@"; }; }
+          tentar gh workflow run atualizar.yml || echo "::warning::A atualização não foi chamada desta vez."
+          tentar gh workflow run relogio.yml
+          tentar gh workflow enable vigia.yml   # o GitHub desliga o agendamento de repositório parado há 60 dias

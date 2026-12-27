@@ -1,0 +1,103 @@
+"""Cópia de leitura e site: não apagam pasta alheia, não levam dado interno nem detalhe da rede, e trazem prontas as consultas da ANEEL."""
+import json
+
+import pytest
+
+from central import atualizacao, config, estatico, externos, regulatorio
+from central.deposito import salvar_json
+from central.rede import registrar_pausa
+
+
+@pytest.fixture
+def poucas(monkeypatch):
+    monkeypatch.setattr(estatico, "rotas", lambda: {"situacao": estatico._situacao, "serie/a/b": lambda: {"x": [1, float("nan")]}})
+
+
+def test_grava_e_regrava(tmp_path, poucas):
+    alvo = tmp_path / "copia"
+    estatico.exportar(str(alvo), lambda m: None)
+    (alvo / "dados" / "sobra.json").write_text("{}")
+    estatico.exportar(str(alvo), lambda m: None)
+    assert 'data-modo="estatico"' in (alvo / "index.html").read_text("utf-8") and (alvo / "js" / "paginas" / "mesa.js").exists()
+    assert not (alvo / "dados" / "sobra.json").exists()
+    assert json.loads((alvo / "dados" / "serie" / "a" / "b.json").read_text()) == {"x": [1, None]}
+
+
+def test_parte_sem_dados_fica_fora_sem_derrubar_a_copia(tmp_path, monkeypatch):
+    def falta():
+        raise FileNotFoundError("Ainda sem dados: RONI (NOAA).")
+
+    avisos = []
+    monkeypatch.setattr(estatico, "rotas", lambda: {"clima": falta, "resumo": lambda: {"a": 1}})
+    estatico.exportar(str(tmp_path / "copia"), avisos.append)
+    assert (tmp_path / "copia/dados/resumo.json").exists() and not (tmp_path / "copia/dados/clima.json").exists()
+    assert avisos[0] == "Fora da cópia: clima. Ainda sem dados: RONI (NOAA)."
+
+
+def test_nao_mexe_em_pasta_de_outro_uso(tmp_path, poucas):
+    (tmp_path / "js").mkdir()
+    (tmp_path / "js" / "meu.js").write_text("importante")
+    for pasta in (tmp_path, config.RAIZ, config.RAIZ / "web"):
+        with pytest.raises(SystemExit):
+            estatico.exportar(str(pasta), lambda m: None)
+    assert (tmp_path / "js" / "meu.js").read_text() == "importante"
+
+
+def test_nao_leva_bloqueio_nem_dado_interno():
+    registrar_pausa("ccee", 403, "Error code: 0.segredo IP 203.0.113.7", 12)
+    (config.EXTERNOS / "carteira.csv").write_text("data;valor\n2026-12-01;1\n2026-13-01;1\n", "utf-8")
+    (config.EXTERNOS / "posicao.csv").write_text("data;valor\n2026-12-01;1\n", "utf-8")
+    externos.importar()
+    atualizacao.montar()
+    assert "externos/carteira.csv" in atualizacao.situacao()["erros"]
+    salvar_json(config.ESTADO / "situacao.json", {"fontes": {"ons": {"falhas": [["carga/2026.parquet", "OSError: C:/Users/fulano/dados"]], "bloqueio": None}},
+                                                      "erros": {"chuva.bacia": "OSError: C:/Users/fulano/x", "externos/carteira.csv": "coluna posicao"}})
+    s = estatico._situacao()
+    texto = json.dumps(s, default=str)
+    for proibido in ("203.0.113.7", "segredo", "carteira", "posicao", "pausa", "fulano"):
+        assert proibido not in texto
+    assert s["erros"] == {"chuva.bacia": "ficou com os dados anteriores"}  # o nome basta; o texto do erro traz caminho de pasta
+    f = {x["id"]: x for x in s["fontes"]}
+    assert f["ccee"]["bloqueio"] == "Acesso recusado pelo portal" and f["ons"]["falhas"] == ["carga/2026.parquet"] and f["aneel"]["bloqueio"] is None
+
+
+def test_so_o_site_do_github_promete_atualizacao(monkeypatch):
+    assert estatico._situacao()["codigo"] is None
+    monkeypatch.setenv("GITHUB_REPOSITORY", "alguem/central")
+    assert estatico._situacao()["codigo"] == "https://github.com/alguem/central"
+
+
+def decisoes(bruto, n=70):
+    """`n` decisões, metade em 2025 e metade em 2026, uma por dia."""
+    bruto("decisoes", f"""select cast(date '2025-12-31' + cast(i - {n // 2} + 1 as integer) as varchar) DatReuniao, 'R' || i IdeReuniao, 'Relatoria ' || i % 3 NomDiretorRelator,
+            '48500.' || i NumProcesso, case when i % 2 = 0 then 'Geração' else 'Tarifas' end NomClassificacaoAssunto, 'Assunto ' || i TxtAssunto, 'Decisão sobre a revisão ' || i TxtDecisaoJulgamento,
+            '' DscResultadoJulgamento, 'DESPACHO' NomTipoAtoAdministrativo, '0' NumAtoAdministrativo, '1' NumOrdem from range({n}) t(i)""", "atual")
+
+
+def test_decisoes_por_ano_somam_a_busca(bruto):
+    decisoes(bruto)
+    regulatorio.construir()
+    f, rotas = regulatorio.filtros_decisoes(), estatico.rotas_aneel()
+    assert f["por_ano"] == {2025: 35, 2026: 35} and f["anos"] == [2026, 2025]
+    juntas = [i for a in f["anos"] for i in rotas[f"decisoes/{a}"]()]
+    paginas = [i for p in range(3) for i in regulatorio.buscar_decisoes(pagina=p)["itens"]]
+    assert juntas == paginas and len(juntas) == 70
+
+
+def test_sem_a_aneel_a_copia_sai_sem_essa_parte():
+    assert estatico.rotas_aneel() == {}
+
+
+def test_tarifas_por_distribuidora(bruto):
+    bruto("tarifas", """select a SigAgente, 'A4' DscSubGrupo, 'Azul' DscModalidadeTarifaria, 'Ponta' NomPostoTarifario, '' DscClasse, '' DscSubClasse, '' DscDetalhe, 'kW' DscUnidadeTerciaria,
+            b DscBaseTarifaria, '' SigAgenteAcessante, 1.5 VlrTUSD, 2.5 VlrTE, current_date - 10 DatInicioVigencia, current_date + v DatFimVigencia, 'REH 1' DscREH
+            from (values ('Luz & Força', 'Tarifa de Aplicação', 100), ('Luz & Força', 'Base Econômica', 100), ('Velha', 'Tarifa de Aplicação', -5)) t(a, b, v)""", "atual")
+    regulatorio.construir()
+    rotas = estatico.rotas_aneel()
+    assert list(rotas) == ["tarifas/luz-forca"] and {l["base"] for l in rotas["tarifas/luz-forca"]()} == {"Tarifa de Aplicação", "Base Econômica"}
+
+
+def test_distribuidoras_de_nome_quase_igual_nao_se_sobrepoem(monkeypatch):
+    monkeypatch.setattr(regulatorio, "filtros_tarifas", lambda: {"agentes": ["CPFL-A", "CPFL A"]})
+    with pytest.raises(ValueError, match="cpfl-a"):
+        estatico.rotas_aneel()

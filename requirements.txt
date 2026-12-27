@@ -1,0 +1,10 @@
+duckdb>=1.1
+numpy>=1.26
+pandas>=2.2
+requests>=2.31
+truststore>=0.10
+fastapi>=0.110
+uvicorn>=0.29
+openpyxl>=3.1
+eccodes>=2.38
+pillow>=10.1

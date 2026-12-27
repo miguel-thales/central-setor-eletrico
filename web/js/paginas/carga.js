@@ -1,0 +1,51 @@
+// Carga e geração: ano contra ano, pilha por fonte, dia médio e intercâmbio.
+import { h, dados, serie, data, dia, ms, NOMES, SUBS, segmentos, cabeca, trocar, gravar } from '../nucleo.js';
+import { porAnoGrafico, geracao, FONTES_GERACAO } from '../partes.js';
+import { grafico, pequenos, porMes } from '../graficos.js';
+
+// Só há comparação direta entre anos medidos do mesmo jeito (ver a nota da série).
+const MARCAS = [{ x: ms('2021-03-01'), nome: '+ não despachadas', lado: 'esq' }, { x: ms('2023-04-29'), nome: '+ MMGD', lado: 'dir' }];
+
+async function mensal(dim, nome, nota) {
+  const d = await serie('carga.diaria', dim), m = [...porMes(d.datas, d.campos.mwmed)];
+  return grafico({ titulo: `Carga de longo prazo, ${nome}`, sub: 'MWmed, média por mês. As linhas marcam mudanças de medição.', unidade: 'MWmed', fonte: 'ONS, carga de energia', nomeX: 'Mês',
+    x: m.map(([k]) => ms(`${k}-01`)), series: [{ nome: 'Carga', v: m.map(([, v]) => v), cor: 'var(--tinta)' }], marcas: MARCAS, zero: true, nota });
+}
+
+async function diaMedio(dim, nome) {
+  const p = await dados(`perfil/${dim.toLowerCase()}`), a = p.atual, b = p.ano_anterior;
+  const alinhar = (o, k) => a.horas.map((q) => o[k][o.horas.indexOf(q)] ?? null);
+  return pequenos({
+    titulo: `Dia médio, hora a hora, ${nome}`, sub: `MWmed. Linha forte: média de ${dia(a.de)} a ${data(a.ate)}.${b ? ` Linha cinza: ${dia(b.de)} a ${data(b.ate)}, os mesmos dias da semana.` : ''} Cada painel tem a sua escala.`, fonte: 'ONS, balanço de energia', mesmaEscala: false,
+    itens: [['carga', 'Carga', 'var(--tinta)'], ...FONTES_GERACAO].map(([k, n, cor]) => ({ titulo: n, tipoX: 'hora', x: a.horas, unidade: 'MWmed', zero: true,
+      series: [{ nome: 'Agora', v: a[k], cor }, ...(b ? [{ nome: 'Um ano antes', v: alinhar(b, k), cor: 'var(--contexto)' }] : [])] })),
+  });
+}
+
+async function intercambio() {
+  const pares = [['N-NE', 'Norte para Nordeste'], ['N-SE', 'Norte para Sudeste'], ['NE-SE', 'Nordeste para Sudeste'], ['SE-S', 'Sudeste para Sul']];
+  const ds = await Promise.all(pares.map(([p]) => serie('intercambio.diario', p, '90d')));
+  return pequenos({ titulo: 'Intercâmbio entre subsistemas', sub: 'MWmed por dia, últimos 90 dias. Abaixo de zero, o fluxo é no sentido contrário.', fonte: 'ONS, intercâmbio nacional',
+    itens: pares.map(([, n], k) => ({ titulo: n, x: ds[k].datas.map(ms), unidade: 'MWmed', zero: true, series: [{ nome: 'Verificado', v: ds[k].campos.verificado, cor: 'var(--tinta)' }, { nome: 'Programado', v: ds[k].campos.programado, cor: 'var(--contexto)' }] })),
+    series: [{ nome: 'Verificado', cor: 'var(--tinta)' }, { nome: 'Programado', cor: 'var(--contexto)' }] });
+}
+
+export default async function carga(params) {
+  const lista = await dados('series'), nota = lista.find((x) => x.id === 'carga.diaria').nota, fim = lista.find((x) => x.id === 'carga.diaria').fim;
+  let dim = NOMES[params.sub] ? params.sub : 'SIN', dias = [30, 90, 364].includes(+params.dias) ? +params.dias : 90;
+  const graficos = h('div', { class: 'grade' });
+  const desenhar = () => trocar(graficos, async () => {
+    const nome = NOMES[dim];
+    const [d, g, m, p] = await Promise.all([serie('carga.diaria', dim), geracao(dim, nome, dias), mensal(dim, nome, nota), diaMedio(dim, nome)]);
+    g.classList.add('largo');
+    return [porAnoGrafico({ d, campo: 'mwmed', titulo: (a) => `Carga de ${a} contra os anos comparáveis, ${nome}`, sub: 'MWmed, média móvel de sete dias. Só anos com a mesma medição.', unidade: 'MWmed', casas: 0, cor: 'var(--tinta)', fonte: 'ONS, carga de energia', desde: 2024, suavizar: 7, zero: false }), m, g, p];
+  });
+  const [troca] = await Promise.all([intercambio(), desenhar()]);
+  return [
+    cabeca('Carga e geração', `ONS até ${data(fim)}`),
+    h('div', { class: 'filtros', style: { 'margin-top': '0' } },
+      segmentos({ rotulo: 'Subsistema', valor: dim, opcoes: ['SIN', ...SUBS].map((q) => [q, q === 'SE' ? 'SE/CO' : q]), aoMudar: (v) => { dim = v; gravar({ sub: dim, dias }); desenhar(); } }),
+      segmentos({ rotulo: 'Período da geração por fonte', valor: dias, opcoes: [[30, '30 dias'], [90, '90 dias'], [364, '12 meses']], aoMudar: (v) => { dias = v; gravar({ sub: dim, dias }); desenhar(); } })),
+    graficos, h('div', { style: { 'margin-top': '16px' } }, troca),
+  ];
+}

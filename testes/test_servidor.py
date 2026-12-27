@@ -1,0 +1,108 @@
+"""Servidor: respostas, erros em português e proteção contra pedidos de fora."""
+import io
+
+import pytest
+from fastapi.testclient import TestClient
+from openpyxl import load_workbook
+
+from central import servidor
+from central.rede import pausa, registrar_pausa
+
+web = TestClient(servidor.app)
+
+
+def test_sem_dados_a_tela_explica():
+    r = web.get("/dados/situacao.json").json()
+    assert {f["id"] for f in r["fontes"]} == {"ons", "ccee", "aneel", "noaa", "gefs", "cpc", "ecmwf", "chirps", "monitor"} and r["series"] == []
+    r = web.get("/dados/resumo.json")
+    assert r.status_code == 404 and "Ainda sem dados: EAR por subsistema (ONS)" in r.json()["erro"]
+
+
+@pytest.mark.parametrize("rota", ["dados/expansao.json", "dados/leiloes.json", "dados/decisoes-filtros.json", "dados/tarifas-filtros.json", "consulta/decisoes?texto=x", "consulta/similares", "dados/similares.json", "dados/similares/hidrologia.json", "dados/clima.json",
+                                  "dados/previsao.json", "dados/mapa/mar.json", "dados/mapa/meses.json", "dados/mapa/series.json", "dados/quinzena.json", "dados/mapa/quinzena.json"])
+def test_sem_dados_nenhuma_rota_da_erro_interno(rota):
+    r = web.get("/" + rota)
+    assert r.status_code == 404 and r.json()["erro"].startswith("Ainda sem dados")
+
+
+@pytest.mark.parametrize("rota", ["nada", "serie/ena.subsistema/marte", "serie", "conjunto/ons/x", "conjunto/../x", "similares/astrologia", "similares/clima", "mapa", "mapa/lua"])
+def test_rota_errada_e_404_com_mensagem(hidrologia, rota):
+    r = web.get(f"/dados/{rota}.json")
+    assert r.status_code == 404
+
+
+def test_serie_e_etag(hidrologia):
+    r = web.get("/dados/serie/ena.subsistema/sin/30d.json")
+    assert r.json()["campos"]["pct"][-1] == 100 and len(r.json()["datas"]) == 30
+    assert web.get("/dados/serie/ena.subsistema/sin/30d.json", headers={"If-None-Match": r.headers["etag"]}).status_code == 304
+
+
+def test_receitas_e_pesos_pela_rede(hidrologia):
+    padrao, hidro = (web.get(f"/dados/{c}.json").json() for c in ("similares", "similares/hidrologia"))
+    assert padrao["receita"] == "hidrologia-e-clima" and hidro["receita"] == "hidrologia"
+    proprio = web.get("/consulta/similares", params={"meses": 6, "pesos": '{"ear.subsistema": 9}'}).json()
+    assert proprio["receita"] is None and proprio["pesos"]["ear.subsistema"] == 5 and proprio["meses"] == 6  # o peso máximo é 5
+    r = web.get("/consulta/similares", params={"pesos": '{"ear.subsistema": 0}'})
+    assert r.status_code == 422 and "ao menos um fator" in r.json()["detail"]
+
+
+def test_pedidos_de_fora_sao_recusados(monkeypatch):
+    chamadas = []
+    monkeypatch.setattr(servidor, "_rodar_quieto", chamadas.append)
+    assert web.post("/atualizar").status_code == 403
+    assert web.post("/tentar/ccee").status_code == 403
+    assert web.get("/dados/situacao.json", headers={"Host": "site-qualquer.com"}).status_code == 400
+    assert chamadas == []
+
+
+def test_tentar_de_novo_encerra_a_pausa(monkeypatch):
+    chamadas = []
+    monkeypatch.setattr(servidor, "_rodar_quieto", chamadas.append)
+    registrar_pausa("ccee", 403, "bloqueado", 12)
+    assert web.post("/tentar/marte", headers={"X-Central": "1"}).status_code == 404
+    assert web.post("/tentar/ccee", headers={"X-Central": "1"}).json()["ok"] is True
+    assert pausa("ccee") is None and chamadas == [("ccee",)]
+    assert web.post("/atualizar", headers={"X-Central": "1"}).json()["ok"] is False  # a primeira ainda está marcada como rodando
+
+
+def test_planilha_da_tela():
+    r = web.post("/planilha", json={"nome": "ena sin", "colunas": [["Data", "data"], ["ENA", "numero"]], "linhas": [["2026-12-01", 1.5], ["2026-12-02", None]], "nota": "Fonte: ONS"})
+    wb = load_workbook(io.BytesIO(r.content))
+    assert "ena_sin.xlsx" in r.headers["content-disposition"] and wb["Dados"]["B2"].value == 1.5 and wb["Fonte"]["A1"].value == "Fonte: ONS"
+
+
+def test_planilha_do_grafico_traz_casas_decimais():
+    """Os gráficos mandam [nome, tipo, casas]; a célula guarda o valor inteiro e só o formato arredonda."""
+    r = web.post("/planilha", json={"nome": "ear", "colunas": [["Dia", "texto"], ["2026 (%)", "numero", 1], ["Carga", "numero", 0], ["Outro", "numero", None]], "linhas": [["31/12", 45.678, 91830.4, 2]]})
+    assert r.status_code == 200
+    ws = load_workbook(io.BytesIO(r.content))["Dados"]
+    assert ws["B2"].value == 45.678 and [ws[c].number_format for c in ("B2", "C2", "D2")] == ["#,##0.0", "#,##0", "General"]
+
+
+def test_consulta_com_erro_volta_em_portugues():
+    r = web.get("/consulta/arquivo/ons/a/b")
+    assert r.status_code == 422 and "catálogo" in r.json()["erro"]
+    assert web.get("/consulta/similares?meses=6&pesos=[]").status_code == 422
+
+
+def test_paginas_abrem():
+    assert "Central do Setor Elétrico" in web.get("/").text
+    assert web.get("/js/app.js").status_code == 200 and web.get("/central/config.py").status_code == 404
+
+
+@pytest.mark.parametrize("corpo, esperado", [('{"fontes": []}', "central"), ('{"fontes": [], "copia": true}', "outro"), ("[1]", "outro"), ("<html>", "outro")])
+def test_porta_ocupada(monkeypatch, corpo, esperado):
+    import json
+    import socket
+
+    import requests
+
+    class R:
+        json = staticmethod(lambda: json.loads(corpo))
+
+    monkeypatch.setattr(requests.Session, "get", lambda *a, **k: R)
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        s.listen()
+        assert servidor._quem_usa(s.getsockname()[1]) == esperado
+    assert servidor._quem_usa(1) is None

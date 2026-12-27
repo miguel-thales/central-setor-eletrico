@@ -1,0 +1,151 @@
+rodada;conjunto;modelo;variavel;dim;data;valor
+2026-12-01;europeus;cmcc;nino34;Niño 3.4;2026-12-01;3.73
+2026-12-01;europeus;cmcc;nino34;Niño 3.4;2027-01-01;3.714
+2026-12-01;europeus;cmcc;nino34;Niño 3.4;2027-02-01;3.294
+2026-12-01;europeus;cmcc;nino34;Niño 3.4;2027-03-01;2.746
+2026-12-01;europeus;cmcc;nino34;Niño 3.4;2027-04-01;2.329
+2026-12-01;europeus;cmcc;nino34;Niño 3.4;2027-05-01;2.297
+2026-12-01;europeus;cmcc;nino34_relativo;Niño 3.4;2026-12-01;2.47
+2026-12-01;europeus;cmcc;nino34_relativo;Niño 3.4;2027-01-01;2.404
+2026-12-01;europeus;cmcc;nino34_relativo;Niño 3.4;2027-02-01;2.003
+2026-12-01;europeus;cmcc;nino34_relativo;Niño 3.4;2027-03-01;1.522
+2026-12-01;europeus;cmcc;nino34_relativo;Niño 3.4;2027-04-01;1.16
+2026-12-01;europeus;cmcc;nino34_relativo;Niño 3.4;2027-05-01;1.114
+2026-12-01;europeus;dwd;nino34;Niño 3.4;2026-12-01;4.516
+2026-12-01;europeus;dwd;nino34;Niño 3.4;2027-01-01;4.611
+2026-12-01;europeus;dwd;nino34;Niño 3.4;2027-02-01;4.449
+2026-12-01;europeus;dwd;nino34;Niño 3.4;2027-03-01;4.087
+2026-12-01;europeus;dwd;nino34;Niño 3.4;2027-04-01;3.764
+2026-12-01;europeus;dwd;nino34;Niño 3.4;2027-05-01;3.852
+2026-12-01;europeus;dwd;nino34_relativo;Niño 3.4;2026-12-01;3.611
+2026-12-01;europeus;dwd;nino34_relativo;Niño 3.4;2027-01-01;3.665
+2026-12-01;europeus;dwd;nino34_relativo;Niño 3.4;2027-02-01;3.518
+2026-12-01;europeus;dwd;nino34_relativo;Niño 3.4;2027-03-01;3.165
+2026-12-01;europeus;dwd;nino34_relativo;Niño 3.4;2027-04-01;2.884
+2026-12-01;europeus;dwd;nino34_relativo;Niño 3.4;2027-05-01;2.946
+2026-12-01;europeus;ecmwf;nino34;Niño 3.4;2026-12-01;3.886
+2026-12-01;europeus;ecmwf;nino34;Niño 3.4;2027-01-01;4.021
+2026-12-01;europeus;ecmwf;nino34;Niño 3.4;2027-02-01;3.781
+2026-12-01;europeus;ecmwf;nino34;Niño 3.4;2027-03-01;3.291
+2026-12-01;europeus;ecmwf;nino34;Niño 3.4;2027-04-01;3.029
+2026-12-01;europeus;ecmwf;nino34;Niño 3.4;2027-05-01;2.902
+2026-12-01;europeus;ecmwf;nino34_relativo;Niño 3.4;2026-12-01;2.587
+2026-12-01;europeus;ecmwf;nino34_relativo;Niño 3.4;2027-01-01;2.671
+2026-12-01;europeus;ecmwf;nino34_relativo;Niño 3.4;2027-02-01;2.399
+2026-12-01;europeus;ecmwf;nino34_relativo;Niño 3.4;2027-03-01;1.932
+2026-12-01;europeus;ecmwf;nino34_relativo;Niño 3.4;2027-04-01;1.704
+2026-12-01;europeus;ecmwf;nino34_relativo;Niño 3.4;2027-05-01;1.579
+2026-12-01;europeus;europeus;chuva;GRANDE;2026-12-01;0.626
+2026-12-01;europeus;europeus;chuva;GRANDE;2027-01-01;0.623
+2026-12-01;europeus;europeus;chuva;GRANDE;2027-02-01;-5.576
+2026-12-01;europeus;europeus;chuva;GRANDE;2027-03-01;-6.243
+2026-12-01;europeus;europeus;chuva;GRANDE;2027-04-01;18.701
+2026-12-01;europeus;europeus;chuva;GRANDE;2027-05-01;22.245
+2026-12-01;europeus;europeus;chuva;IGUACU;2026-12-01;80.398
+2026-12-01;europeus;europeus;chuva;IGUACU;2027-01-01;39.56
+2026-12-01;europeus;europeus;chuva;IGUACU;2027-02-01;12.064
+2026-12-01;europeus;europeus;chuva;IGUACU;2027-03-01;53.239
+2026-12-01;europeus;europeus;chuva;IGUACU;2027-04-01;91.761
+2026-12-01;europeus;europeus;chuva;IGUACU;2027-05-01;67.639
+2026-12-01;europeus;europeus;chuva;JACUI;2026-12-01;99.438
+2026-12-01;europeus;europeus;chuva;JACUI;2027-01-01;72.947
+2026-12-01;europeus;europeus;chuva;JACUI;2027-02-01;43.79
+2026-12-01;europeus;europeus;chuva;JACUI;2027-03-01;83.562
+2026-12-01;europeus;europeus;chuva;JACUI;2027-04-01;90.559
+2026-12-01;europeus;europeus;chuva;JACUI;2027-05-01;42.237
+2026-12-01;europeus;europeus;chuva;MADEIRA;2026-12-01;-37.739
+2026-12-01;europeus;europeus;chuva;MADEIRA;2027-01-01;-43.514
+2026-12-01;europeus;europeus;chuva;MADEIRA;2027-02-01;-32.799
+2026-12-01;europeus;europeus;chuva;MADEIRA;2027-03-01;-23.493
+2026-12-01;europeus;europeus;chuva;MADEIRA;2027-04-01;-2.512
+2026-12-01;europeus;europeus;chuva;MADEIRA;2027-05-01;-5.559
+2026-12-01;europeus;europeus;chuva;PARANA;2026-12-01;12.775
+2026-12-01;europeus;europeus;chuva;PARANA;2027-01-01;2.569
+2026-12-01;europeus;europeus;chuva;PARANA;2027-02-01;-9.922
+2026-12-01;europeus;europeus;chuva;PARANA;2027-03-01;0.215
+2026-12-01;europeus;europeus;chuva;PARANA;2027-04-01;26.952
+2026-12-01;europeus;europeus;chuva;PARANA;2027-05-01;24.988
+2026-12-01;europeus;europeus;chuva;PARANAIBA;2026-12-01;-37.772
+2026-12-01;europeus;europeus;chuva;PARANAIBA;2027-01-01;-4.975
+2026-12-01;europeus;europeus;chuva;PARANAIBA;2027-02-01;-4.598
+2026-12-01;europeus;europeus;chuva;PARANAIBA;2027-03-01;-15.151
+2026-12-01;europeus;europeus;chuva;PARANAIBA;2027-04-01;2.365
+2026-12-01;europeus;europeus;chuva;PARANAIBA;2027-05-01;5.868
+2026-12-01;europeus;europeus;chuva;PARANAPANEMA;2026-12-01;50.901
+2026-12-01;europeus;europeus;chuva;PARANAPANEMA;2027-01-01;8.491
+2026-12-01;europeus;europeus;chuva;PARANAPANEMA;2027-02-01;-14.412
+2026-12-01;europeus;europeus;chuva;PARANAPANEMA;2027-03-01;14.358
+2026-12-01;europeus;europeus;chuva;PARANAPANEMA;2027-04-01;52.664
+2026-12-01;europeus;europeus;chuva;PARANAPANEMA;2027-05-01;48.343
+2026-12-01;europeus;europeus;chuva;SAO FRANCISCO;2026-12-01;-51.982
+2026-12-01;europeus;europeus;chuva;SAO FRANCISCO;2027-01-01;-0.912
+2026-12-01;europeus;europeus;chuva;SAO FRANCISCO;2027-02-01;-2.443
+2026-12-01;europeus;europeus;chuva;SAO FRANCISCO;2027-03-01;-13.551
+2026-12-01;europeus;europeus;chuva;SAO FRANCISCO;2027-04-01;-10.381
+2026-12-01;europeus;europeus;chuva;SAO FRANCISCO;2027-05-01;1.387
+2026-12-01;europeus;europeus;chuva;TELES PIRES;2026-12-01;-74.797
+2026-12-01;europeus;europeus;chuva;TELES PIRES;2027-01-01;-73.402
+2026-12-01;europeus;europeus;chuva;TELES PIRES;2027-02-01;-67.695
+2026-12-01;europeus;europeus;chuva;TELES PIRES;2027-03-01;-66.875
+2026-12-01;europeus;europeus;chuva;TELES PIRES;2027-04-01;-46.396
+2026-12-01;europeus;europeus;chuva;TELES PIRES;2027-05-01;-9.95
+2026-12-01;europeus;europeus;chuva;TIETE;2026-12-01;20.348
+2026-12-01;europeus;europeus;chuva;TIETE;2027-01-01;2.079
+2026-12-01;europeus;europeus;chuva;TIETE;2027-02-01;-12.192
+2026-12-01;europeus;europeus;chuva;TIETE;2027-03-01;-0.636
+2026-12-01;europeus;europeus;chuva;TIETE;2027-04-01;31.226
+2026-12-01;europeus;europeus;chuva;TIETE;2027-05-01;32.892
+2026-12-01;europeus;europeus;chuva;TOCANTINS;2026-12-01;-61.406
+2026-12-01;europeus;europeus;chuva;TOCANTINS;2027-01-01;-40.271
+2026-12-01;europeus;europeus;chuva;TOCANTINS;2027-02-01;-40.318
+2026-12-01;europeus;europeus;chuva;TOCANTINS;2027-03-01;-49.078
+2026-12-01;europeus;europeus;chuva;TOCANTINS;2027-04-01;-41.279
+2026-12-01;europeus;europeus;chuva;TOCANTINS;2027-05-01;-8.666
+2026-12-01;europeus;europeus;chuva;URUGUAI;2026-12-01;83.883
+2026-12-01;europeus;europeus;chuva;URUGUAI;2027-01-01;53.074
+2026-12-01;europeus;europeus;chuva;URUGUAI;2027-02-01;26.996
+2026-12-01;europeus;europeus;chuva;URUGUAI;2027-03-01;76.229
+2026-12-01;europeus;europeus;chuva;URUGUAI;2027-04-01;103.334
+2026-12-01;europeus;europeus;chuva;URUGUAI;2027-05-01;67.363
+2026-12-01;europeus;europeus;chuva;XINGU;2026-12-01;-73.658
+2026-12-01;europeus;europeus;chuva;XINGU;2027-01-01;-86.394
+2026-12-01;europeus;europeus;chuva;XINGU;2027-02-01;-82.98
+2026-12-01;europeus;europeus;chuva;XINGU;2027-03-01;-79.707
+2026-12-01;europeus;europeus;chuva;XINGU;2027-04-01;-55.743
+2026-12-01;europeus;europeus;chuva;XINGU;2027-05-01;-20.226
+2026-12-01;europeus;europeus;nino34;Niño 3.4;2026-12-01;3.953
+2026-12-01;europeus;europeus;nino34;Niño 3.4;2027-01-01;3.967
+2026-12-01;europeus;europeus;nino34;Niño 3.4;2027-02-01;3.577
+2026-12-01;europeus;europeus;nino34;Niño 3.4;2027-03-01;2.943
+2026-12-01;europeus;europeus;nino34;Niño 3.4;2027-04-01;2.514
+2026-12-01;europeus;europeus;nino34;Niño 3.4;2027-05-01;2.478
+2026-12-01;europeus;europeus;nino34_relativo;Niño 3.4;2026-12-01;2.753
+2026-12-01;europeus;europeus;nino34_relativo;Niño 3.4;2027-01-01;2.738
+2026-12-01;europeus;europeus;nino34_relativo;Niño 3.4;2027-02-01;2.366
+2026-12-01;europeus;europeus;nino34_relativo;Niño 3.4;2027-03-01;1.791
+2026-12-01;europeus;europeus;nino34_relativo;Niño 3.4;2027-04-01;1.419
+2026-12-01;europeus;europeus;nino34_relativo;Niño 3.4;2027-05-01;1.371
+2026-12-01;europeus;meteo_france;nino34;Niño 3.4;2026-12-01;4.024
+2026-12-01;europeus;meteo_france;nino34;Niño 3.4;2027-01-01;3.968
+2026-12-01;europeus;meteo_france;nino34;Niño 3.4;2027-02-01;3.445
+2026-12-01;europeus;meteo_france;nino34;Niño 3.4;2027-03-01;2.444
+2026-12-01;europeus;meteo_france;nino34;Niño 3.4;2027-04-01;1.83
+2026-12-01;europeus;meteo_france;nino34;Niño 3.4;2027-05-01;1.906
+2026-12-01;europeus;meteo_france;nino34_relativo;Niño 3.4;2026-12-01;2.757
+2026-12-01;europeus;meteo_france;nino34_relativo;Niño 3.4;2027-01-01;2.694
+2026-12-01;europeus;meteo_france;nino34_relativo;Niño 3.4;2027-02-01;2.217
+2026-12-01;europeus;meteo_france;nino34_relativo;Niño 3.4;2027-03-01;1.334
+2026-12-01;europeus;meteo_france;nino34_relativo;Niño 3.4;2027-04-01;0.792
+2026-12-01;europeus;meteo_france;nino34_relativo;Niño 3.4;2027-05-01;0.856
+2026-12-01;europeus;ukmo;nino34;Niño 3.4;2026-12-01;3.609
+2026-12-01;europeus;ukmo;nino34;Niño 3.4;2027-01-01;3.518
+2026-12-01;europeus;ukmo;nino34;Niño 3.4;2027-02-01;2.917
+2026-12-01;europeus;ukmo;nino34;Niño 3.4;2027-03-01;2.149
+2026-12-01;europeus;ukmo;nino34;Niño 3.4;2027-04-01;1.615
+2026-12-01;europeus;ukmo;nino34;Niño 3.4;2027-05-01;1.433
+2026-12-01;europeus;ukmo;nino34_relativo;Niño 3.4;2026-12-01;2.35
+2026-12-01;europeus;ukmo;nino34_relativo;Niño 3.4;2027-01-01;2.264
+2026-12-01;europeus;ukmo;nino34_relativo;Niño 3.4;2027-02-01;1.717
+2026-12-01;europeus;ukmo;nino34_relativo;Niño 3.4;2027-03-01;1.03
+2026-12-01;europeus;ukmo;nino34_relativo;Niño 3.4;2027-04-01;0.578
+2026-12-01;europeus;ukmo;nino34_relativo;Niño 3.4;2027-05-01;0.399

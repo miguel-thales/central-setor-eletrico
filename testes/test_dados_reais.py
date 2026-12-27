@@ -1,0 +1,98 @@
+"""Conferência dos dados já baixados em dados/. Só lê; sem dados, os testes são pulados."""
+from collections import defaultdict
+from pathlib import Path
+
+import duckdb
+import pytest
+
+from central.series import SERIES, fatia
+
+PASTA = Path(__file__).resolve().parent.parent / "dados" / "series"
+
+
+def sql(texto, *nomes):
+    faltam = [n for n in nomes if not (PASTA / f"{n}.parquet").exists()]
+    if faltam:
+        pytest.skip(f"sem dados de {', '.join(faltam)}")
+    c = duckdb.connect()
+    return c.execute(texto.format(*(f"'{(PASTA / f'{n}.parquet').as_posix()}'" for n in nomes))).fetchall()
+
+
+@pytest.mark.parametrize("id", [s.id for s in SERIES])
+def test_sem_repeticao_e_sem_nomes_que_se_confundem(id):
+    assert sql("select data, dim from {0} group by all having count(*) > 1 limit 5", id) == []
+    nomes = defaultdict(set)
+    for (d,) in sql("select distinct dim from {0}", id):
+        nomes[fatia(d)].add(d)
+    assert [v for v in nomes.values() if len(v) > 1] == []
+
+
+def test_sin_e_a_soma_dos_subsistemas():
+    assert sql("""select data from {0} group by data having count(*) = 5 and
+                  abs(sum(mwmes) filter (dim = 'SIN') - sum(mwmes) filter (dim <> 'SIN')) > 1 limit 5""", "ear.subsistema") == []
+    assert sql("""select data from {0} group by data having count(*) = 5 and
+                  abs(max(pct) filter (dim = 'SIN') - 100 * sum(mwmed) filter (dim <> 'SIN') / sum(mlt) filter (dim <> 'SIN')) > 0.01 limit 5""", "ena.subsistema") == []
+
+
+def test_ena_longa_continua_a_publicada():
+    assert sql("""select count(*) from {0} l full join (select data, dim, mwmed from {1} where mwmed is not null and mlt > 0) p using (data, dim)
+                  where data >= date '2000-01-01' and abs(coalesce(l.mwmed, 0) - coalesce(p.mwmed, 0)) > 0.01""", "ena.longa", "ena.subsistema") == [(0,)]
+    # Sem dia faltando na parte estimada, que começa em 1970.
+    assert sql("select dim, count(*), min(data)::varchar from {0} where data < date '2000-01-01' group by 1 order by 1", "ena.longa") == [
+        (d, 10957, "1970-01-01") for d in ("N", "NE", "S", "SE", "SIN")]
+
+
+def test_chuva_diaria_plausivel():
+    assert sql("select data from {0} group by data having count(*) <> 13 or min(mm) < 0 or max(mm) > 150 or min(media) <= 0 limit 5", "chuva.gefs") == []
+    assert sql("select data, dim from {0} where mm < 0 or mm > 150 limit 5", "chuva.observada") == []
+
+
+def test_indices_climaticos_plausiveis():
+    assert sql("select data, anomalia from {0} where abs(anomalia) > 3.5 limit 5", "clima.roni") == []
+    # RONI é o ONI menos o aquecimento dos trópicos: andam juntos, e a diferença cresce com os anos.
+    r = sql("select corr(a.anomalia, b.anomalia), avg(b.anomalia - a.anomalia) filter (year(data) >= 2015) from {0} a join {1} b using (data)", "clima.roni", "clima.oni")[0]
+    assert r[0] > 0.9 and 0.1 < r[1] < 1
+    assert sql("select data from {0} group by data having count(*) <> 4 limit 5", "clima.nino_semanal") == []
+    assert sql("select data from {0} where dim = 'Niño 3.4' and dayname(data) <> 'Wednesday' limit 5", "clima.nino_semanal") == []
+
+
+def test_indices_do_monitor_concordam_com_os_da_noaa():
+    # O mesmo mar em duas análises: ERSST desde 1950 e OISST, de satélite, desde 1981.
+    r = sql("select dim, corr(a.relativa, b.relativa), abs(avg(a.relativa - b.relativa)) from {0} a join {1} b using (data, dim) group by 1", "clima.nino_longo", "clima.nino")
+    assert len(r) == 4 and all(c > 0.95 and dif < 0.1 for _, c, dif in r)
+    assert sql("select corr(a.indice, b.anomalia) from {0} a join {1} b using (data) where a.dim = 'MEI'", "clima.padroes", "clima.roni")[0][0] > 0.85
+    # Os dois dipolos do Atlântico Sul, um do monitor e um da UNIFEI, têm o mesmo sinal: nordeste menos sudoeste.
+    assert sql("select corr(a.anomalia, b.anomalia) from {0} a join {1} b using (data) where a.dim like '%(SAODI)' and b.dim like '%(SASDI)'", "clima.mar", "clima.atlantico_sul")[0][0] > 0.5
+
+
+def test_chuva_por_bacia_fecha_com_a_media_e_acompanha_a_ena():
+    r = sql("""select dim, sum(mm) / sum(normal) tudo, sum(mm) filter (year(data) between 1991 and 2020) / sum(normal) filter (year(data) between 1991 and 2020) media, min(mm),
+                      count(*) - datediff('month', min(data), max(data)) - 1 from {0} group by 1""", "chuva.bacia")
+    assert len(r) == 13 and all(abs(media - 1) < 0.002 and 0.9 < tudo < 1.1 and menor >= 0 and faltam == 0 for _, tudo, media, menor, faltam in r)
+    r = sql("""with e as (select date_trunc('month', data) data, dim, 100 * sum(mwmed) / sum(mlt) pct from {1} group by all)
+               select dim, corr(e.pct, c.mm / c.normal) from e join {0} c using (data, dim) where month(data) <= 3 group by 1""", "chuva.bacia", "ena.bacia")
+    assert len(r) == 13 and all(c > 0.1 for _, c in r)
+
+
+def test_previsoes_plausiveis():
+    assert sql("select * from {0} where normal >= 30 and (least(nmme_pct, europeus_pct) < 10 or greatest(nmme_pct, europeus_pct) > 300) limit 5", "chuva.prevista") == []
+    assert sql("select * from {0} where abs(relativa) > 5 or abs(anomalia) > 6 limit 5", "clima.nino_previsto") == []
+
+
+def test_faixas_plausiveis():
+    # O Norte passa de 100% na própria fonte: chegou a 112,5% entre 2005 e 2023.
+    assert sql("select data, dim, pct from {0} where pct not between 0 and 115 limit 5", "ear.subsistema") == []
+    assert sql("select data, dim, mwmed from {0} where mwmed <= 0 limit 5", "carga.diaria") == []
+
+
+def test_balanco_fecha():
+    """Geração menos intercâmbio (positivo é exportação) dá a carga. Dia incompleto na fonte é exceção, e a central avisa."""
+    total, abertos = sql("""select count(*), count(*) filter (abs(hidraulica + termica + eolica + solar - intercambio - carga) > 0.02 * carga)
+                            from {0} where dim = 'SIN' and data > (select max(data) from {0}) - 730""", "balanco.diario")[0]
+    assert abertos / total < 0.02
+
+
+def test_intercambio_do_norte_bate_com_o_balanco():
+    r = sql("""select median(abs(b.intercambio - i.v)) from (select data, sum(verificado) v from {0} where dim in ('N-NE', 'N-SE') group by 1) i
+               join {1} b on b.data = i.data and b.dim = 'N' where i.data > (select max(data) from {0}) - 365""", "intercambio.diario", "balanco.diario")
+    assert r[0][0] < 50

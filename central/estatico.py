@@ -1,0 +1,137 @@
+"""Cópia de leitura: a mesma tela, com os dados gravados em arquivos.
+
+É assim que o site se publica (.github/workflows/atualizar.yml), e serve também para uma intranet, sem Python.
+Não leva a pasta externos/, que pode ter dado interno, nem o texto das falhas, que pode trazer endereço de rede e caminho de pasta.
+O que o servidor consulta em banco aqui vai pronto, e o navegador filtra (web/js/consultas.js). Ficam fora os pesos próprios de
+Anos parecidos, a abertura de arquivos do catálogo e a exportação em Excel.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import shutil
+import time
+from pathlib import Path
+
+from . import catalogo, indices, mapas, painel, previsao, quinzena, regulatorio, series, similaridade
+from .atualizacao import situacao
+from .servidor import WEB, _conjunto, _lista_catalogo, texto_json
+
+MARCA = ".copia-da-central"
+DIAS_FINOS = 366    # séries horárias e semi-horárias: só o fim, para a cópia continuar leve
+JANELAS = (3, 6, 12, 24)  # meses comparados que a página de anos parecidos oferece
+FORA = {"reservatorio.diario"}  # fora do explorador, por ser grande demais; a página de hidrologia mostra cada reservatório
+
+
+def _codigo() -> str | None:
+    """Endereço do repositório, quando é o GitHub que gera o site. Em cópia feita à mão não há de onde vir atualização."""
+    r = os.environ.get("GITHUB_REPOSITORY")
+    return f"{os.environ.get('GITHUB_SERVER_URL', 'https://github.com')}/{r}" if r else None
+
+
+def _tela() -> str:
+    """Muda quando o código da tela muda: a página aberta há dias sabe que precisa recarregar."""
+    return hashlib.sha1(b"".join(a.read_bytes() for a in sorted(WEB.rglob("*")) if a.is_file())).hexdigest()[:12]
+
+
+def _situacao() -> dict:
+    s = situacao()
+    s["series"] = [i for i in s["series"] if not i["id"].startswith("ext.")]
+    s["erros"] = {k: v if v.startswith("sem dados") else "ficou com os dados anteriores" for k, v in s["erros"].items() if not k.startswith("externos/")}
+    s["progresso"], s["copia"] = {"rodando": False, "mensagem": "", "desde": None}, True
+    s["fontes"] = [{**{k: f.get(k) for k in ("id", "nome", "conferido", "novidade", "portal", "conjuntos")},
+                    "falhas": [nome for nome, _ in f.get("falhas") or []], "bloqueio": "Acesso recusado pelo portal" if f["pausa"] or f.get("bloqueio") else None}
+                   for f in s["fontes"]]
+    return s | {"segundos": int(time.time()), "codigo": _codigo(), "tela": _tela()}
+
+
+def rotas_aneel() -> dict[str, object]:
+    """Decisões por ano e tarifas vigentes por distribuidora. O que a ANEEL ainda não respondeu fica fora."""
+    def lista(filtros, campo: str) -> list:
+        try:
+            return filtros()[campo]
+        except FileNotFoundError:
+            return []
+
+    saida = {f"decisoes/{ano}": lambda ano=ano: regulatorio.decisoes_do_ano(ano) for ano in lista(regulatorio.filtros_decisoes, "anos")}
+    for agente in lista(regulatorio.filtros_tarifas, "agentes"):
+        if (nome := f"tarifas/{series.fatia(agente)}") in saida:
+            raise ValueError(f"duas distribuidoras dariam o mesmo arquivo: {nome}")
+        saida[nome] = lambda agente=agente: regulatorio.tarifas(agente, base="")
+    return saida
+
+
+def rotas() -> dict[str, object]:
+    """Caminho em dados/ -> função que devolve o conteúdo."""
+    # "ext." é o prefixo de tudo que vem de externos/.
+    publicas = [s for s in series.descrever() if not s["id"].startswith("ext.")]
+    saida: dict[str, object] = {
+        "situacao": _situacao, "resumo": painel.resumo, "reservatorios": painel.reservatorios, "merito": painel.merito,
+        "series": lambda: [s for s in publicas if s["id"] not in FORA],
+        "clima": indices.resumo, "previsao": previsao.resumo, "quinzena": quinzena.resumo, **{f"mapa/{k}": f for k, f in mapas.MAPAS.items()},
+        "expansao": regulatorio.expansao, "leiloes": regulatorio.leiloes, "limites": regulatorio.limites_pld,
+        "decisoes-filtros": regulatorio.filtros_decisoes, "tarifas-filtros": regulatorio.filtros_tarifas,
+        "catalogo": _lista_catalogo, **rotas_aneel(),
+    }
+    for receita in similaridade.RECEITAS:
+        for meses in JANELAS:
+            nome = f"similares/{receita}" + ("" if meses == similaridade.MESES else f"-{meses}")
+            saida[nome] = lambda receita=receita, meses=meses: similaridade.calcular(meses, receita=receita, externos=False)
+    for dim in ("SIN", *series.SUBSISTEMAS):
+        saida[f"perfil/{series.fatia(dim)}"] = lambda dim=dim: painel.perfil(dim)
+    for s in publicas:
+        if s["id"] in FORA:
+            continue
+        qual = f"{DIAS_FINOS}d" if s["frequencia"] in "HT" else "tudo"
+        for dim in s["dims"]:
+            saida[f"serie/{s['id']}/{series.fatia(dim)}"] = lambda id=s["id"], dim=dim, qual=qual: series.periodo(id, dim, qual)
+    for r in painel.reservatorios()["itens"]:
+        saida[f"serie/reservatorio.diario/{series.fatia(r['nome'])}"] = lambda dim=r["nome"]: _reservatorio(dim)
+    for f in catalogo.PORTAIS:
+        saida[f"conjunto/{f}"] = lambda f=f: {
+            c["id"]: {k: v for k, v in _conjunto(f, c["id"]).items() if k != "tags"} for c in catalogo.carregar(f)["conjuntos"]
+        }
+    return saida
+
+
+def _reservatorio(dim: str) -> dict:
+    """Só o que a página de hidrologia mostra."""
+    d = series.periodo("reservatorio.diario", dim)
+    return {**d, "campos": {k: d["campos"][k] for k in ("volume", "afluente", "defluente")}}
+
+
+def exportar(pasta: str, aviso=print) -> Path:
+    destino = Path(pasta).resolve()
+    if destino.exists() and any(destino.iterdir()) and not (destino / MARCA).exists():
+        raise SystemExit(f"A pasta {destino} não está vazia e não é uma cópia da central. Escolha outra.")
+    if destino == WEB or WEB in destino.parents or destino in WEB.parents:
+        raise SystemExit("Escolha uma pasta fora do projeto da central.")
+    destino.mkdir(parents=True, exist_ok=True)
+    (destino / MARCA).write_text("Gerada por: central.bat exportar\n", "utf-8")
+    for parte in ("js", "dados"):  # só o que esta rotina gravou antes
+        shutil.rmtree(destino / parte, ignore_errors=True)
+    shutil.copytree(WEB / "js", destino / "js")
+    shutil.copy2(WEB / "estilo.css", destino / "estilo.css")
+    html = (WEB / "index.html").read_text("utf-8").replace('<html lang="pt-BR">', '<html lang="pt-BR" data-modo="estatico">')
+    if 'data-modo="estatico"' not in html:
+        raise RuntimeError("web/index.html mudou: não achei onde marcar o modo de leitura")
+    (destino / "index.html").write_text(html, "utf-8", newline="\n")
+
+    todas, total = rotas(), 0
+    for i, (caminho, produzir) in enumerate(todas.items(), 1):
+        alvo = destino / "dados" / f"{caminho}.json"
+        alvo.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            corpo = texto_json(produzir())
+        except (FileNotFoundError, ValueError) as e:  # fonte que ainda não respondeu: a cópia sai sem esta parte
+            aviso(f"Fora da cópia: {caminho}. {e}")
+            continue
+        json.loads(corpo)
+        alvo.write_bytes(corpo)
+        total += len(corpo)
+        if i % 50 == 0:
+            aviso(f"{i} de {len(todas)} arquivos")
+    aviso(f"Cópia pronta em {destino}: {len(todas)} arquivos de dados, {total / 1e6:.0f} MB.")
+    aviso("Publique a pasta em um servidor de páginas. Aberto direto do disco, o navegador bloqueia a leitura dos dados.")
+    return destino

@@ -1,0 +1,40 @@
+# Recomeça o relógio se ele parou e, uma vez por dia, confere o site. Se achar problema, falha: o GitHub avisa por e-mail quem mantém.
+name: Vigia
+
+on:
+  schedule:   # no horário de Greenwich, e com horas de atraso: por isso o passo das atualizações não depende daqui
+    - cron: '23 2,8,14,20 * * *'
+    - cron: '43 11 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: write
+
+concurrency:
+  group: vigia
+
+jobs:
+  vigiar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Recomeçar o relógio, se parou
+        run: |
+          # o relógio espera duas horas: sem nenhuma execução aberta, a corrente se rompeu
+          abertas=$(gh run list --workflow relogio.yml --limit 20 --json status --jq '[.[] | select(.status != "completed")] | length')
+          echo "Relógios em andamento: $abertas"
+          if [ "$abertas" -eq 0 ]; then
+            echo "::warning::O relógio estava parado. Recomecei."
+            gh workflow run atualizar.yml
+            gh workflow run relogio.yml
+          fi
+      - uses: actions/checkout@v7
+        if: github.event.schedule != '23 2,8,14,20 * * *'
+        with: {persist-credentials: false}
+      - name: Conferir o site e as fontes
+        if: github.event.schedule != '23 2,8,14,20 * * *'
+        run: python3 .github/vigia.py "https://$GITHUB_REPOSITORY_OWNER.github.io/${GITHUB_REPOSITORY#*/}/"

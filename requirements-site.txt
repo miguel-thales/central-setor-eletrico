@@ -1,0 +1,36 @@
+# As versões exatas com que o GitHub gera o site, testadas em 27/12/2026 com Python 3.12 no Linux.
+# Para trocar, instale requirements.txt em um ambiente novo, rode os testes e copie a saída de pip freeze.
+annotated-doc==0.0.7
+annotated-types==0.8.0
+anyio==4.16.0
+attrs==26.1.0
+certifi==2026.11.20
+cffi==2.1.1
+charset-normalizer==3.5.3
+click==8.5.1
+duckdb==2.0.1
+eccodes==2.51.0
+eccodeslib==2.50.2.38
+eckitlib==2.5.1.38
+et_xmlfile==2.0.0
+fastapi==0.168.5
+findlibs==0.1.5
+h11==0.16.0
+idna==3.22
+numpy==2.5.5
+openpyxl==3.1.5
+opentelemetry-api==1.46.2
+pandas==3.1.2
+pillow==13.0.0
+pycparser==3.12
+pydantic==2.14.4
+pydantic_core==2.50.5
+python-dateutil==4.0.0
+requests==2.34.2
+starlette==1.11.2
+truststore==0.10.5
+typing-inspection==0.4.5
+typing_extensions==4.16.0
+tzdata==2026.6
+urllib3==2.8.1
+uvicorn==0.58.0

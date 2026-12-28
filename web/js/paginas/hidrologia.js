@@ -1,6 +1,6 @@
 // Hidrologia: EAR e ENA por subsistema, REE ou bacia, histórico em matriz e reservatórios.
 import { h, dados, serie, num, dia, ms, MESES, NOMES, SUBS, fatia, titulo, segmentos, seletor, cabeca, tabela, nivel, trocar, gravar, secao } from '../nucleo.js';
-import { ear, enaMensal, porAnoGrafico } from '../partes.js';
+import { ear, enaMensal, porAnoGrafico, veja } from '../partes.js';
 import { grafico, matriz, porMes, razaoMLT } from '../graficos.js';
 
 const RECORTES = [['subsistema', 'Subsistema'], ['ree', 'REE'], ['bacia', 'Bacia']];
@@ -86,5 +86,6 @@ export default async function hidrologia(params) {
     cabeca('Hidrologia', 'Quanta água chega e quanta está guardada: por subsistema, REE, bacia e reservatório.', ['ena.subsistema', 'reservatorio.diario']), filtros, graficos,
     secao('Reservatórios', 'Com volume útil a partir de 300 hm³. Escolha um para ver o histórico.',
       h('div', { class: 'filtros', style: { margin: '0 0 12px' } }, segmentos({ rotulo: 'Subsistema', valor: '', opcoes: [['', 'Todos'], ...SUBS.map((q) => [q, q === 'SE' ? 'SE/CO' : q])], aoMudar: (v) => { sub = v; listar(); } })), alvo, painel),
+    veja(['radar', 'Bacias e reservatórios fora do comum'], ['sobra', 'Água vertida com máquina disponível'], ['gsf', 'GSF do MRE']),
   ];
 }

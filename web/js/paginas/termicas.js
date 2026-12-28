@@ -1,6 +1,7 @@
 // Térmicas: ordem de mérito, motivo do despacho e CVU por usina.
 import { h, dados, serie, num, data, dia, ms, faltantes, NOMES, SUBS, titulo, segmentos, cabeca, tabela, trocar, gravar, secao } from '../nucleo.js';
 import { grafico, pilha } from '../graficos.js';
+import { veja } from '../partes.js';
 
 const MOTIVOS = [['inflexibilidade', 'Inflexibilidade'], ['merito', 'Ordem de mérito'], ['eletrica', 'Razão elétrica'], ['unit', 'Unit commitment'], ['exportacao', 'Exportação'], ['energetica', 'Garantia energética']];
 
@@ -35,5 +36,6 @@ export default async function termicas(params) {
     cabeca('Térmicas', 'Quem está na ordem de mérito, quanto custa e por que gerou.', ref),
     h('div', { class: 'filtros', style: { 'margin-top': '0' } }, segmentos({ rotulo: 'Subsistema', valor: dim, opcoes: ['SIN', ...SUBS].map((q) => [q, q === 'SE' ? 'SE/CO' : q]), aoMudar: (v) => { dim = v; gravar({ sub: v }); desenhar(); } })), alvo,
     secao('CVU por usina', `Semana até ${data(m.semana)}. Disponibilidade e geração de ${data(m.dia)}.`, tab),
+    veja(['programa', 'As térmicas no programa de hoje, uma a uma'], ['preco', 'PLD e CMO']),
   ];
 }

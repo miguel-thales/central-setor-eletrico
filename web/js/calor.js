@@ -14,12 +14,21 @@ export function divergente(min, meio, max) {
   return Object.assign(cor, { min, meio, max });
 }
 
-/** A régua de cores, com os valores das pontas e do meio. */
+/** Um tom só, do claro ao escuro: grandeza sem lado bom nem ruim. A tinta muda onde o contraste pede, nos dois temas. */
+export function sequencial(min, max) {
+  const cor = (v) => {
+    const t = Math.min(1, Math.max(0, (v - min) / (max - min))) * 5, k = Math.min(4, Math.floor(t));
+    return { cor: `color-mix(in oklab, var(--chuva${k + 1}) ${Math.round((t - k) * 100)}%, var(--chuva${k}))`, tinta: `var(--chuva${t < 1 ? 0 : t < 2.7 ? 2 : t < 3.5 ? 3 : 4}-t)` };
+  };
+  return Object.assign(cor, { min, max });
+}
+
+/** A régua de cores, com os valores das pontas e, se houver, do meio. */
 function regua(escala, unidade, nomeMeio) {
   const passos = Array.from({ length: 13 }, (_, i) => escala(escala.min + ((escala.max - escala.min) * i) / 12).cor);
   const n = (v) => `${v > 0 && escala.meio === 0 ? '+' : ''}${String(v).replace('.', ',').replace('-', '−')}`;
   return h('div', { class: 'regua', role: 'img', 'aria-label': `Cores de ${n(escala.min)} a ${n(escala.max)} ${unidade}` },
-    h('span', {}, `${n(escala.min)} ${unidade} ou menos`), h('i', { style: { background: `linear-gradient(90deg, ${passos.join(', ')})` } }), h('span', {}, `${n(escala.max)} ${unidade} ou mais`), h('span', {}, `Cinza: ${nomeMeio || `${n(escala.meio)} ${unidade}`}`));
+    h('span', {}, `${n(escala.min)} ${unidade} ou menos`), h('i', { style: { background: `linear-gradient(90deg, ${passos.join(', ')})` } }), h('span', {}, `${n(escala.max)} ${unidade} ou mais`), escala.meio == null ? null : h('span', {}, `Cinza: ${nomeMeio || `${n(escala.meio)} ${unidade}`}`));
 }
 
 /**

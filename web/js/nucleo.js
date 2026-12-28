@@ -56,6 +56,8 @@ export const quando = (x) => (x ? `${dia(x)} às ${x.slice(11, 16)}` : 'nunca');
 
 export const sem_acento = (t) => t.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 export const fatia = (t) => sem_acento(t).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+/** Número e unidade não se separam na quebra de linha. */
+export const colar = (t) => t.replace(/R\$ (?=\S)/g, 'R$\u00a0').replace(/(\d) (?=R\$|MW|GW|mm\b|°C|p\.p\.)/g, '$1\u00a0');
 const MENORES = new Set(['de', 'da', 'do', 'das', 'dos', 'e', 'em']);
 // Palavras que chegam sem acento, e siglas que não viram nome próprio.
 const ESCRITA = Object.fromEntries(('Aimorés Amapá Antônio Apiacás Apolônio Araucária Aripuanã Azulão Baturité Caçu Caldeirão Camaçari Cecília Chapecó Colíder Colômbia Comemoração Corumbá Cubatão Cuiabá Curuá Goiânia Guaporé Ibirité Igarapé '
@@ -75,11 +77,12 @@ let refs = {};
 export async function carregarRefs() { refs = await dados('referencias').catch(() => ({})); }
 const lidoEm = (x) => `${data(x)} às ${x.slice(11, 13)}h${x.slice(14, 16)}`;
 const ateQuando = (x) => (x.length === 7 ? mes(`${x}-01`) : x.length > 10 && x.slice(11, 16) !== '23:00' && x.slice(11, 16) !== '23:30' ? `${data(x)} ${x.slice(11, 13)}h${x.slice(14, 16)}` : data(x));
-/** [nome, texto, explicação] de uma chave ou de um objeto { nome, rodada, ate, lido }. */
+/** [nome, texto, explicação] de uma chave ou de um objeto { nome, rodada, edicao, ate, lido }. */
 function referencia(chave) {
   const r = typeof chave === 'string' ? refs[chave] : chave;
   if (!r) return null;
   const lido = r.lido ? `lido em ${lidoEm(r.lido)}` : null;
+  if (r.edicao) return [r.nome, `edição de ${mes(`${r.edicao}-01`)}`, `Edição mensal de ${mes(`${r.edicao}-01`)}${lido ? `; ${lido}` : ''}.`];
   if (r.rodada?.length === 10) return [r.nome, `rodada ${data(r.rodada)}`, `Rodada de ${data(r.rodada)}; a fonte não informa a hora${lido ? `; ${lido}` : ''}.`];
   if (r.rodada?.length > 7) {
     const t = ms(r.rodada), h2 = r.rodada.slice(11, 13), aqui = t - 3 * 36e5;
@@ -92,6 +95,8 @@ const relogio = () => s('svg', { viewBox: '0 0 14 14', 'aria-hidden': 'true' }, 
 const semRepetir = (chaves) => [...new Map([chaves].flat().filter(Boolean).map(referencia).filter(Boolean).map((r) => [r[0] + r[1], r])).values()];
 /** Etiquetas de data e hora de um produto. `chaves`: uma, ou uma lista. */
 export const carimbo = (chaves) => semRepetir(chaves).map(([nome, texto, tudo]) => h('span', { class: 'ref', title: tudo }, relogio(), h('span', {}, h('b', {}, nome), ` ${texto}`)));
+/** Só a data ou a rodada, para o canto de uma frase; a hora da leitura fica na dica. */
+export const carimboCurto = (chaves) => semRepetir(chaves).map(([nome, texto, tudo]) => h('span', { class: 'ref', title: tudo }, `${nome} ${texto.replace(/,? ?lid[oa] em .*/, '')}`));
 /** O mesmo em texto corrido, para a nota do Excel. */
 export const carimboTexto = (chaves) => semRepetir(chaves).map((r) => r[2]).join(' ');
 
@@ -222,7 +227,7 @@ export const cabeca = (nome, sub, chaves) => { const r = carimbo(chaves || []); 
 export const secao = (nome, sub, ...filhos) => h('section', { class: 'secao' }, h('h2', {}, nome), sub ? h('p', { class: 'fino' }, sub) : null, filhos);
 export const quadro = (nome, sub, ...filhos) => h('section', { class: 'quadro' }, h('div', { class: 'cab' }, h('h2', {}, nome), sub ? h('p', { class: 'fino' }, sub) : null), filhos);
 /** Pé de um quadro: referência de data e hora, fonte e, se houver, botões. */
-export const pe = (chaves, fonte, ...resto) => { const r = carimbo(chaves || []); return r.length || fonte || resto.flat().some(Boolean) ? h('div', { class: 'pe' }, r, fonte ? h('span', { class: 'fonte' }, fonte) : null, resto) : null; };
+export const pe = (chaves, fonte, botoes) => { const r = carimbo(chaves || []), b = (botoes || []).filter(Boolean); return r.length || fonte || b.length ? h('div', { class: 'pe' }, r, fonte ? h('span', { class: 'fonte' }, fonte) : null, b.length ? h('span', { class: 'exportar' }, b) : null) : null; };
 
 /** Troca o conteúdo mantendo o anterior esmaecido enquanto o novo carrega. */
 export async function trocar(alvo, produzir) {

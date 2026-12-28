@@ -66,8 +66,8 @@ jobs:
 
   publicar:
     needs: site
-    # No plano gratuito, o GitHub Pages só publica repositório público.
-    if: ${{ !cancelled() && needs.site.result == 'success' && !github.event.repository.private }}
+    # Só a main publica: chamada em outro ramo, a rotina ensaia a atualização inteira e para aqui. No plano gratuito, o GitHub Pages só publica repositório público.
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && needs.site.result == 'success' && !github.event.repository.private }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions: {pages: write, id-token: write}
@@ -78,7 +78,7 @@ jobs:
 
   arquivar:   # as rodadas da previsão sazonal e a temperatura medida não ficam em fonte nenhuma: vão para o repositório, umas três vezes por mês
     needs: site
-    if: ${{ !cancelled() && needs.site.result == 'success' && needs.site.outputs.rodadas }}
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && needs.site.result == 'success' && needs.site.outputs.rodadas }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions: {contents: write}

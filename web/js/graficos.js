@@ -167,17 +167,18 @@ function coluna(x, y0, y1, w, ponta) {
 }
 
 export const FORMATO_X = {
-  tempo: data, hora: (v) => `${v}h`, ano: nomeDiaDoAno,
+  tempo: data, hora: (v) => (v % 1 ? `${Math.floor(v)}h${Math.round((v % 1) * 60)}` : `${v}h`), ano: nomeDiaDoAno,
 };
 
 /**
  * op: { titulo, sub, unidade, casas, altura, x, tipoX: tempo|ano|hora|cat, rotulos, formatoX, fonte, nota,
  *   series: [{ nome, v, cor, tipo: linha|coluna, traco, largura, rotulo }], empilhar,
- *   fundo: [{ nome, v }], faixa: { nome, min, max, cor }, refs: [{ valor, nome }], marcas: [{ x, nome }],
+ *   fundo: [{ nome, v }], faixa: { nome, min, max, cor } ou uma lista, da mais larga para a mais estreita, refs: [{ valor, nome }], marcas: [{ x, nome }],
  *   zero, limites: [min, max], extra(i): [[valor, nome]], mini }
  */
 export function grafico(op) {
-  const { x, series, casas = 0, unidade = '', tipoX = 'tempo', rotulos, fundo = [], faixa, refs = [], marcas = [], empilhar } = op;
+  const { x, series, casas = 0, unidade = '', tipoX = 'tempo', rotulos, fundo = [], refs = [], marcas = [], empilhar } = op;
+  const faixas = [op.faixa].flat().filter(Boolean);
   const formatoX = op.formatoX || (tipoX === 'cat' ? (i) => rotulos[i] : FORMATO_X[tipoX]);
   const colunas = series.filter((c) => c.tipo === 'coluna'), linhas = series.filter((c) => c.tipo !== 'coluna');
   const altura = op.altura || (op.mini ? 130 : 250);
@@ -187,7 +188,7 @@ export function grafico(op) {
   let min = Infinity, max = -Infinity;
   const ver = (v) => { if (v != null) { if (v < min) min = v; if (v > max) max = v; } };
   for (const c of [...linhas, ...fundo]) c.v.forEach(ver);
-  if (faixa) { faixa.min.forEach(ver); faixa.max.forEach(ver); }
+  for (const f of faixas) { f.min.forEach(ver); f.max.forEach(ver); }
   refs.forEach((r) => ver(r.valor));
   if (colunas.length) {
     ver(0);
@@ -229,7 +230,7 @@ export function grafico(op) {
       svg.append(s('text', { x: c, y: altura - 6, 'text-anchor': 'middle', class: 'num' }, t));
     }
 
-    if (faixa) {
+    for (const faixa of faixas) {
       const ida = [], volta = [];
       x.forEach((v, i) => { if (faixa.min[i] != null) { ida.push(`${px(posicoes[i]).toFixed(1)} ${py(faixa.max[i]).toFixed(1)}`); volta.unshift(`${px(posicoes[i]).toFixed(1)} ${py(faixa.min[i]).toFixed(1)}`); } });
       if (ida.length) svg.append(s('path', { d: `M${[...ida, ...volta].join('L')}Z`, fill: faixa.cor || 'var(--fundo-linha)', opacity: faixa.cor ? 0.2 : 0.45 }));
@@ -334,13 +335,14 @@ export function grafico(op) {
   const tipoColX = tipoX === 'tempo' ? 'data' : 'texto';
   const pegar = () => [
     [[op.nomeX || (tipoX === 'tempo' ? 'Data' : tipoX === 'ano' ? 'Dia' : tipoX === 'hora' ? 'Hora' : 'Período'), tipoColX], ...[...series, ...fundo].map((c) => [unidade ? `${c.nome} (${unidade})` : c.nome, 'numero', casas]),
-      ...(faixa ? [[`${faixa.nome}: mínimo`, 'numero', casas], [`${faixa.nome}: máximo`, 'numero', casas]] : []), ...refs.map((r) => [r.nome, 'numero', r.casas ?? casas])],
+      ...faixas.flatMap((f) => [[`${f.nome}: mínimo`, 'numero', casas], [`${f.nome}: máximo`, 'numero', casas]]), ...refs.map((r) => [r.nome, 'numero', r.casas ?? casas])],
     x.map((v, i) => [tipoX === 'tempo' ? new Date(v).toISOString().slice(0, v % DIA ? 16 : 10).replace('T', ' ') : formatoX(v, i), ...[...series, ...fundo].map((c) => c.v[i] ?? null),
-      ...(faixa ? [faixa.min[i] ?? null, faixa.max[i] ?? null] : []), ...refs.map((r) => r.valor)]),
+      ...faixas.flatMap((f) => [f.min[i] ?? null, f.max[i] ?? null]), ...refs.map((r) => r.valor)]),
   ];
   const itens = [...series.map((c) => ({ nome: c.nome, cor: c.cor, tipo: c.tipo, traco: c.traco }))];
   if (fundo.length) itens.push({ nome: op.nomeFundo || 'Outros anos', cor: 'var(--fundo-linha)' });
-  if (faixa) itens.push({ nome: faixa.nome, cor: faixa.cor ? `color-mix(in srgb, ${faixa.cor} 20%, transparent)` : 'var(--fundo-linha)', tipo: 'coluna' });
+  // A faixa de dentro fica por cima da de fora: na legenda, a cor soma as duas.
+  faixas.forEach((f, k) => itens.push({ nome: f.nome, cor: f.cor ? `color-mix(in srgb, ${f.cor} ${Math.round(100 * (1 - 0.8 ** (k + 1)))}%, transparent)` : 'var(--fundo-linha)', tipo: 'coluna' }));
   return moldura({ ...op, itens: op.semLegenda ? [] : itens, desenho: area(desenhar), pegar });
 }
 

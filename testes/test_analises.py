@@ -77,7 +77,7 @@ def test_pmo_compara_as_edicoes(edicoes):
     f = fatos(r)
     assert f["PLD esperado de 2027"] == ("Na simulação do PMO de dezembro de 2026, o PLD esperado de 2027 em SE/CO é R$ 100/MWh, com o piso em R$ 46,32; na edição anterior era R$ 200. "
                                          "Os outros submercados: S (R$ 46).")
-    assert f["O que mudou"] == "PLD esperado de 2027 −100 R$/MWh desde a edição anterior. Nas premissas de 2027: ENA de maio a novembro +10,0% e ENA de janeiro a abril +10,0%."
+    assert f["O que mudou desde novembro"] == "PLD esperado de 2027 −100 R$/MWh desde a edição anterior. Nas premissas de 2027: ENA de maio a novembro +10,0% e ENA de janeiro a abril +10,0%."
     assert f["Chance de piso"] == "De dezembro de 2026, em todos os meses, ao menos 90% dos cenários têm CMO médio até o piso em SE/CO."
     assert f["Mês mais caro"] == "Até o fim de 2027, o maior PLD esperado em SE/CO é o de janeiro de 2027, R$ 100. Um em cada dez cenários passa de R$ 100 de CMO nesse mês; metade fica até R$ 100."
     assert r["quadro"]["S"]["pld"][:2] == [57.3, 46.3] and r["quadro"]["SE"]["no_piso"][:2] == [100, 0] and r["quadro"]["SE"]["anterior"][1] == 200

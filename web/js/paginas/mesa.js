@@ -1,6 +1,26 @@
 // Mesa: os números do dia, o que mudou, a situação por subsistema e os gráficos.
-import { h, s as svg, dados, num, sinal, dia, MESES_LONGOS, NOMES, SUBS, segmentos, cabeca, carimbo, tabela, nivel, trocar, gravar } from '../nucleo.js';
+import { h, s as svg, dados, num, sinal, dia, MESES_LONGOS, NOMES, SUBS, segmentos, cabeca, carimbo, carimboCurto, colar, tabela, nivel, trocar, gravar } from '../nucleo.js';
 import { ear, enaMensal, geracao, porSubsistema, avisoPLD } from '../partes.js';
+import { opcional } from '../clima/comum.js';
+
+// Onde está o detalhe de cada frase, e de que dados ela saiu.
+const TEMAS = {
+  PLD: ['preco', 'pld.diario'], CMO: ['preco', 'cmo.semanal', 'cmo.diario'], 'Preço por hora': ['forma', 'pld.horario'], 'Projeção do PMO': ['pmo', 'ons.pmo'], 'Limites do PLD': ['regulatorio?aba=bandeiras', 'limites'], Bandeira: ['regulatorio?aba=bandeiras', 'bandeira.mensal'],
+  ENA: ['hidrologia', 'ena.subsistema'], 'Reservatórios': ['hidrologia', 'ear.subsistema'], GSF: ['gsf', 'balanco.diario'],
+  'Programa do dia': ['programa', 'programa.diario'], Carga: ['carga', 'carga.diaria'], 'Carga em 15 dias': ['carga-prevista', 'temperatura.gefs', 'temperatura.ecmwf'], 'Sobra de energia': ['sobra', 'sobra.vertida'],
+  'Chuva em 15 dias': ['chuva', 'chuva.gefs', 'chuva.ecmwf'], Temperatura: ['temperatura', 'temperatura.gefs', 'temperatura.ecmwf'], 'Chuva em 3 meses': ['chuva-meses', 'nmme', 'europeus'], Clima: ['clima', 'clima.roni', 'clima.nino_semanal'],
+};
+const RARO = { 'Afluência': ['radar', 'ena.bacia'], Armazenamento: ['radar', 'ear.bacia'], Chuva: ['radar', 'chuva.bacia'], 'Recordes do SIN em 30 dias': ['radar', 'balanco.diario'] };
+
+/** As frases do dia em um quadro por assunto, em duas colunas independentes; embaixo, o que foge do comum. */
+function assuntos(destaques, radar) {
+  const quadro = (nome, lista, onde, classe) => h('section', { class: `quadro assunto ${classe || ''}` }, h('h2', {}, nome), h('ul', {}, lista.map((d) => {
+    const [pagina, ...chaves] = onde[d.tema] || ['mesa'];
+    return h('li', {}, h('div', { class: 'titulo' }, h('a', { class: 'tema', href: `#${pagina}` }, d.tema), h('span', { class: 'datas' }, carimboCurto(chaves))), h('span', {}, colar(d.texto)));
+  })));
+  const grupos = [...new Set(destaques.map((d) => d.grupo))].map((g) => quadro(g, destaques.filter((d) => d.grupo === g), TEMAS)), meio = Math.ceil(grupos.length / 2);
+  return h('div', { class: 'grade assuntos' }, h('div', { class: 'pilha' }, grupos.slice(0, meio)), h('div', { class: 'pilha' }, grupos.slice(meio)), radar?.fatos.length ? quadro('Fora do comum', radar.fatos, RARO, 'largo duplo') : null);
+}
 
 /** Linha miúda da evolução recente, sem eixo: mostra só o jeito da curva. */
 function evolucao(v) {
@@ -60,7 +80,7 @@ function situacao(r) {
 }
 
 export default async function mesa(params) {
-  const r = await dados('resumo');
+  const [r, radar] = await Promise.all([dados('resumo'), opcional('radar')]);
   let dim = NOMES[params.sub] ? params.sub : 'SIN';
   const graficos = h('div', { class: 'grade' });
   const desenhar = () => trocar(graficos, () => Promise.all([
@@ -71,7 +91,7 @@ export default async function mesa(params) {
   }), desenhar()]);
   return [
     cabeca('Mesa', 'O dia em uma página: preço, água, carga e tempo, sempre contra uma referência.'), semPLD, placas(r),
-    h('ul', { class: 'fatos' }, r.destaques.map((d) => h('li', {}, h('span', { class: 'tema' }, d.tema), h('span', {}, d.texto)))),
+    assuntos(r.destaques, radar),
     situacao(r),
     h('div', { class: 'filtros' }, segmentos({ rotulo: 'Subsistema dos três gráficos abaixo', valor: dim, opcoes: ['SIN', ...SUBS].map((q) => [q, q === 'SE' ? 'SE/CO' : q]), aoMudar: (v) => { dim = v; gravar({ sub: v }); desenhar(); } })),
     graficos, h('div', { style: { 'margin-top': '16px' } }, cmo),

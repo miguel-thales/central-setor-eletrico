@@ -1,8 +1,12 @@
 // Gráficos e avisos usados em mais de uma página.
-import { h, serie, dados, num, data, dia, mes, ms, aviso, faltantes, NOMES, SUBS } from './nucleo.js';
+import { h, serie, dados, num, data, dia, mes, ms, aviso, faltantes, secao, NOMES, SUBS } from './nucleo.js';
 import { grafico, pequenos, porAno, porMes, razaoMLT } from './graficos.js';
 
 const DIAS = Array.from({ length: 366 }, (_, i) => i);
+/** Quadro que ocupa a linha inteira da grade. */
+/** Os outros lugares onde o assunto continua: veja(['forma', 'Forma do preço'], …). */
+export const veja = (...paginas) => secao('Veja também', null, h('p', {}, paginas.flatMap(([rota, nome], i) => [i ? ' · ' : null, h('a', { href: `#${rota}` }, nome)])));
+export const largo = (el) => { el.classList.add('largo'); return el; };
 const media = (v) => { const n = v.filter((x) => x != null); return n.length ? n.reduce((a, b) => a + b, 0) / n.length : null; };
 
 /** Ano corrente contra o passado, por dia do ano, com média e extremos. */

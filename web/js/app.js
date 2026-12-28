@@ -4,12 +4,15 @@ import { esconderDica } from './graficos.js';
 
 // [endereço, nome no menu, ícone]. As previsões se separam pelo horizonte: a de 15 dias sai todo dia; a de meses, uma vez por mês.
 const TEMAS = [
-  ['', [['mesa', 'Mesa', 'M3 3h7v9H3zM14 3h7v5h-7zM14 12h7v9h-7zM3 16h7v5H3z']]],
+  ['', [['mesa', 'Mesa', 'M3 3h7v9H3zM14 3h7v5h-7zM14 12h7v9h-7zM3 16h7v5H3z'], ['radar', 'Fora do comum', 'M12 3v2M12 19v2M3 12h2M19 12h2M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 5a7 7 0 1 0 0 14 7 7 0 0 0 0-14z']]],
   ['Operação', [['hidrologia', 'Hidrologia', 'M2 7c2 0 3-2 5-2s3 2 5 2 3-2 5-2 3 2 5 2M2 13c2 0 3-2 5-2s3 2 5 2 3-2 5-2 3 2 5 2M2 19c2 0 3-2 5-2s3 2 5 2 3-2 5-2 3 2 5 2'],
-    ['carga', 'Carga e geração', 'M2 12h4l3-8 5 16 3-8h5'], ['termicas', 'Térmicas', 'M12 3c1 4 5 6 5 11a5 5 0 0 1-10 0c0-2 1-4 2-5 0 2 1 3 2 3 1-3-1-6 1-9z']]],
-  ['Preço e regulação', [['preco', 'PLD e CMO', 'M3 3v18h18M7 15l4-5 3 3 5-7'], ['regulatorio', 'Regulatório', 'M6 2h9l5 5v15H6zM14 2v6h6M9 13h8M9 17h8']]],
+    ['carga', 'Carga e geração', 'M2 12h4l3-8 5 16 3-8h5'], ['programa', 'Programa do dia', 'M4 5h16v16H4zM8 2v5M16 2v5M8 12h8M8 16h5'], ['termicas', 'Térmicas', 'M12 3c1 4 5 6 5 11a5 5 0 0 1-10 0c0-2 1-4 2-5 0 2 1 3 2 3 1-3-1-6 1-9z'],
+    ['sobra', 'Sobra de energia', 'M13 2L5 13h5l-1 9 8-12h-5zM3 3l18 18']]],
+  ['Preço e regulação', [['preco', 'PLD e CMO', 'M3 3v18h18M7 15l4-5 3 3 5-7'], ['forma', 'Forma do preço', 'M3 3v18h18M6 17h3v-5h3v3h3V7h3v7h2'],
+    ['pmo', 'Projeção do PMO', 'M3 3v18h18M6 15l5-3M11 12l9-7M11 12l9 1M11 12l9 6'], ['gsf', 'GSF', 'M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11zM8.500 14h7'],
+    ['regulatorio', 'Regulatório', 'M6 2h9l5 5v15H6zM14 2v6h6M9 13h8M9 17h8']]],
   ['Previsão para 15 dias', [['chuva', 'Chuva', 'M7 15a4 4 0 0 1 .5-8A6 6 0 0 1 19 9a3.5 3.5 0 0 1-1 6.900M8 18l-1 3M13 18l-1 3M18 18l-1 3'],
-    ['temperatura', 'Temperatura', 'M14 14V5a2 2 0 0 0-4 0v9a4 4 0 1 0 4 0zM12 9v8']]],
+    ['temperatura', 'Temperatura', 'M14 14V5a2 2 0 0 0-4 0v9a4 4 0 1 0 4 0zM12 9v8'], ['carga-prevista', 'Carga', 'M2 14h4l3-8 4 12 2-6M17 12h1M20 12h2']]],
   ['Previsão para meses', [['chuva-meses', 'Chuva', 'M4 5h16v16H4zM4 10h16M8 2v5M16 2v5M12 13c-2 2.5-2 4.5 0 4.500s2-2 0-4.5'],
     ['temperatura-meses', 'Temperatura', 'M4 5h16v16H4zM4 10h16M8 2v5M16 2v5M12 13v5M10 18h4']]],
   ['Clima', [['clima', 'El Niño e índices', 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18'],
@@ -71,9 +74,9 @@ async function abrir({ rolar = true } = {}) {
     console.error(e);
     const semDados = e instanceof ErroDados && e.status === 404 && !estatico;
     filhos = semDados && ultima?.progresso.rodando
-      ? aviso('neutro', h('strong', {}, 'Baixando os dados pela primeira vez.'), ' São cerca de 150 MB. A página abre sozinha quando terminar.')
+      ? aviso('neutro', h('strong', {}, 'Baixando os dados pela primeira vez.'), ' São cerca de 1,2 GB, quase tudo do ONS; só o resumo fica guardado. A página abre sozinha quando terminar.')
       : semDados && ultima && !ultima.series.length
-        ? aviso('neutro', h('strong', {}, 'Ainda não há dados neste computador.'), ' Clique em Atualizar, no alto da página. A primeira carga baixa cerca de 150 MB, e a página abre sozinha quando terminar.')
+        ? aviso('neutro', h('strong', {}, 'Ainda não há dados neste computador.'), ' Clique em Atualizar, no alto da página. A primeira carga baixa cerca de 1,2 GB, guarda só o resumo, e a página abre sozinha quando terminar.')
         : aviso('atencao', e instanceof ErroDados ? e.message : 'A página não abriu por um erro interno. O detalhe está no console do navegador (F12).');
   }
   if (v !== vez) return;

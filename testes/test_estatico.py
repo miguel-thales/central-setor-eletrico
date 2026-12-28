@@ -50,6 +50,18 @@ def test_parte_sem_dados_fica_fora_sem_derrubar_a_copia(tmp_path, monkeypatch):
     assert json.loads((tmp_path / "copia/dados/situacao.json").read_text("utf-8"))["fora"] == ["clima"]
 
 
+@pytest.mark.parametrize("erro", [KeyError("meses"), TypeError("mês sem limite"), ZeroDivisionError("sem horas"), RuntimeError("conta")])
+def test_conta_que_quebra_tambem_fica_fora(tmp_path, monkeypatch, capsys, erro):
+    """Um defeito em uma página não segura o site: ela sai desta vez, o erro inteiro vai para o registro da rotina e o vigia avisa pela lista."""
+    def quebra():
+        raise erro
+
+    monkeypatch.setattr(estatico, "rotas", lambda: {"situacao": estatico._situacao, "gsf": quebra, "resumo": lambda: {"a": 1}})
+    estatico.exportar(str(tmp_path / "copia"), lambda m: None)
+    assert json.loads((tmp_path / "copia/dados/situacao.json").read_text("utf-8"))["fora"] == ["gsf"] and (tmp_path / "copia/dados/resumo.json").exists()
+    assert f"{type(erro).__name__}: " in capsys.readouterr().err
+
+
 @pytest.mark.parametrize("parte", ["situacao", "resumo", "series"])
 def test_sem_o_essencial_a_copia_nao_sai(tmp_path, monkeypatch, parte):
     monkeypatch.setattr(estatico, "rotas", lambda: {"situacao": estatico._situacao, "resumo": dict, "series": list} | {parte: falta})

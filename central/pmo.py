@@ -202,7 +202,7 @@ def _fatos(r: dict) -> list[dict]:
         porque = _porque(r["premissas"], r["edicao"], ref) if ref else ""
         if ref and no_ano("SE", ref) is not None and abs(v["SE"] - no_ano("SE", ref)) >= MUDOU:
             premissas = f"Nas premissas de {y}: {porque.removesuffix('.')}." if porque else "As premissas de carga, ENA e armazenamento mudaram menos de 1%."  # “p.p.” já termina em ponto
-            saida.append({"tema": "O que mudou", "texto": f"PLD esperado de {y} {pt(v['SE'] - no_ano('SE', ref), 0, True)} R$/MWh {quando}. {premissas}"})
+            saida.append({"tema": f"O que mudou desde {MESES[int(ref[5:7]) - 1]}", "texto": f"PLD esperado de {y} {pt(v['SE'] - no_ano('SE', ref), 0, True)} R$/MWh {quando}. {premissas}"})
     q = r["quadro"]["SE"]
     preso = [m for m, x in zip(r["meses"], q["no_piso"]) if x >= 90 and int(m[:4]) <= y]
     if preso:

@@ -30,7 +30,7 @@ LICENCAS = """Os arquivos desta pasta foram calculados a partir de dados abertos
 decisoes, tarifas, expansao, leiloes e serie/bandeira.mensal vêm dos dados abertos da ANEEL (https://dadosabertos.aneel.gov.br),
 disponíveis sob a Open Database License (ODbL): https://opendatacommons.org/licenses/odbl/1-0/. Estes arquivos seguem a mesma licença.
 
-temperatura, pronto/temperatura_ecmwf e serie/temperatura.* usam as áreas de carga, a carga e a temperatura do PrevCarga (https://github.com/ONSBR/prevcarga),
+temperatura, carga-prevista, pronto/temperatura_ecmwf e serie/temperatura.* usam as áreas de carga, a carga e a temperatura do PrevCarga (https://github.com/ONSBR/prevcarga),
 Copyright 2026 Operador Nacional do Sistema Elétrico - ONS, Apache License 2.0 (https://www.apache.org/licenses/LICENSE-2.0), modificadas pela central.
 
 Os demais vêm de ONS e CCEE (Creative Commons Atribuição), NOAA (domínio público), ECMWF, Copernicus, CHIRPS e UNIFEI.

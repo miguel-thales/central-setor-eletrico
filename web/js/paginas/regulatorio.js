@@ -161,8 +161,8 @@ async function bandeiras() {
         const [n, cor, letra] = BANDEIRAS[d.campos.nivel[k]], a = d.campos.adicional[k];
         return { cor, valor: n, texto: letra, tinta: d.campos.nivel[k] >= 3 ? '#fff' : '#191919', dica: [[n, 'bandeira'], [num(a, 2), 'R$/MWh de adicional']] };
       } }),
-    quadro('Limites do PLD', 'R$/MWh, por ano de vigência', tabela({ linhas: lim, semOrdem: true, nome: 'Limites do PLD', ref: 'limites',
-      nota: 'Tabela mantida à mão em referencias/limites_pld.csv: a ANEEL não publica estes valores em dados abertos. Conferida em notícia do setor; confirme no despacho antes de usar em contrato.',
+    quadro('Limites do PLD', 'R$/MWh, por ano de vigência', tabela({ linhas: [...lim].reverse(), semOrdem: true, nome: 'Limites do PLD', ref: 'limites',
+      nota: 'Tabela mantida à mão em referencias/limites_pld.csv: a ANEEL não publica estes valores em dados abertos. Cada ano leva à notícia ou ao documento de onde veio; confirme no ato da ANEEL antes de usar em contrato.',
       colunas: [{ id: 'ano', nome: 'Ano', tipo: 'texto' }, { id: 'minimo', nome: 'Piso', tipo: 'numero', casas: 2 }, { id: 'maximo_estrutural', nome: 'Teto estrutural', tipo: 'numero', casas: 2 }, { id: 'maximo_horario', nome: 'Teto horário', tipo: 'numero', casas: 2 }, { id: 'ato', nome: 'Ato', tipo: 'texto', ver: (l) => h('a', { href: l.fonte, target: '_blank', rel: 'noopener' }, l.ato) }] })));
 }
 

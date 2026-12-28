@@ -242,6 +242,17 @@ class Boletins:
         return self
 
 
+def test_confere_a_rodada_guardada_em_meia_precisao():
+    """O arquivo pronto vem em float16, que só vai até 65.504: a soma das 8.811 células de um dia passa disso, e a média viraria infinito."""
+    t = np.full((fonte.DIAS, 2, 8811), 31, np.float16)
+    t[:, 1] = 19
+    with np.errstate(over="raise"):
+        fonte._conferir(t)
+    for ruim in (t + np.float16(30), t[:, ::-1]):  # quente demais; máxima e mínima trocadas
+        with pytest.raises(ValueError, match="não faz sentido"):
+            fonte._conferir(ruim)
+
+
 def test_primeira_vez_busca_duas_semanas_e_depois_so_o_que_falta(monkeypatch):
     b = Boletins().ligar(monkeypatch)
     r = fonte.observada()

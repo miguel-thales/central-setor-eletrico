@@ -99,6 +99,6 @@ export default async function climaEna(params) {
       'Correlação não é previsão. Mesmo +0,60 explica só 36% da variação da ENA entre os anos, e índices parecidos entre si repetem o mesmo sinal.',
       'A conta já considera o atraso com que cada índice é publicado: dois meses para RONI, Atlântico tropical e anticiclone; um para os demais.',
       'Firme quer dizer que a relação dificilmente é sorte depois de olhar todos os índices, locais e meses ao mesmo tempo. Não quer dizer que ela seja forte.',
-    ]), h('p', {}, h('a', { href: '#similares' }, 'Ver os anos parecidos com o atual'))),
+    ]), h('p', {}, h('a', { href: '#similares' }, 'Ver os anos similares ao atual'))),
   ];
 }

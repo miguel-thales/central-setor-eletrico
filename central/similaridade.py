@@ -1,4 +1,4 @@
-"""Anos parecidos: quais períodos do histórico mais se aproximam do atual.
+"""Anos de similaridade: quais períodos do histórico mais se aproximam do atual.
 
 Compara os últimos meses publicados de cada fator com os mesmos meses de cada ano desde 1970. A diferença é dividida
 pelo desvio-padrão do próprio mês (dezembro com dezembro), para ENA e índices climáticos pesarem na mesma escala.
@@ -9,7 +9,7 @@ Distância 1 quer dizer: em média, um desvio-padrão de diferença. O mês corr
 usa-se o mesmo corte de dias. Índice que sai com atraso entra com os seus últimos meses publicados: o RONI de agosto
 a outubro contra o RONI de agosto a outubro dos outros anos.
 
-A prova repete a conta para cada mês desde 1970, como se ele fosse o atual, e mede se os anos parecidos acertaram a
+A prova repete a conta para cada mês desde 1970, como se ele fosse o atual, e mede se os anos similares acertaram a
 ENA dos três meses seguintes melhor que a mediana de todos os anos. Sem ela, qualquer ranking parece convincente.
 
 Podem ser fator as séries com `fator` preenchido em series.py ou marcadas com "fator": true na pasta externos/. O padrão do mar é um
@@ -29,7 +29,7 @@ from .series import SUBSISTEMAS, Serie, arquivo, ler, registro
 
 PRIMEIRO_ANO = 1970
 MESES = 3           # janela padrão
-VIZINHOS = 10       # quantos anos parecidos entram no resumo e na prova
+VIZINHOS = 10       # quantos anos similares entram no resumo e na prova
 ATRASO_MAXIMO = 4   # meses sem valor novo: o fator sai da conta
 SEGUINTES = 3       # meses à frente no resumo e na prova
 ENA, EAR, MAR = "ena.longa", "ear.subsistema", "mar.padrao"
@@ -188,7 +188,7 @@ def _comparar(tab: dict[str, dict], pesos: dict[str, float], meses: int, mes: in
 
 @lru_cache(maxsize=64)
 def _prova(corte: date, meses: int, pesos: tuple, versao: tuple) -> dict:
-    """Erro médio, em pontos da MLT: anos parecidos contra a mediana de todos os outros anos."""
+    """Erro médio, em pontos da MLT: anos similares contra a mediana de todos os outros anos."""
     tab, saida = _tabela(corte, versao), {}
     distancias = [_comparar(tab, dict(pesos), meses, mes)[0] for mes in range(1, 13)]
     sorteio = np.random.default_rng(1).integers(0, len(distancias[0]), (1000, len(distancias[0])))

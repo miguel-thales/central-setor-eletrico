@@ -3,7 +3,7 @@
 É assim que o site se publica (.github/workflows/atualizar.yml), e serve também para uma intranet, sem Python.
 Não leva a pasta externos/, que pode ter dado interno, nem o texto das falhas, que pode trazer endereço de rede e caminho de pasta.
 O que o servidor consulta em banco aqui vai pronto, e o navegador filtra (web/js/consultas.js). Ficam fora os pesos próprios de
-Anos parecidos, a abertura de arquivos do catálogo e a exportação em Excel.
+Anos de similaridade, a abertura de arquivos do catálogo e a exportação em Excel.
 """
 from __future__ import annotations
 
@@ -23,7 +23,7 @@ from .servidor import WEB, _conjunto, _lista_catalogo, texto_json
 
 MARCA = ".copia-da-central"
 DIAS_FINOS = 366    # séries horárias e semi-horárias: só o fim, para a cópia continuar leve
-JANELAS = (3, 6, 12, 24)  # meses comparados que a página de anos parecidos oferece
+JANELAS = (3, 6, 12, 24)  # meses comparados que a página Anos de similaridade oferece
 FORA = {"reservatorio.diario", "ena.usina"}  # fora do explorador, por serem grandes demais; Hidrologia mostra cada reservatório, e ENA, cada usina
 ESSENCIAIS = ("resumo", "series", "referencias")  # sem estas a cópia não sai: melhor o site de duas horas atrás do que um quebrado
 LICENCAS = """Os arquivos desta pasta foram calculados a partir de dados abertos.

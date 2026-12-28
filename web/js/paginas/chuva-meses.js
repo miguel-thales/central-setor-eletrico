@@ -7,12 +7,12 @@ import { CONJUNTOS, FONTE_PREVISAO, comSubsistema, creditoChirps, fatos, mesAno,
 const mediana = (v) => { const o = [...v].sort((a, b) => a - b), m = o.length >> 1; return o.length ? (o.length % 2 ? o[m] : (o[m - 1] + o[m]) / 2) : null; };
 const curto = (lista) => `${MESES[+lista[0].slice(5) - 1]} a ${MESES[+lista.at(-1).slice(5) - 1]}`;
 
-/** Três leituras da ENA do próximo trimestre: a história, os anos parecidos e a chuva prevista. */
-function leituras(p, parecidos) {
+/** Três leituras da ENA do próximo trimestre: a história, os anos similares e a chuva prevista. */
+function leituras(p, similares) {
   const conjuntos = Object.keys(CONJUNTOS).filter((c) => Object.values(p.ena).some((e) => e.ena[c] != null)), quando = curto(p.trimestre);
   const linhas = ['SIN', ...SUBS].filter((d) => p.ena[d]).map((d) => {
-    const deles = parecidos ? parecidos.anos.map((a) => parecidos.trajetorias.dims[d][a.ano].seguinte?.ena).filter((v) => v != null).slice(0, parecidos.vizinhos) : [];
-    return { d, ...p.ena[d], parecidos: mediana(deles), faixa: deles.length ? `${num(Math.min(...deles))} a ${num(Math.max(...deles))}` : null };
+    const deles = similares ? similares.anos.map((a) => similares.trajetorias.dims[d][a.ano].seguinte?.ena).filter((v) => v != null).slice(0, similares.vizinhos) : [];
+    return { d, ...p.ena[d], similares: mediana(deles), faixa: deles.length ? `${num(Math.min(...deles))} a ${num(Math.max(...deles))}` : null };
   });
   const n = (id, nome, valor, grupo, extra) => ({ id, nome, tipo: 'numero', casas: 0, valor, grupo, ...extra }), SE = 'Se a chuva vier como prevista';
   return tabela({
@@ -21,7 +21,7 @@ function leituras(p, parecidos) {
     colunas: [
       { id: 'd', nome: 'Subsistema', tipo: 'texto', valor: (l) => CURTOS[l.d], ver: (l) => h('span', { title: NOMES[l.d] }, CURTOS[l.d]) },
       n('mediana', 'Mediana', (l) => l.mediana, 'Todos os anos desde 1970'), { id: 'historia', nome: 'Do menor ao maior', tipo: 'texto', grupo: 'Todos os anos desde 1970', valor: (l) => `${num(l.minimo.valor)} a ${num(l.maximo.valor)}` },
-      n('parecidos', 'Mediana', (l) => l.parecidos, '10 anos parecidos'), { id: 'faixa', nome: 'Do menor ao maior', tipo: 'texto', grupo: '10 anos parecidos' },
+      n('similares', 'Mediana', (l) => l.similares, '10 anos mais similares'), { id: 'faixa', nome: 'Do menor ao maior', tipo: 'texto', grupo: '10 anos mais similares' },
       ...conjuntos.map((c) => n(`c${c}`, `Chuva ${c === 'nmme' ? 'NMME' : 'europeus'}`, (l) => l.chuva[c], SE)), ...conjuntos.map((c) => n(`e${c}`, `ENA ${c === 'nmme' ? 'NMME' : 'europeus'}`, (l) => l.ena[c], SE, { ver: (l) => h('strong', {}, num(l.ena[c])) })),
       n('erro', 'Erro típico', (l) => l.erro, SE, { ver: (l) => `±${num(l.erro)}` }),
     ],
@@ -93,11 +93,11 @@ export default async function chuvaMeses() {
   if (!p) return [cabeca(TITULO), aviso('atencao', h('strong', {}, 'Ainda sem previsões. '), 'Elas vêm do monitor de teleconexões. Atualize a central para baixar.')];
   let conjunto = 'nmme', medida = 'pct';
   const alvo = h('div'), desenhar = () => trocar(alvo, async () => porBacia(p, conjunto, medida));
-  const [parecidos, painel] = await Promise.all([dados('similares/hidrologia-e-clima').catch(() => null), painelDeMapas(p), desenhar()]), quando = curto(p.trimestre);
+  const [similares, painel] = await Promise.all([dados('similares/hidrologia-e-clima').catch(() => null), painelDeMapas(p), desenhar()]), quando = curto(p.trimestre);
   return [
     cabeca(TITULO, 'Para onde apontam os modelos sazonais, que saem uma vez por mês, e a ENA que combina com essa chuva.', ['nmme', 'europeus', 'chuva.bacia']),
     fatos(p.fatos.filter((f) => f.tema !== 'Previsão')),
-    Object.keys(p.ena).length ? [h('h2', { style: { margin: '0 0 8px' } }, `ENA de ${quando}: três leituras`), leituras(p, parecidos), h('p', { class: 'fino', style: { 'margin-top': '8px' } }, `Só com a mediana da história, o erro típico seria de ${num(p.ena.SE?.erro_mediana)} pontos em SE/CO e ${num(p.ena.S?.erro_mediana)} no Sul. Leituras distantes entre si indicam mais incerteza. `, h('a', { href: '#similares' }, 'Ver os anos parecidos e a chuva que cada um teve'))] : null,
+    Object.keys(p.ena).length ? [h('h2', { style: { margin: '0 0 8px' } }, `ENA de ${quando}: três leituras`), leituras(p, similares), h('p', { class: 'fino', style: { 'margin-top': '8px' } }, `Só com a mediana da história, o erro típico seria de ${num(p.ena.SE?.erro_mediana)} pontos em SE/CO e ${num(p.ena.S?.erro_mediana)} no Sul. Leituras distantes entre si indicam mais incerteza. `, h('a', { href: '#similares' }, 'Ver os anos similares e a chuva que cada um teve'))] : null,
     secao('Chuva por bacia', null, h('div', { class: 'filtros', style: { margin: '8px 0 12px' } },
       segmentos({ rotulo: 'Previsão', valor: conjunto, opcoes: [['nmme', 'NMME'], ['europeus', 'Europeus']].filter(([c]) => p.rodadas[c]), aoMudar: (v) => { conjunto = v; desenhar(); } }),
       segmentos({ rotulo: 'Medida', valor: medida, opcoes: [['pct', '% da média'], ['mm', 'mm']], aoMudar: (v) => { medida = v; desenhar(); } })), alvo),

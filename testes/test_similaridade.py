@@ -1,4 +1,4 @@
-"""Anos parecidos: ano igual tem distância zero, receitas e pesos funcionam, e a prova bate com uma conta feita passo a passo."""
+"""Anos de similaridade: ano igual tem distância zero, receitas e pesos funcionam, e a prova bate com uma conta feita passo a passo."""
 import json
 import statistics
 from datetime import date
@@ -278,7 +278,7 @@ def test_referencia_no_passado_nao_ve_o_que_veio_depois(longa):
     assert [f["ate"] for f in r["fatores"] if f["serie"] == "clima.roni"] == ["2016-05"]
 
 
-# ---- chuva depois dos anos parecidos
+# ---- chuva depois dos anos similares
 
 def test_chuva_dos_tres_meses_seguintes(longa):
     rng = np.random.default_rng(3)

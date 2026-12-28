@@ -1,6 +1,6 @@
 // Gráficos em SVG. Regras: um eixo por gráfico, linha de 2 px, coluna de até 24 px com 2 px de respiro,
 // dica única com todas as séries (mouse, toque ou setas do teclado) e tabela equivalente em cada gráfico.
-import { h, s, num, data, dia, hora, mes, ms, MESES, botoesExportar, carimboTexto, pe, tabela, estatico } from './nucleo.js';
+import { h, s, num, data, dia, hora, mes, ms, MESES, botoesExportar, carimboTexto, pe, tabela, estatico, solta } from './nucleo.js';
 
 const DIA = 864e5;
 const fonteTexto = '11px system-ui, "Segoe UI", sans-serif';
@@ -90,9 +90,9 @@ addEventListener('scroll', esconderDica, { passive: true });
 export const legenda = (itens) => (itens.length > 1 ? h('ul', { class: 'legenda' }, itens.map((i) =>
   h('li', {}, h('i', { class: `chave ${i.tipo === 'coluna' ? 'cheia' : i.traco ? 'traco' : ''}`, style: { '--cor': i.cor } }), i.nome))) : null);
 
-/** Área redesenhada quando a largura muda. */
+/** Área redesenhada quando a largura muda. O `desenhar` fica à mão para a imagem, que tem largura própria. */
 export function area(desenhar) {
-  const el = h('div', { class: 'desenho' });
+  const el = Object.assign(h('div', { class: 'desenho' }), { desenhar });
   let antes = 0, quadro = 0;
   // O desenho fica para o quadro seguinte: mudar a altura dentro do observador faz o navegador acusar laço.
   new ResizeObserver(([e]) => {
@@ -105,9 +105,17 @@ export function area(desenhar) {
   return el;
 }
 
-/** Figura com título, legenda, desenho, a troca para tabela e, no pé, a referência de data e hora e a fonte. `antes`: o que vai entre o título e o desenho. */
+/** Botão que transforma em imagem o quadro onde está ou, dentro de um painel, só o gráfico dele. O código vem no primeiro clique. */
+export const botaoImagem = (dica) => (solta ? h('button', { type: 'button', class: 'liga', title: dica, onclick: (e) => {
+  const b = e.currentTarget;
+  import('./imagem.js').then((m) => m.abrir(b.closest('.quadro'), b.closest('.mini'))).catch((x) => { console.error(x); alert('A imagem não abriu. Recarregue a página e tente de novo.'); });
+} }, s('svg', { viewBox: '0 0 16 16', 'aria-hidden': 'true' }, s('path', { d: 'M2 3h12v10H2zM2 11l3.500-3.500 3 3 2-2L14 12M10.500 6h.01' })), 'Imagem') : null);
+/** Título de um painel com vários gráficos ou mapas, com a imagem de todos juntos. */
+export const cabecaDePainel = (titulo, sub) => h('div', { class: 'cab dividido' }, h('div', {}, h('h2', {}, titulo), sub ? h('p', { class: 'fino' }, sub) : null), h('div', { class: 'ferramentas' }, botaoImagem('Imagem com todos juntos')));
+
+/** Figura com título, legenda, desenho, a troca para tabela, a imagem e, no pé, a referência de data e hora e a fonte. `antes`: o que vai entre o título e o desenho. */
 export function moldura({ titulo, sub, itens = [], antes, desenho, fonte, nome, pegar, mini, nota, ref, tag = 'h2', recentePrimeiro = true, semTabela }) {
-  const alvo = h('div', {}, desenho);
+  const alvo = Object.assign(h('div', { class: 'alvo' }, desenho), { desenho });
   let tab = null;
   const troca = h('button', { type: 'button', class: 'liga', 'aria-pressed': 'false', onclick: () => {
     const ver = troca.getAttribute('aria-pressed') !== 'true';
@@ -119,11 +127,11 @@ export function moldura({ titulo, sub, itens = [], antes, desenho, fonte, nome, 
     troca.setAttribute('aria-pressed', String(ver));
     troca.textContent = ver ? 'Gráfico' : 'Tabela';
   } }, 'Tabela');
-  const texto = [titulo, sub, nota, fonte && `Fonte: ${fonte}`, carimboTexto(ref || [])].filter((t) => t && typeof t === 'string').join('\n');
+  const texto = [titulo, sub, nota, fonte && `Fonte: ${fonte}`, carimboTexto(ref || [])].map((t) => [t].flat().filter((x) => typeof x === 'string').join('').trim()).filter(Boolean).join('\n');
   const cab = [h(mini ? 'h3' : tag, {}, titulo), sub ? h('p', { class: 'fino' }, sub) : null], depois = nota ? h('p', { class: 'fino', style: { 'margin-top': '6px' } }, nota) : null;
-  if (mini) return h('figure', { class: 'mini' }, h('figcaption', { class: 'cab' }, cab), legenda(itens), alvo, depois, h('div', { class: 'pe' }, h('span', { class: 'fonte' }), troca));
+  if (mini) return h('figure', { class: 'mini' }, h('figcaption', { class: 'cab' }, cab), legenda(itens), alvo, depois, h('div', { class: 'pe' }, h('span', { class: 'fonte' }), troca, botaoImagem('Imagem só deste')));
   return h('figure', { class: 'quadro' },
-    h('div', { class: 'cab dividido' }, h('figcaption', {}, cab), h('div', { class: 'ferramentas' }, semTabela ? null : troca, botoesExportar(nome || titulo, pegar, texto))),
+    h('div', { class: 'cab dividido' }, h('figcaption', {}, cab), h('div', { class: 'ferramentas' }, semTabela ? null : troca, botoesExportar(nome || titulo, pegar, texto), botaoImagem('Copiar, baixar ou enviar como imagem'))),
     antes, legenda(itens), alvo, depois, pe(ref, fonte && `Fonte: ${fonte}`));
 }
 
@@ -196,7 +204,7 @@ export function grafico(op) {
   const faixas = [op.faixa].flat().filter(Boolean);
   const formatoX = op.formatoX || (tipoX === 'cat' ? (i) => rotulos[i] : FORMATO_X[tipoX]);
   const colunas = series.filter((c) => c.tipo === 'coluna'), linhas = series.filter((c) => c.tipo !== 'coluna');
-  const altura = op.altura || (op.mini ? 130 : 250);
+  const naTela = op.altura || (op.mini ? 130 : 250);
   const emenda = op.emenda ?? tipoX === 'ano', quebras = op.quebras?.length ? new Set(op.quebras) : null; // 29/02 não existe em ano comum: o traço passa direto
   const naFrente = [...linhas].sort((a, b) => !!a.frente - !!b.frente);
 
@@ -222,8 +230,8 @@ export function grafico(op) {
   if (colunas.length) { banda = Infinity; for (let i = 1; i < posicoes.length; i++) banda = Math.min(banda, posicoes[i] - posicoes[i - 1]); if (!Number.isFinite(banda)) banda = 1; }
   const x0 = posicoes[0] - banda / 2, x1 = posicoes.at(-1) + banda / 2;
 
-  function desenhar(larg) {
-    const esq = Math.ceil(Math.max(...eixo.v.map((v) => largura(rotY(v))))) + 8;
+  function desenhar(larg, minimo = 0) {
+    const altura = Math.max(naTela, minimo, op.mini ? 0 : Math.min(330, Math.round(larg * 0.24))), esq = Math.ceil(Math.max(...eixo.v.map((v) => largura(rotY(v))))) + 8;
     const rotuladas = linhas.filter((c) => c.rotulo).map((c) => { let i = c.v.length - 1; while (i >= 0 && c.v[i] == null) i--; return { c, i, texto: c.rotulo === true ? c.nome : c.rotulo }; }).filter((r) => r.i >= 0);
     const nomeRef = (r) => `${r.nome} ${num(r.valor, r.casas ?? casas)}`;
     const naMargem = [...rotuladas.map((r) => largura(r.texto, '12px system-ui, "Segoe UI", sans-serif') + 18), ...refs.map((r) => largura(nomeRef(r)) + 18)];
@@ -376,7 +384,7 @@ export function pequenos({ titulo, sub, fonte, itens, series, mesmaEscala = true
     for (const n of v) { if (n < a) a = n; if (n > b) b = n; }
     limites = [a, b];
   }
-  return h('section', { class: 'quadro largo' }, h('div', { class: 'cab' }, h('h2', {}, titulo), sub ? h('p', { class: 'fino' }, sub) : null), series ? legenda(series) : null,
+  return h('section', { class: 'quadro largo' }, cabecaDePainel(titulo, sub), series ? legenda(series) : null,
     h('div', { class: 'minis' }, itens.map((i) => grafico({ ...i, mini: true, semLegenda: true, limites: i.limites || limites }))), nota ? h('p', { class: 'fino', style: { 'margin-top': '8px' } }, nota) : null, pe(ref, fonte && `Fonte: ${fonte}`));
 }
 

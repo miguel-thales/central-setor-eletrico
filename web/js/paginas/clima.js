@@ -46,7 +46,7 @@ async function mar() {
     const [k, m] = [qual.split(':')[0], +qual.split(':')[1]];
     return mapa({
       titulo: `Temperatura do mar em ${mesAno(textoDe(m))}${k === 'observado' ? '' : `, previsão ${k === 'nmme' ? 'do NMME' : 'dos modelos europeus'}`}`,
-      sub: 'Diferença para a média de 1991 a 2020, em °C. O tracejado é a área que entra em Anos parecidos.', campo: campos[k], valores: media(campos[k], [m]), cores: MAR, area: OCEANOS, contornos, moldura: AREA_PARECIDOS, unidade: '°C', casas: 1, medida: 'Anomalia',
+      sub: 'Diferença para a média de 1991 a 2020, em °C. O tracejado é a área que entra em Anos de similaridade.', campo: campos[k], valores: media(campos[k], [m]), cores: MAR, area: OCEANOS, contornos, moldura: AREA_PARECIDOS, unidade: '°C', casas: 1, medida: 'Anomalia',
       ref: k === 'observado' ? 'mar' : k, fonte: k === 'observado' ? 'NOAA, ERSST v5, pelo monitor de teleconexões' : k === 'nmme' ? 'NOAA, NMME, pelo monitor de teleconexões' : 'Copernicus (C3S), pelo monitor de teleconexões', nota: k === 'europeus' ? COPERNICUS : null,
     });
   });

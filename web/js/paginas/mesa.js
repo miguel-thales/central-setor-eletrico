@@ -12,14 +12,14 @@ const TEMAS = {
 };
 const RARO = { 'Afluência': ['radar', 'ena.bacia'], Armazenamento: ['radar', 'ear.bacia'], Chuva: ['radar', 'chuva.bacia'], 'Recordes do SIN em 30 dias': ['radar', 'balanco.diario'] };
 
-/** As frases do dia em um quadro por assunto, em duas colunas independentes; embaixo, o que foge do comum. */
+/** As frases do dia em um quadro por assunto; embaixo, o que foge do comum. Em tela larga, a folha de estilo desfaz as duas pilhas e monta três colunas. */
 function assuntos(destaques, radar) {
   const quadro = (nome, lista, onde, classe) => h('section', { class: `quadro assunto ${classe || ''}` }, h('h2', {}, nome), h('ul', {}, lista.map((d) => {
     const [pagina, ...chaves] = onde[d.tema] || ['mesa'];
     return h('li', {}, h('div', { class: 'titulo' }, h('a', { class: 'tema', href: `#${pagina}` }, d.tema), h('span', { class: 'datas' }, carimboCurto([...chaves, doDeck(d.deck)]))), h('span', {}, colar(d.texto)));
   })));
   const grupos = [...new Set(destaques.map((d) => d.grupo))].map((g) => quadro(g, destaques.filter((d) => d.grupo === g), TEMAS)), meio = Math.ceil(grupos.length / 2);
-  return h('div', { class: 'grade assuntos' }, h('div', { class: 'pilha' }, grupos.slice(0, meio)), h('div', { class: 'pilha' }, grupos.slice(meio)), radar?.fatos.length ? quadro('Fora do comum', radar.fatos, RARO, 'largo duplo') : null);
+  return h('div', { class: 'grade assuntos' }, h('div', { class: 'pilha' }, grupos.slice(0, meio)), h('div', { class: 'pilha' }, grupos.slice(meio)), radar?.fatos.length ? quadro('Fora do comum', radar.fatos, RARO, 'largo lado-a-lado') : null);
 }
 
 /** Linha miúda da evolução recente, sem eixo: mostra só o jeito da curva. */
@@ -30,7 +30,7 @@ function evolucao(v) {
   let d = '', pena = false;
   v.forEach((q, i) => { if (q == null) { pena = false; return; } d += `${pena ? 'L' : 'M'}${x(i).toFixed(1)} ${y(q).toFixed(1)}`; pena = true; });
   return h('div', { class: 'desenho' }, svg('svg', { viewBox: '0 0 160 30', height: 30, 'aria-hidden': 'true', preserveAspectRatio: 'none' }, svg('path', { d, fill: 'none', stroke: 'var(--contexto)', 'stroke-width': 1.5, 'vector-effect': 'non-scaling-stroke', 'stroke-linejoin': 'round' }),
-    svg('circle', { cx: x(v.length - 1), cy: y(n.at(-1)), r: 2.5, fill: 'var(--destaque)' })));
+    svg('path', { d: `M${x(v.length - 1)} ${y(n.at(-1))}h0`, stroke: 'var(--destaque)', 'stroke-width': 5.5, 'stroke-linecap': 'round', 'vector-effect': 'non-scaling-stroke' }))); // um traço sem comprimento continua redondo quando a linha estica
 }
 
 /** Os números que a mesa procura primeiro, cada um com a comparação e a data. */

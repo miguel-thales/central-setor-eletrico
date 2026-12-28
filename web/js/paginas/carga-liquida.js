@@ -27,7 +27,7 @@ function proximos(p) {
     series: [{ nome: 'Programa do ONS', v: [...a.liquida, ...l.map(() => null)], cor: 'var(--tinta)', largura: 2.5 }, { nome: 'Estimativa da central', v: [...vazio, ultimo, ...l.map((q) => q.liquida)], cor: 'var(--destaque)', largura: 2.5 }],
     marcas: [{ x: ms(l[0].dia) - DIA / 2, nome: 'estimativa', lado: 'dir' }, ...(com ? [{ x: ms(com.dia) + DIA / 2, nome: 'fim do deck', lado: 'dir' }] : [])],
     extra: (i) => [...(i >= n ? [[`${num(l[i - n].liquida - l[i - n].folga)} a ${num(l[i - n].liquida + l[i - n].folga)}`, 'oito em cada dez casos']] : []), ...(l[i - n]?.sem_deck != null ? [[num(l[i - n].sem_deck), 'sem o deck do DESSEM']] : []), [num(carga[i]), 'carga global'], [num(eolica[i]), 'eólica'], [num(solar[i]), 'solar']],
-    nota: 'O programa do ONS conta a eólica e a solar antes dos cortes. Por isso o nível daqui não é o mesmo da carga líquida medida, mais abaixo.',
+    nota: 'O programa do ONS conta a eólica e a solar antes dos cortes. Por isso o nível daqui não é o mesmo da carga líquida medida.',
   }));
 }
 

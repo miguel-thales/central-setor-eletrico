@@ -255,6 +255,6 @@ export default async function ena(params) {
       'Para comparar com anos antigos, use % da MLT: o arquivo tinha 76 usinas em 2000 e tem 154 em 2026.',
       'O ONS revê os últimos dias. Entre os arquivos de 27 e de 28/12/2026, a ENA do SE/CO em 24/12 baixou 2,1%.',
     ])),
-    veja(['hidrologia', 'ENA por mês, REE e reservatórios'], ['radar', 'Bacias fora do comum'], ['clima-ena', 'Clima e ENA'], ['similares', 'Anos parecidos'], ['chuva', 'Chuva em 15 dias']),
+    veja(['hidrologia', 'ENA por mês, REE e reservatórios'], ['radar', 'Bacias fora do comum'], ['clima-ena', 'Clima e ENA'], ['similares', 'Anos de similaridade'], ['chuva', 'Chuva em 15 dias']),
   ];
 }

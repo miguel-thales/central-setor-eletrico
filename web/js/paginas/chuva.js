@@ -1,5 +1,5 @@
 // Chuva nos próximos 15 dias: por bacia e semana operativa, o que muda de uma rodada para outra, mapas, dia a dia, AAO e MJO.
-import { h, s, dados, num, sinal, dia, ms, segmentos, cabeca, tabela, trocar, secao, aviso } from '../nucleo.js';
+import { h, s, dados, num, sinal, dia, ms, segmentos, cabeca, tabela, trocar, secao, aviso, soNaPagina } from '../nucleo.js';
 import { grafico, matriz, moldura, area, mostrarDica, esconderDica } from '../graficos.js';
 import { mapas, abrir, classeDe, AMERICA, CHUVA_DIA, CHUVA_PCT, CHUVA_SOMA } from '../mapas.js';
 import { CC_BY, NMME, comSubsistema, creditoChirps, fatos, fora, notas, opcional, previsao } from '../clima/comum.js';
@@ -30,7 +30,7 @@ function panorama(q) {
     titulo: 'Chuva por semana operativa, em % da média de cada modelo', ref: refDe(modelos), sub: `Média na área de cada bacia. Rodada das 00Z de ${modelos.map((m) => `${dia(q.rodadas[m][0])} (${NOMES[m]})`).join(' e ')}. O último par soma os ${q.janelas.at(-1).dias} dias.`,
     linhas: q.bacias.map(comSubsistema), colunas: colunas.map((c) => NOMES[c.m]), curtas: colunas.map((c) => NOMES[c.m][0]), completas: colunas.map((c) => `${periodo(c.j)}, ${NOMES[c.m]}`), nomeLinhas: 'Bacia', alt: 24, classes: CHUVA_PCT.itens,
     grupos: q.janelas.map((j) => ({ nome: periodo(j), sub: tamanho(j), n: Object.keys(j.modelos).length })).filter((g) => g.n), fonte: fonte(modelos),
-    nota: 'Cada modelo contra a média dele mesmo para a época. Onde ela é menor que 1 mm por dia, a % diz pouco e fica sem cor. O acerto está em “Quanto confiar”, mais abaixo.',
+    nota: ['Cada modelo contra a média dele mesmo para a época. Onde ela é menor que 1 mm por dia, a % diz pouco e fica sem cor.', soNaPagina(' O acerto está em “Quanto confiar”, mais abaixo.')],
     tituloCelula: (i, k) => `${q.bacias[i].nome}, ${periodo(colunas[k].j)}`, celula: (i, k) => celula(q, colunas[k].j, colunas[k].m, q.bacias[i].id),
   });
 }

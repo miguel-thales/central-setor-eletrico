@@ -1,5 +1,5 @@
-// Anos parecidos: distância por fator, o que veio depois, trajetórias lado a lado e a prova da receita no histórico.
-import { h, dados, consulta, num, sinal, data, MESES, MESES_LONGOS, NOMES, CURTOS, SUBS, estatico, segmentos, seletor, cabeca, tabela, trocar, gravar, secao } from '../nucleo.js';
+// Anos de similaridade: distância por fator, o que veio depois, trajetórias lado a lado e a prova da receita no histórico.
+import { h, dados, consulta, num, sinal, data, MESES, MESES_LONGOS, NOMES, CURTOS, SUBS, estatico, segmentos, seletor, cabeca, tabela, trocar, gravar, secao, soNaPagina } from '../nucleo.js';
 import { grafico, matriz } from '../graficos.js';
 import { mapas, campoDe, classeDe, semAquecimento, mesDe as contar, MAR, CHUVA_PCT, AREA_PARECIDOS } from '../mapas.js';
 import { FONTE_CHUVA, FONTE_PREVISAO, previsao } from '../clima/comum.js';
@@ -33,8 +33,8 @@ export default async function similares(params) {
   function prova(nomeDim) {
     const p = r.prova[dim];
     if (!p) return null;
-    const v = veredito(p), leitura = v > 0 ? `ganho de ${num(p.ganho)}%, com margem de ${num(p.de)}% a ${num(p.ate)}%.` : v < 0 ? `pior em ${num(-p.ganho)}%, então aqui vale mais a mediana de todos os anos.` : 'a diferença cabe na margem de erro, então os anos parecidos não ajudam aqui.';
-    return h('p', { class: 'tese' }, `Teste no histórico: partindo de cada mês desde ${r.desde}, os ${r.vizinhos} anos mais parecidos erraram a ENA ${nomeDim} dos três meses seguintes por ${num(p.erro, 1)} pontos da MLT, em média. A mediana de todos os anos errou por ${num(p.erro_todos, 1)}: ${leitura}`);
+    const v = veredito(p), leitura = v > 0 ? `ganho de ${num(p.ganho)}%, com margem de ${num(p.de)}% a ${num(p.ate)}%.` : v < 0 ? `pior em ${num(-p.ganho)}%, então aqui vale mais a mediana de todos os anos.` : 'a diferença cabe na margem de erro, então os anos similares não ajudam aqui.';
+    return h('p', { class: 'tese' }, `Teste no histórico: partindo de cada mês desde ${r.desde}, os ${r.vizinhos} anos mais similares erraram a ENA ${nomeDim} dos três meses seguintes por ${num(p.erro, 1)} pontos da MLT, em média. A mediana de todos os anos errou por ${num(p.erro_todos, 1)}: ${leitura}`);
   }
 
   function corpo() {
@@ -51,12 +51,12 @@ export default async function similares(params) {
     });
     const n2 = (id, nome, valor, extra) => ({ id, nome, tipo: 'numero', valor, ...extra }), depois = `O que veio depois, ${CURTOS[dim]}`;
     return [
-      deles.length ? h('p', { class: 'tese' }, h('strong', {}, `Nos ${deles.length} anos mais parecidos, a ENA ${nomeDim} de ${intervalo} teve mediana de ${num(mediana(deles))}% da MLT, indo de ${num(Math.min(...deles))}% a ${num(Math.max(...deles))}%.`),
+      deles.length ? h('p', { class: 'tese' }, h('strong', {}, `Nos ${deles.length} anos mais similares, a ENA ${nomeDim} de ${intervalo} teve mediana de ${num(mediana(deles))}% da MLT, indo de ${num(Math.min(...deles))}% a ${num(Math.max(...deles))}%.`),
         ` Em todos os anos desde ${r.desde}, a mediana é ${num(t.medianas[dim])}%.`, ears.length > 1 ? ` A EAR variou de ${sinal(Math.min(...ears), 1)} a ${sinal(Math.max(...ears), 1)} p.p. nos ${ears.length} deles que têm o dado.` : '', ' É histórico, não previsão.') : null,
       prova(nomeDim),
       h('div', { class: 'grade' }, figura('ena', `ENA ${nomeDim} por mês`, '% da MLT'), figura('ear', `EAR ${nomeDim} no fim do mês`, '% do máximo'),
         h('div', { class: 'largo' }, tabela({
-          linhas: r.anos, altura: '520px', ordem: { id: 'distancia', desc: false }, nome: 'Anos parecidos', ref: ['ena.longa', 'ear.subsistema', 'clima.roni', 'mar'], escolhida: (l) => cores.has(l.ano),
+          linhas: r.anos, altura: '520px', ordem: { id: 'distancia', desc: false }, nome: 'Anos de similaridade', ref: ['ena.longa', 'ear.subsistema', 'clima.roni', 'mar'], escolhida: (l) => cores.has(l.ano),
           nota: 'Distância em desvios-padrão do próprio mês: 0 é igual; 1 é, em média, um desvio de diferença. Clique em um ano para pôr ou tirar do gráfico, até quatro. Até 1999, ENA estimada.',
           aoClicar: (l) => { escolher(l.ano); desenhar(); },
           colunas: [{ id: 'ano', nome: 'Ano', tipo: 'numero', ver: (l) => [cores.has(l.ano) ? h('i', { class: 'chave', style: { '--cor': cores.get(l.ano), display: 'inline-block', 'vertical-align': 'middle', 'margin-right': '6px' } }) : null, String(l.ano)] },
@@ -66,7 +66,7 @@ export default async function similares(params) {
     ];
   }
 
-  /** A chuva que cada ano parecido teve no trimestre seguinte, ao lado da prevista agora. */
+  /** A chuva que cada ano similar teve no trimestre seguinte, ao lado da prevista agora. */
   function chuva() {
     const c = r.chuva, anos = r.anos.filter((a) => c.anos[a.ano]).slice(0, r.vizinhos).map((a) => a.ano), t = r.trajetorias.eixo, fim = r.janela.length;
     if (anos.length < 2) return null;
@@ -75,7 +75,7 @@ export default async function similares(params) {
       ...conjuntos.map((k) => [k === 'nmme' ? 'NMME' : 'europeus', (i) => p.bacias.find((b) => b.id === c.bacias[i].id)?.trimestre[k], k === 'nmme' ? 'N' : 'E'])];
     const quando = `${mesDe(t[fim])} a ${mesDe(t[fim + 2])}`;
     return matriz({
-      ref: ['chuva.bacia', ...conjuntos], titulo: `Chuva de ${quando} nos ${anos.length} anos mais parecidos${conjuntos.length ? ' e a prevista agora' : ''}`, sub: 'Em % da média de 1991 a 2020, por bacia. Os anos estão em ordem de semelhança.', nomeLinhas: 'Bacia', casas: 0, alt: 24,
+      ref: ['chuva.bacia', ...conjuntos], titulo: `Chuva de ${quando} nos ${anos.length} anos mais similares${conjuntos.length ? ' e a prevista agora' : ''}`, sub: 'Em % da média de 1991 a 2020, por bacia. Os anos estão em ordem de similaridade.', nomeLinhas: 'Bacia', casas: 0, alt: 24,
       linhas: c.bacias.map((b) => `${b.nome} (${CURTOS[b.subsistema]})`), colunas: colunas.map((x) => x[0]), curtas: colunas.map((x) => x[2]), divisa: conjuntos.length ? anos.length + 1 : null, classes: CHUVA_PCT.itens,
       fonte: `${FONTE_CHUVA}${conjuntos.length ? `, ${FONTE_PREVISAO}` : ''}; contornos do IBGE; cálculo da central`,
       nota: conjuntos.length ? `A previsão é a média de muitos modelos e varia menos que um ano de verdade: compare o lado de cada bacia, não o tamanho.${conjuntos.includes('europeus') ? ' A dos europeus é contra a média de 1993 a 2016.' : ''}` : null,
@@ -92,7 +92,7 @@ export default async function similares(params) {
     const ate = contar(f.ate), atual = Math.floor(ate / 12), meses = Array.from({ length: ate - contar(f.de) + 1 }, (_, i) => contar(f.de) + i), mapaDe = semAquecimento(campo, meses);
     const escolhidos = r.anos.filter((a) => cores.has(a.ano));
     return secao('O mar de agora e o dos anos escolhidos', null, h('div', { style: { 'margin-top': '8px' } }, mapas({
-      titulo: `Temperatura do mar de ${mesDe(f.de)} a ${mesDe(f.ate)}`, sub: 'Diferença para a média em °C, já sem o aquecimento de cada ponto ao longo dos anos: é assim que a conta compara. Clique nos anos da tabela para trocar os mapas.',
+      titulo: `Temperatura do mar de ${mesDe(f.de)} a ${mesDe(f.ate)}`, sub: ['Diferença para a média em °C, já sem o aquecimento de cada ponto ao longo dos anos: é assim que a conta compara.', soNaPagina(' Clique nos anos da tabela para trocar os mapas.')],
       cores: MAR, area: AREA_PARECIDOS, campo, contornos, unidade: '°C', casas: 1, medida: 'Diferença', colunas: 2, ref: 'mar', fonte: 'NOAA, ERSST v5 em grade de 4°, pelo monitor de teleconexões; cálculo da central',
       itens: [{ titulo: `${atual}, agora`, valores: mapaDe(0) }, ...escolhidos.map((a) => ({ titulo: `${a.ano}, distância ${num(a.partes[PADRAO_DO_MAR], 2)}`, valores: mapaDe(atual - a.ano) }))],
       nota: 'Distância do mar: 0 é mapa igual ao de agora; 1,41 é mapa sem relação com ele.',
@@ -145,7 +145,7 @@ export default async function similares(params) {
   await desenhar();
   const m0 = r.janela[0], m1 = r.janela.at(-1);
   return [
-    cabeca('Anos parecidos', `Quais anos mais se parecem com ${MESES_LONGOS[+m0.slice(5) - 1]} a ${MESES_LONGOS[+m1.slice(5) - 1]} de ${m1.slice(0, 4)}, e o que veio depois deles.`, ['ena.longa', 'ear.subsistema', 'clima.roni', 'mar']), filtros, alvo, alvoMar,
+    cabeca('Anos de similaridade', `Quais anos mais se parecem com ${MESES_LONGOS[+m0.slice(5) - 1]} a ${MESES_LONGOS[+m1.slice(5) - 1]} de ${m1.slice(0, 4)}, e o que veio depois deles.`, ['ena.longa', 'ear.subsistema', 'clima.roni', 'mar']), filtros, alvo, alvoMar,
     secao('Qual receita acertou mais no histórico', 'A mesma conta, repetida para cada mês do passado como se fosse o atual.', quadroReceitas),
     secao('Como a conta é feita', null, contas),
   ];

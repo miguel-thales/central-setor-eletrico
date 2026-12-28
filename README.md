@@ -2,9 +2,11 @@
 
 ### [Abrir a central](https://ta7alo.github.io/central-setor-eletrico/)
 
-Consulta única aos dados abertos de ONS, CCEE e ANEEL para a mesa de trading e o research, com carga líquida e PLD hora a hora estimados para os próximos dias, índices climáticos, previsão de chuva, de temperatura e de carga para 15 dias, previsão de chuva e de temperatura para os próximos meses e a comparação com anos parecidos.
+Consulta única aos dados abertos de ONS, CCEE e ANEEL para a mesa de trading e o research, com carga líquida e PLD hora a hora estimados para os próximos dias, índices climáticos, previsão de chuva, de temperatura e de carga para 15 dias, previsão de chuva e de temperatura para os próximos meses e a comparação com anos de similaridade.
 
-O site se refaz sozinho a cada duas horas, no GitHub, sem depender de nenhum computador ligado. O menu diz como estão as três fontes do setor, e cada gráfico, mapa e tabela traz a data e a hora da rodada do modelo ou até onde vai o dado.
+O site se refaz sozinho a cada duas horas, no GitHub, sem depender de nenhum computador ligado. O alto da página diz quando foi a última atualização e, se houver, qual fonte falhou. Cada gráfico, mapa e tabela traz a data e a hora da rodada do modelo ou até onde vai o dado.
+
+O raio, no canto da página, abre o menu. O botão **Imagem**, em cada gráfico e mapa, faz um PNG com título, legenda, fonte, data e endereço do site, para copiar, baixar ou enviar.
 
 Página independente, sem vínculo com ONS, CCEE ou ANEEL. Confira na fonte antes de usar em contrato. Nada aqui é recomendação de compra ou venda de energia.
 
@@ -26,7 +28,7 @@ Página independente, sem vínculo com ONS, CCEE ou ANEEL. Confira na fonte ante
 
 ### O que só existe na versão local
 
-Exportar em Excel, abrir e filtrar os arquivos do catálogo, dar pesos próprios em Anos parecidos, ver as séries horárias além dos últimos 12 meses e a pasta `externos/`, para dados seus. **Nada de `externos/` vai para o site nem para o repositório.**
+Exportar em Excel, abrir e filtrar os arquivos do catálogo, dar pesos próprios em Anos de similaridade, ver as séries horárias além dos últimos 12 meses e a pasta `externos/`, para dados seus. **Nada de `externos/` vai para o site nem para o repositório.**
 
 ## Usar na sua máquina
 
@@ -68,7 +70,7 @@ Não há senha: quem estiver na mesma rede vê tudo, inclusive o que estiver na 
 | Temperatura, meses | Diferença para a média em cada mês, por subsistema, cidade e mapa, no NMME e nos modelos europeus |
 | El Niño e índices | O episódio atual contra os do passado e a previsão, mapa do mar, quadro de índices |
 | Clima e ENA | Cada índice por mês, mapa de correlação, episódios passados |
-| Anos parecidos | Quais anos desde 1970 mais se parecem com o atual em ENA e temperatura do mar, a ENA, a EAR e a chuva que vieram depois e se a comparação acertou no histórico |
+| Anos de similaridade | Quais anos desde 1970 mais se parecem com o atual em ENA e temperatura do mar, a ENA, a EAR e a chuva que vieram depois e se a comparação acertou no histórico |
 | Séries | Qualquer série, com agregação, comparação de anos, CSV e Excel |
 | Catálogo | Os conjuntos dos três portais; abre, filtra e exporta arquivos Parquet e CSV |
 | Fontes | O que foi conferido, o que falhou e até quando vai cada série |
@@ -238,7 +240,7 @@ O RONI é o índice com que a NOAA classifica El Niño e La Niña desde fevereir
 
 São 33 índices, cinco locais e doze meses: quase duas mil correlações, das quais perto de cem passariam do limite de 5% por sorte. Por isso a tela só chama de firme a que resiste ao controle de falsas descobertas. Em 27/12/2026, 138 resistem, e nenhuma delas é de dezembro para a ENA de janeiro a março.
 
-### Anos parecidos
+### Anos de similaridade
 
 A conta compara os últimos meses com os mesmos meses de cada ano desde 1970. A tela oferece três receitas e pesos próprios, e repete a conta para cada mês do passado para dizer se a receita acerta mais que a mediana de todos os anos. Em 27/12/2026, com três meses comparados e a ENA dos três meses seguintes:
 
@@ -252,7 +254,7 @@ Diagrama de Hovmöller, altura de 200 hPa, previsão por modelo do NMME, previs�
 
 ## Acrescentar meteorologia e outros fatores
 
-Ponha um CSV em `externos/` e descreva em um JSON. O guia está em [externos/LEIA-ME.md](externos/LEIA-ME.md). Com `"fator": true`, a série entra na conta de Anos parecidos com peso ajustável na tela. Ainda falta na central a chuva diária do CPTEC, que é melhor que a da NOAA, mas cujo portal só libera uso comercial com autorização por escrito.
+Ponha um CSV em `externos/` e descreva em um JSON. O guia está em [externos/LEIA-ME.md](externos/LEIA-ME.md). Com `"fator": true`, a série entra na conta de Anos de similaridade com peso ajustável na tela. Ainda falta na central a chuva diária do CPTEC, que é melhor que a da NOAA, mas cujo portal só libera uso comercial com autorização por escrito.
 
 Para uma fonte baixada automaticamente, siga o exemplo dos índices em `central/fontes/clima.py` e registre a série em `central/series.py`.
 
@@ -304,7 +306,7 @@ No PowerShell, escreva `.\central.bat`. Para os testes, instale `pytest` e `http
 - **Carga dos últimos dias** vem da API do ONS e é provisória: fica cerca de 1,6% acima da série diária. A central a traz para o nível da série antes de somar ou prever; na página Programa do dia, medida e programada saem da mesma API.
 - **Dia sem geração distribuída:** às vezes o ONS publica um dia sem a MMGD e a carga sai muito abaixo da real. Foi assim em 09/11/2024 e 25/12/2026. Esses dias ficam fora da carga e do balanço, com aviso, e voltam sozinhos quando o ONS completa o arquivo. Pelo mesmo motivo, a demanda máxima horária fica em branco quando vem abaixo de 80% da instantânea.
 - **ENA em %** de mês, semana ou SIN sai da razão das somas (MWmed sobre MLT), nunca da média de percentuais. A MLT é um valor por mês: no dia 1º o percentual muda de patamar mesmo com a afluência estável.
-- **ENA de 1970 a 1999 é estimada.** O ONS publica ENA em dados abertos desde 2000. Antes disso, a central multiplica a vazão natural do ONS pela produtibilidade das usinas de hoje. Comparada com a ENA publicada de 2000 em diante, mês a mês, a estimativa erra em média 0,2 ponto da MLT no Nordeste, 1,9 no Sul, 2,7 no SE/CO e 5,6 no Norte. Ela só aparece em Clima e ENA, em Chuva para meses, em Anos parecidos e na série “ENA desde 1970”.
+- **ENA de 1970 a 1999 é estimada.** O ONS publica ENA em dados abertos desde 2000. Antes disso, a central multiplica a vazão natural do ONS pela produtibilidade das usinas de hoje. Comparada com a ENA publicada de 2000 em diante, mês a mês, a estimativa erra em média 0,2 ponto da MLT no Nordeste, 1,9 no Sul, 2,7 no SE/CO e 5,6 no Norte. Ela só aparece em Clima e ENA, em Chuva para meses, em Anos de similaridade e na série “ENA desde 1970”.
 - **Chuva por bacia** vem de grade, de 0,5° na chuva de cada mês e nos próximos 15 dias e de 2° na previsão dos próximos meses: serve para comparar períodos, anos e modelos, não para medir um posto.
 - **Chuva observada por mês** é a do CHIRPS v3. Em 25 meses conferidos, sem contar os secos, a % da média ficou a uma distância típica de 6 a 17 pontos da do CPTEC, conforme a bacia; com a PREC/L, usada até 27/12/2026, a distância era de 10 a 28. Os pontos fracos são o Teles Pires e o Norte em setembro e outubro de 2026: Xingu com 62% e 71%, contra 112% e 90% no CPTEC. Em mm, o CHIRPS soma de 16% a 51% mais que o CPTEC: compare em % da média.
 - **Mês preliminar:** o mês mais novo aparece marcado até sair o dado definitivo. Em 15 meses, um diferiu do outro em 11 pontos da média, em média, e em 5 de dezembro a março. O pior foi setembro de 2026: o Tietê passou de 91% para 228%.

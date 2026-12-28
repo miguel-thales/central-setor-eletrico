@@ -1,15 +1,15 @@
-// Mapas de grade: células pintadas por classe, contornos e leitura por posição. Tudo em SVG, para as cores seguirem o tema.
+// Mapas de grade: células pintadas por classe, contornos e leitura por posição. Tudo em SVG, com as cores da folha de estilo.
 import { h, s, dados, num, pe } from './nucleo.js';
-import { area, legenda, moldura, mostrarDica, esconderDica } from './graficos.js';
+import { area, cabecaDePainel, legenda, moldura, mostrarDica, esconderDica } from './graficos.js';
 
 export const COPERNICUS = 'Contém informação modificada do Copernicus Climate Change Service; nem a Comissão Europeia nem o ECMWF respondem pelo uso feito aqui.';
 export const AMERICA = { sul: -36, norte: 8, oeste: -82, leste: -33 };
 export const OCEANOS = { sul: -50, norte: 50, oeste: 30, leste: 390 }; // Pacífico no centro
-/** Área que entra em Anos parecidos: Pacífico e Atlântico tropicais. */
+/** Área que entra em Anos de similaridade: Pacífico e Atlântico tropicais. */
 export const AREA_PARECIDOS = { sul: -30, norte: 30, oeste: 120, leste: 380 };
 
 const classes = (cores, limites, nomes) => ({ limites, itens: nomes.map((nome, i) => ({ nome, cor: `var(--${cores[i]})`, tinta: TINTAS[cores[i].slice(-1)] })) });
-// Letra sobre a cor: os tons do meio pedem letra escura nos dois temas; os das pontas, o inverso do tema.
+// Letra sobre a cor: os tons do meio pedem letra escura; os das pontas, clara.
 const TINTAS = { 2: '#191919', 3: 'var(--tinta-inv)' }, SECO_UMIDO = ['seco3', 'seco2', 'seco1', 'div-0', 'umido1', 'umido2', 'umido3'];
 export const CHUVA_MM = classes(SECO_UMIDO, [-100, -50, -20, 20, 50, 100], ['−100 mm ou menos', '−100 a −50', '−50 a −20', 'perto da média', '+20 a +50', '+50 a +100', '+100 mm ou mais']);
 export const CHUVA_PCT = classes(SECO_UMIDO, [50, 75, 90, 110, 125, 150], ['até 50%', '50 a 75%', '75 a 90%', '90 a 110%', '110 a 125%', '125 a 150%', 'acima de 150%']);
@@ -91,7 +91,7 @@ export function correlacao(campo, x, meses) {
 
 /**
  * Média dos `meses` (os do ano de referência) em cada célula, em cada ano, como diferença para a reta de tendência da célula.
- * Devolve uma função: quantos anos para trás -> um valor por célula. É o mapa que a central compara em Anos parecidos.
+ * Devolve uma função: quantos anos para trás -> um valor por célula. É o mapa que a central compara em Anos de similaridade.
  */
 export function semAquecimento(campo, meses) {
   const anos = [];
@@ -218,7 +218,7 @@ export function mapa(op) {
 
 /** Mapas pequenos lado a lado, com uma legenda só. */
 export function mapas({ titulo, sub, fonte, nota, ref, cores, itens, colunas, ...comum }) {
-  return h('section', { class: 'quadro largo' }, h('div', { class: 'cab' }, h('h2', {}, titulo), sub ? h('p', { class: 'fino' }, sub) : null),
+  return h('section', { class: 'quadro largo' }, cabecaDePainel(titulo, sub),
     legenda(cores.itens.map((c) => ({ ...c, tipo: 'coluna' }))),
     h('div', { class: 'minis mapas', style: { '--colunas': colunas || itens.length } }, itens.map((i) => mapa({ ...comum, cores, ...i, mini: true }))),
     nota ? h('p', { class: 'fino', style: { 'margin-top': '8px' } }, nota) : null, pe(ref, fonte && `Fonte: ${fonte}`));

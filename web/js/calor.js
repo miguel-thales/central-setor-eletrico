@@ -14,7 +14,7 @@ export function divergente(min, meio, max) {
   return Object.assign(cor, { min, meio, max });
 }
 
-/** Um tom só, do claro ao escuro: grandeza sem lado bom nem ruim. A tinta muda onde o contraste pede, nos dois temas. */
+/** Um tom só, do claro ao escuro: grandeza sem lado bom nem ruim. A tinta muda onde o contraste pede. */
 export function sequencial(min, max) {
   const cor = (v) => {
     const t = Math.min(1, Math.max(0, (v - min) / (max - min))) * 5, k = Math.min(4, Math.floor(t));

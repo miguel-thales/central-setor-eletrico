@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Central do Setor Elétrico</title>
 <meta name="description" content="ENA, reservatórios, carga, PLD, CMO, regulação da ANEEL, clima e previsão de chuva e temperatura para 15 dias e para os próximos meses, a partir dos dados abertos de ONS, CCEE, ANEEL, NOAA e ECMWF.">
-<meta name="color-scheme" content="light dark">
+<meta name="color-scheme" content="only light">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231f6fd0'/%3E%3Cpath d='M18 4 8 18h6l-1 10 11-15h-7z' fill='%23fff'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="estilo.css">
 <script type="module" src="js/app.js"></script>
@@ -13,15 +13,20 @@
 <body>
 <a class="pular" href="#conteudo">Ir para o conteúdo</a>
 <header class="barra">
-  <a class="marca" href="#mesa"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#1f6fd0"/><path d="M18 4 8 18h6l-1 10 11-15h-7z" fill="#fff"/></svg><span>Central do Setor Elétrico</span></a>
-  <button type="button" class="abre" id="abre" aria-expanded="false" aria-controls="lateral">Menu</button>
-</header>
-<aside class="lateral" id="lateral">
-  <a class="marca" href="#mesa"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#1f6fd0"/><path d="M18 4 8 18h6l-1 10 11-15h-7z" fill="#fff"/></svg><span>Central do<br>Setor Elétrico</span></a>
-  <nav id="menu" aria-label="Páginas"></nav>
-  <div class="estado" id="estado" aria-live="polite"></div>
+  <button type="button" class="raio" id="abre" aria-label="Menu" title="Menu" aria-expanded="false" aria-controls="painel">
+    <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#1f6fd0"/><path d="M18 4 8 18h6l-1 10 11-15h-7z" fill="#fff"/></svg>
+    <svg class="seta" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5"/></svg>
+  </button>
+  <a class="nome" href="#mesa">Central do Setor Elétrico</a>
+  <nav class="vizinhas" aria-label="Páginas deste tema"></nav>
+  <div class="situacao" id="situacao" aria-live="polite"></div>
   <div class="acoes" id="acoes"></div>
-</aside>
+</header>
+<div class="painel" id="painel">
+  <nav id="menu" aria-label="Todas as páginas"></nav>
+  <div class="estado" id="estado"></div>
+</div>
+<nav class="vizinhas faixa" aria-label="Páginas deste tema"></nav>
 <main id="conteudo" tabindex="-1"></main>
 <div id="dica" role="status" hidden></div>
 <noscript>A central precisa de JavaScript.</noscript>

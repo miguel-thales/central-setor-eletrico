@@ -1,6 +1,6 @@
 # Dados próprios: meteorologia, índices e planilhas internas
 
-Ponha aqui um CSV e ele vira uma série da central: aparece em **Séries**, no Python e, se você marcar, entra na conta de **Anos parecidos**.
+Ponha aqui um CSV e ele vira uma série da central: aparece em **Séries**, no Python e, se você marcar, entra na conta de **Anos de similaridade**.
 
 ## Passo a passo
 
@@ -34,7 +34,7 @@ Um ponto sem vírgula é decimal: `1.234` é lido como 1,234, não como mil duze
 | `frequencia` | `diaria`, `semanal`, `mensal` ou `horaria` |
 | `dimensao` | O que é o `local`: Bacia, Subsistema, Região |
 | `agregacao` | Como resumir em um mês: `media`, `soma` (chuva) ou `ultimo` (estoque) |
-| `fator` | `true` põe a série na conta de Anos parecidos. Com várias colunas, escreva o nome da coluna |
+| `fator` | `true` põe a série na conta de Anos de similaridade. Com várias colunas, escreva o nome da coluna |
 | `campos` | Opcional, para várias colunas: `{"chuva": {"nome": "Chuva", "unidade": "mm", "casas": 1, "agregacao": "soma"}}` |
 
 ## Para a série servir de fator

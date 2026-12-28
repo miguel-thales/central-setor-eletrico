@@ -22,6 +22,8 @@ function povoar(el, attrs, filhos) {
 }
 export const h = (nome, attrs, ...filhos) => povoar(document.createElement(nome), attrs, filhos);
 export const s = (nome, attrs, ...filhos) => povoar(document.createElementNS('http://www.w3.org/2000/svg', nome), attrs, filhos);
+/** Frase que só vale na página, como “clique” ou “mais abaixo”: não vai na imagem nem no arquivo exportado. */
+export const soNaPagina = (texto) => h('span', { class: 'so-na-pagina' }, texto);
 
 // ---------------------------------------------------------------- formatos
 
@@ -154,7 +156,7 @@ export function gravar(params) {
 
 // ---------------------------------------------------------------- exportar
 
-function entregar(blob, nome) {
+export function entregar(blob, nome) {
   const a = h('a', { href: URL.createObjectURL(blob), download: nome });
   document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 30000);
@@ -321,8 +323,8 @@ export function tabela({ colunas, linhas, ordem, max = 400, altura, aoClicar, es
       });
       const tr = h('tr', { class: [aoClicar && 'clica', escolhida?.(l) && 'escolhida'].filter(Boolean).join(' ') || null, onclick: abrir },
         colunas.map((c, i) => {
-          const dentro = mostrar(c, l);
-          return h(i || !fixa ? 'td' : 'th', { class: classe(c, i), scope: !i && fixa ? 'row' : null },
+          const dentro = mostrar(c, l), texto = dentro?.textContent ?? dentro;
+          return h(i || !fixa ? 'td' : 'th', { class: [classe(c, i), typeof texto === 'string' && texto.length < 26 && 'curto'].filter(Boolean).join(' ') || null, scope: !i && fixa ? 'row' : null },
             !i && aoClicar ? h('button', { type: 'button', class: 'liga', onclick: (e) => { e.stopPropagation(); abrir(); } }, dentro) : dentro);
         }));
       return tr;

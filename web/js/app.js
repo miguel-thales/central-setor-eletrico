@@ -17,7 +17,7 @@ const TEMAS = [
   ['Previsão para meses', [['chuva-meses', 'Chuva', 'M4 5h16v16H4zM4 10h16M8 2v5M16 2v5M12 13c-2 2.5-2 4.5 0 4.500s2-2 0-4.5'],
     ['temperatura-meses', 'Temperatura', 'M4 5h16v16H4zM4 10h16M8 2v5M16 2v5M12 13v5M10 18h4']]],
   ['Clima', [['clima', 'El Niño e índices', 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18'],
-    ['clima-ena', 'Clima e ENA', 'M3 3v18h18M8 16h.01M10 12h.01M13 13h.01M15 9h.01M18 7h.01'], ['similares', 'Anos parecidos', 'M3 12a9 9 0 1 0 3-6.700L3 8M3 3v5h5M12 7v5l3 2']]],
+    ['clima-ena', 'Clima e ENA', 'M3 3v18h18M8 16h.01M10 12h.01M13 13h.01M15 9h.01M18 7h.01'], ['similares', 'Anos de similaridade', 'M3 12a9 9 0 1 0 3-6.700L3 8M3 3v5h5M12 7v5l3 2']]],
   ['Dados', [['series', 'Séries', 'M3 3v18h18M7 16c3 0 3-8 6-8s2 5 6 5'],
     ['catalogo', 'Catálogo', 'M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3zM4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3'],
     ['fontes', 'Fontes', 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6zM9 12l2 2 4-4']]],
@@ -26,23 +26,40 @@ const PAGINAS = TEMAS.flatMap(([tema, itens]) => itens.map(([id, nome]) => ({ id
 // Endereços de antes da separação por temas: links guardados continuam abrindo.
 const ANTIGOS = { quinzena: 'chuva', chuva: 'chuva-meses', relacao: 'clima-ena' };
 const conteudo = document.getElementById('conteudo'), estado = document.getElementById('estado');
-const menu = document.getElementById('menu'), acoes = document.getElementById('acoes'), abre = document.getElementById('abre');
+const menu = document.getElementById('menu'), painel = document.getElementById('painel'), abre = document.getElementById('abre');
+const situacao = document.getElementById('situacao'), acoes = document.getElementById('acoes'), vizinhas = document.querySelectorAll('.vizinhas');
 
 for (const [tema, itens] of TEMAS) {
-  if (tema) menu.append(h('h2', {}, tema));
-  menu.append(...itens.map(([id, nome, traco]) => h('a', { href: `#${id}` }, s('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }, s('path', { d: traco })), nome)));
+  menu.append(h('div', { class: tema ? 'tema' : 'inicio' }, tema ? h('h2', {}, tema) : null,
+    itens.map(([id, nome, traco]) => h('a', { href: `#${id}` }, s('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }, s('path', { d: traco })), nome))));
 }
 
-// Em tela estreita o menu abre por cima da página.
-const veu = h('div', { class: 'veu', onclick: () => gaveta(false) });
-document.body.append(veu);
-function gaveta(aberta) {
-  document.body.classList.toggle('menu-aberto', aberta);
-  abre.setAttribute('aria-expanded', String(aberta));
-  if (aberta) setTimeout(() => menu.querySelector('[aria-current], a').focus(), 60); // antes disso o menu ainda está invisível, e o foco não entra
+// O raio abre o menu por cima da página, com todos os temas à vista. Fecha ao escolher, ao clicar fora, ao sair dele com o teclado e com Esc.
+document.body.append(h('div', { class: 'veu' }));
+const aberto = () => document.body.classList.contains('menu-aberto');
+function abrirMenu(sim) {
+  document.body.classList.toggle('menu-aberto', sim);
+  abre.setAttribute('aria-expanded', String(sim));
+  if (sim) setTimeout(() => (menu.querySelector('[aria-current]') || menu.querySelector('a')).focus({ preventScroll: true }), 60); // antes disso o menu ainda está invisível, e o foco não entra
 }
-abre.addEventListener('click', () => gaveta(!document.body.classList.contains('menu-aberto')));
-addEventListener('keydown', (e) => { if (e.key === 'Escape' && document.body.classList.contains('menu-aberto')) { gaveta(false); abre.focus(); } });
+abre.addEventListener('click', () => abrirMenu(!aberto()));
+menu.addEventListener('click', (e) => { if (e.target.closest('a')) abrirMenu(false); }); // também na página já aberta, em que o endereço não muda
+addEventListener('pointerdown', (e) => { if (aberto() && !painel.contains(e.target) && !abre.contains(e.target)) abrirMenu(false); });
+painel.addEventListener('focusout', (e) => { if (e.relatedTarget && !painel.contains(e.relatedTarget) && e.relatedTarget !== abre) abrirMenu(false); });
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && aberto()) { abrirMenu(false); abre.focus(); } });
+
+// Aqui o que vem depois do # é a página: seguir o link levaria à Mesa.
+document.querySelector('.pular').addEventListener('click', (e) => { e.preventDefault(); conteudo.focus(); });
+
+/** As páginas do mesmo tema, a um clique: na barra do alto ou, em tela estreita, logo abaixo dela. */
+function mostrarVizinhas(id, tema) {
+  const itens = TEMAS.find(([t]) => t === tema)[1];
+  for (const v of vizinhas) {
+    v.replaceChildren(tema ? h('span', {}, tema) : '', ...itens.map(([q, nome]) => h('a', { href: `#${q}`, 'aria-current': q === id ? 'page' : null }, nome)));
+    const a = v.querySelector('[aria-current]');
+    v.scrollLeft = a.offsetLeft - (v.clientWidth - a.offsetWidth) / 2;
+  }
+}
 
 // ---------------------------------------------------------------- páginas
 
@@ -60,11 +77,9 @@ let vez = 0;
 async function abrir({ rolar = true } = {}) {
   const { id, nome, tema: grupo, params } = endereco(), v = ++vez;
   esconderDica();
-  gaveta(false);
-  for (const a of menu.querySelectorAll('a')) {
-    const aqui = a.hash === `#${id}`;
-    if (aqui) { a.setAttribute('aria-current', 'page'); a.scrollIntoView({ block: 'nearest' }); } else a.removeAttribute('aria-current');
-  }
+  abrirMenu(false);
+  for (const a of menu.querySelectorAll('a')) if (a.hash === `#${id}`) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+  mostrarVizinhas(id, grupo);
   document.title = `${grupo.startsWith('Previsão') ? `${nome}, ${grupo.toLowerCase()}` : nome} · Central do Setor Elétrico`;
   conteudo.classList.add('espera');
   let filhos;
@@ -88,23 +103,6 @@ async function abrir({ rolar = true } = {}) {
 }
 addEventListener('hashchange', () => abrir());
 
-// ---------------------------------------------------------------- tema
-
-function tema() {
-  const raiz = document.documentElement;
-  const escuro = () => (raiz.dataset.tema ? raiz.dataset.tema === 'escuro' : matchMedia('(prefers-color-scheme: dark)').matches);
-  // A cópia pode abrir dentro de outra página, que avisa o tema dela por data-theme. A escolha da pessoa vem antes.
-  const daMoldura = { dark: 'escuro', light: 'claro' }[raiz.dataset.theme];
-  if (daMoldura) raiz.dataset.tema = daMoldura;
-  try { const t = localStorage.getItem('tema'); if (t) raiz.dataset.tema = t; } catch { /* sem armazenamento */ }
-  const b = h('button', { type: 'button', class: 'botao', onclick: () => {
-    raiz.dataset.tema = escuro() ? 'claro' : 'escuro';
-    try { localStorage.setItem('tema', raiz.dataset.tema); } catch { /* idem */ }
-    b.textContent = escuro() ? 'Tema claro' : 'Tema escuro';
-  } }, escuro() ? 'Tema claro' : 'Tema escuro');
-  return b;
-}
-
 // ---------------------------------------------------------------- situação das fontes
 
 const PARADO = 7;       // horas sem site novo até avisar: ele se refaz a cada duas
@@ -112,28 +110,34 @@ const CONFERE = 600000; // no site aberto, de quanto em quanto tempo procurar ve
 let ultima = null, relogio;
 const botao = h('button', { type: 'button', class: 'botao', onclick: () => atualizar() }, 'Atualizar');
 
-/** Quando a cópia foi feita. No site, que se refaz sozinho, avisa também se ele parou. */
+/** O site se refaz sozinho; a cópia de leitura, não, e por isso não fica parada. */
+const siteParado = (st) => !!st.codigo && Date.now() / 1000 - st.segundos > PARADO * 3600;
+/** Quando a cópia foi feita. No site, avisa também se ele parou. */
 function feitaEm(st) {
-  const hora = `${data(st.agora)} às ${st.agora.slice(11, 16)}`;
-  if (!st.codigo) return h('span', {}, `Cópia de leitura de ${hora}`);
-  return Date.now() / 1000 - st.segundos > PARADO * 3600 ? h('a', { href: '#fontes' }, icone('atencao'), `Site parado desde ${hora}`) : h('span', {}, `Atualizado em ${hora}`);
+  const hora = `${data(st.agora)} às ${st.agora.slice(11, 13)}h${st.agora.slice(14, 16)}`;
+  return siteParado(st) ? h('a', { href: '#fontes' }, icone('atencao'), `Site parado desde ${hora}`) : h('span', {}, `${st.codigo ? 'Atualizado em' : 'Cópia de leitura de'} ${hora}`);
 }
 
 function mostrarEstado(st) {
+  botao.disabled = st.progresso.rodando;
   if (st.progresso.rodando) {
+    situacao.replaceChildren(h('span', { title: st.progresso.mensagem }, `Atualizando. ${st.progresso.mensagem}`));
     estado.replaceChildren(h('span', {}, `Atualizando. ${st.progresso.mensagem}`));
-    botao.disabled = true;
     return;
   }
-  botao.disabled = false;
   const ate = st.series.find((x) => x.id === 'ena.subsistema')?.fim; // a data que vale para a mesa: o ONS solta parte dos reservatórios um dia antes
   // Os três portais do setor aparecem sempre; as fontes de clima, só quando há problema.
-  estado.replaceChildren(...(estatico ? [feitaEm(st)] : []), ...st.fontes.filter((f) => ['ons', 'ccee', 'aneel'].includes(f.id) || f.pausa || f.bloqueio || f.falhas?.length).map((f) => {
+  const fontes = st.fontes.filter((f) => ['ons', 'ccee', 'aneel'].includes(f.id) || f.pausa || f.bloqueio || f.falhas?.length).map((f) => {
     const bloqueada = f.pausa || f.bloqueio, falhou = f.falhas?.length;
-    const [tipo, texto] = bloqueada ? ['critico', `${f.nome} ${f.id === 'ons' ? 'bloqueado' : 'bloqueada'}`] : falhou ? ['atencao', `${f.nome} com falha`]
+    return bloqueada ? ['critico', `${f.nome} ${f.id === 'ons' ? 'bloqueado' : 'bloqueada'}`] : falhou ? ['atencao', `${f.nome} com falha`]
       : f.conferido ? ['bom', f.id === 'ons' && ate ? `ONS até ${dia(ate)}` : `${f.nome} em dia`] : ['neutro', `${f.nome} ainda sem conferência`];
-    return h('a', { href: '#fontes' }, icone(tipo), texto);
-  }));
+  });
+  estado.replaceChildren(...(estatico ? [feitaEm(st)] : []), ...fontes.map(([tipo, texto]) => h('a', { href: '#fontes' }, icone(tipo), texto)));
+  // Na barra, à vista o tempo todo: a hora dos dados e, se houver, o problema.
+  const ruins = fontes.filter(([tipo]) => tipo === 'critico' || tipo === 'atencao'), problema = ruins.length > 1 ? `${ruins.length} fontes com falha` : ruins[0]?.[1], parado = estatico && siteParado(st);
+  const hora = estatico ? `${dia(st.agora)} às ${st.agora.slice(11, 13)}h${st.agora.slice(14, 16)}` : fontes.find(([, texto]) => texto.startsWith('ONS'))?.[1];
+  situacao.replaceChildren(h('a', { href: '#fontes', title: 'Situação de cada fonte' }, icone(ruins.some(([tipo]) => tipo === 'critico') ? 'critico' : problema || parado ? 'atencao' : fontes.some(([tipo]) => tipo === 'bom') ? 'bom' : 'neutro'),
+    h('span', {}, h('span', { class: 'hora' }, estatico ? h('span', { class: 'longo' }, parado ? 'Site parado desde ' : 'Atualizado em ') : null, hora), problema ? h('span', { class: 'problema' }, h('span', { class: 'virgula' }, ', '), problema) : null)));
 }
 
 async function conferir() {
@@ -149,7 +153,7 @@ async function conferir() {
     if (!estatico || st.codigo) relogio = setTimeout(conferir, estatico ? CONFERE : st.progresso.rodando ? 2500 : 120000);
   } catch (e) {
     if (estatico && ultima) { relogio = setTimeout(conferir, CONFERE); return; } // queda de rede de quem lê: a página continua valendo
-    estado.replaceChildren(icone('critico'), h('span', {}, 'Central fora do ar'));
+    for (const el of [situacao, estado]) el.replaceChildren(h('span', {}, icone('critico'), 'Central fora do ar'));
     if (!estatico) relogio = setTimeout(conferir, 10000);
   }
 }
@@ -166,6 +170,5 @@ async function atualizar() {
 }
 
 if (!estatico) acoes.append(botao);
-acoes.append(tema());
 await conferir();
 abrir();

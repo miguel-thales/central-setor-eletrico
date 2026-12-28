@@ -120,7 +120,8 @@ function conferido(r, s) {
 
 export default async function pldEstimado(params) {
   const r = await (estatico ? opcional : dados)('pld-estimado'); // no computador, o erro já diz o que falta baixar
-  const topo = cabeca('PLD estimado', `O PLD de cada hora dos próximos dias, estimado pela central a partir da carga líquida do SIN${r?.usa_deck ? ' e do custo marginal que o DESSEM já calculou' : ''}. Não é o preço oficial, que a CCEE publica na véspera.`, refDe(r));
+  const comCMO = r?.dias.some((d) => d.do_deck); // o deck pode faltar, ou não cobrir nenhum dos dias à frente
+  const topo = cabeca('PLD estimado', `O PLD de cada hora dos próximos dias, estimado pela central a partir da carga líquida do SIN${comCMO ? ' e do custo marginal que o DESSEM já calculou' : ''}. Não é o preço oficial, que a CCEE publica na véspera.`, refDe(r));
   if (!r) return [topo, aviso('neutro', 'A estimativa volta quando houver PLD recente da CCEE e a carga líquida dos próximos dias.'), veja(['preco', 'PLD e CMO'], ['carga-liquida', 'Carga líquida'])];
   let s = SUBS.includes(params.sub) ? params.sub : 'SE', quantos = params.dias === '7' ? 7 : r.dias.length, oque = ['mediana', 'esperado'].includes(params.mapa) ? params.mapa : 'chance';
   const guardar = () => gravar({ sub: s === 'SE' ? null : s, dias: quantos === 7 ? 7 : null, mapa: oque === 'chance' ? null : oque });
@@ -147,7 +148,7 @@ export default async function pldEstimado(params) {
       r.usa_deck ? ['Até a sexta-feira, o DESSEM já calculou o custo marginal (CMO) de cada hora com a rede, as usinas em manutenção e o valor da água. As horas do deck, que sai no ', acervo(), ' na véspera de cada dia, entram na mesma procura: as do próprio dia estimado valem quatro vezes uma hora de hoje; as dos outros dias, metade. Conforme o deck envelhece, elas pesam menos. O resultado dele já traz o PLD do primeiro dia.', r.deck ? '' : ' Agora a central não tem um deck recente, e a conta saiu sem ele.'] : null,
       'A mediana é o palpite que menos erra uma hora. O valor esperado é a média de tudo o que pode acontecer: fica acima da mediana quando a hora pode sair do piso e o preço, disparar.',
       'O último dia com preço acerta o nível da curva. O piso e o teto são os do ano de cada dia: na virada, as horas que ficaram no piso passam a valer o piso novo.',
-      `${r.usa_deck ? 'Depois da sexta-feira, a' : 'A'} conta não enxerga restrição de transmissão, manutenção de usinas nem o valor da água que uma revisão do PMO ainda vai trazer. Quando ele muda, a curva só acompanha depois que o preço novo aparece.`,
+      `${comCMO ? 'Depois da sexta-feira, a' : 'A'} conta não enxerga restrição de transmissão, manutenção de usinas nem o valor da água que uma revisão do PMO ainda vai trazer. Quando ele muda, a curva só acompanha depois que o preço novo aparece.`,
       'Cada submercado tem a própria curva, sempre contra a carga líquida do SIN.',
       'É uma estimativa para apoiar a análise da mesa. Não é recomendação de compra ou venda de energia.',
     ])),

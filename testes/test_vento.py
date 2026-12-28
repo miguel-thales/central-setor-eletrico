@@ -205,7 +205,8 @@ def test_carimbo_do_vento_so_se_distingue_quando_a_rodada_e_outra(conta, monkeyp
     r = referencias.referencias()
     assert r["vento.gefs"]["nome"] == "GEFS" == r["temperatura.gefs"]["nome"] and r["vento.gefs"]["rodada"] == "2026-12-28T00:00Z" and "vento.ecmwf" not in r
     fonte._gravar("gefs", {HOJE - timedelta(days=1): rodada(8)})
-    assert referencias.referencias()["vento.gefs"]["nome"] == "GEFS, vento"
+    r = referencias.referencias()
+    assert (r["vento.gefs"]["nome"], r["temperatura.gefs"]["nome"]) == ("GEFS, vento", "GEFS, temperatura")
 
 
 # ---------------------------------------------------------------- a referência de verdade

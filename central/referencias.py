@@ -60,6 +60,7 @@ def _das_rodadas(lidos: dict[str, str]) -> dict[str, dict]:
         do_vento, da_temperatura = saida.get(f"vento.{m}"), saida.get(f"temperatura.{m}")
         if do_vento and da_temperatura and do_vento["rodada"] != da_temperatura["rodada"]:
             do_vento["nome"] += ", vento"
+            da_temperatura["nome"] += ", temperatura"
     return saida
 
 

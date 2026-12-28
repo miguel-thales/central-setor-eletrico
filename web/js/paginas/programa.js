@@ -92,6 +92,7 @@ export default async function programa(params) {
       'Inflexibilidade é a geração que roda de qualquer jeito, por contrato ou por limite da máquina. Ela ocupa espaço na carga e ajuda a levar o preço ao piso.',
       'Biomassa e térmicas pequenas aparecem à parte porque o ONS não as despacha; o arquivo não traz motivo para elas.',
       'A carga medida dos últimos dias é provisória e fica um pouco acima da série oficial. A comparação com a programada usa a mesma fonte dos dois lados.',
+      h('span', {}, 'Os dias depois do programa, estimados pela central, estão em ', h('a', { href: '#carga-liquida' }, 'Carga líquida'), ', e o preço deles, em ', h('a', { href: '#pld-estimado' }, 'PLD estimado'), '.'),
     ])),
   ];
 }

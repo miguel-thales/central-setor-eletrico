@@ -1,11 +1,12 @@
 """Servidor: respostas, erros em português e proteção contra pedidos de fora."""
 import io
+import re
 
 import pytest
 from fastapi.testclient import TestClient
 from openpyxl import load_workbook
 
-from central import servidor
+from central import config, servidor
 from central.rede import pausa, registrar_pausa
 
 web = TestClient(servidor.app)
@@ -84,6 +85,18 @@ def test_consulta_com_erro_volta_em_portugues():
     r = web.get("/consulta/arquivo/ons/a/b")
     assert r.status_code == 422 and "catálogo" in r.json()["erro"]
     assert web.get("/consulta/similares?meses=6&pesos=[]").status_code == 422
+
+
+def test_links_da_tela_levam_a_paginas_que_existem():
+    """Menu, textos e “veja também” apontam por nome; uma página que muda de nome não pode deixar link para trás."""
+    pasta = config.RAIZ / "web" / "js"
+    paginas = {a.stem for a in (pasta / "paginas").glob("*.js")}
+    menu = set(re.findall(r"\['([a-z0-9-]+)', '[^']+', 'M", (pasta / "app.js").read_text("utf-8")))
+    assert menu == paginas
+    for a in pasta.rglob("*.js"):
+        texto = a.read_text("utf-8")
+        alvos = set(re.findall(r"href: '#([a-z-]+)", texto)) | {p for v in re.findall(r"veja\((\[.*?\])\)", texto) for p in re.findall(r"\['([a-z-]+)", v)}
+        assert alvos <= paginas, a.name
 
 
 def test_paginas_abrem():

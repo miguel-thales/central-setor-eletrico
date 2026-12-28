@@ -16,9 +16,9 @@ from .series import NOMES_DIM, SUBSISTEMAS, arquivo, dias_sem_mmgd, ler
 
 # Os fatos da Mesa, na ordem em que aparecem.
 GRUPOS = {
-    "Preço e regulação": ("PLD", "CMO", "Preço por hora", "Projeção do PMO", "Limites do PLD", "Bandeira"),
+    "Preço e regulação": ("PLD", "PLD estimado", "CMO", "Preço por hora", "Projeção do PMO", "Limites do PLD", "Bandeira"),
     "Água": ("ENA", "Reservatórios", "GSF"),
-    "Carga e geração": ("Programa do dia", "Carga", "Carga em 15 dias", "Sobra de energia"),
+    "Carga e geração": ("Programa do dia", "Carga", "Carga líquida", "Carga em 15 dias", "Sobra de energia"),
     "Tempo e clima": ("Chuva em 15 dias", "Temperatura", "Chuva em 3 meses", "Clima"),
 }
 CURTO = {"SE": "SE/CO", "S": "S", "NE": "NE", "N": "N", "SIN": "SIN"}
@@ -306,7 +306,7 @@ def _destaques(l: dict[str, dict], bandeira, roni, limites, outros) -> list[dict
 
 
 def resumo() -> dict:
-    from . import carga_prevista, forma, gsf, pmo, previsao, programa, quinzena, sobra, temperatura  # todos usam os formatos daqui
+    from . import carga_prevista, forma, gsf, liquida, pld_estimado, pmo, previsao, programa, quinzena, sobra, temperatura  # todos usam os formatos daqui
 
     por_dim = {
         s: {"dim": s, "nome": NOMES_DIM[s], "curto": CURTO[s], "ear": _ear(s), "ena": _ena(s), "carga": _carga(s),
@@ -318,7 +318,7 @@ def resumo() -> dict:
     return {
         "linhas": list(por_dim.values()), "carga_fora": [d.isoformat() for d in dias_sem_mmgd() if d.isoformat()[:7] >= mes_da_carga], "bandeira": bandeira, "roni": roni, "limites_pld": limites, "temperatura": temperatura.do_painel(),
         "destaques": _destaques(por_dim, bandeira, roni, limites, [_se_der(previsao.destaque, pd.Timestamp(por_dim["SE"]["ena"]["data"])),
-                                                                   *(_se_der(m.destaque) for m in (forma, pmo, gsf, programa, carga_prevista, sobra, quinzena, temperatura))]),
+                                                                   *(_se_der(m.destaque) for m in (pld_estimado, forma, pmo, gsf, programa, liquida, carga_prevista, sobra, quinzena, temperatura))]),
     }
 
 

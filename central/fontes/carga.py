@@ -18,7 +18,7 @@ from ..rede import AcessoBloqueado, Cliente, FalhaRede, NaoEncontrado
 API = "https://apicarga.ons.org.br/prd"
 AREAS = {"SE": "SECO", "S": "S", "NE": "NE", "N": "N"}
 CAMPOS = {"programada": "val_cargaglobalprogramada", "verificada": "val_cargaglobal"}
-POR_CHAMADA, GUARDA, REVISAO = 85, 89, 3     # dias: em cada chamada, de verificada no disco, e que se pedem de novo
+POR_CHAMADA, GUARDA, REVISAO = 85, 89, 3     # dias: em cada chamada, de meia em meia hora no disco, e que se pedem de novo
 HISTORIA = config.RAIZ / "referencias" / "carga_programada.parquet"  # dia, dim e mwmed, de março de 2021 a dezembro de 2026
 _ATE_O_INICIO = pd.Timedelta(hours=3, minutes=30)  # a API dá o fim de cada meia hora, em UTC
 
@@ -53,11 +53,13 @@ def _pedir(cliente: Cliente, qual: str, dim: str, de: date, ate: date) -> pd.Dat
 
 
 def _desde(qual: str, tem: pd.DataFrame, hoje: date) -> date:
-    if len(tem):
+    """Com três meses guardados, só os últimos dias. Sem eles, os três meses e, na programada, o que vier depois do fim da história."""
+    inicio = hoje - timedelta(days=GUARDA)
+    if len(tem) and tem["data"].min().date() <= inicio + timedelta(days=REVISAO):
         return tem["data"].max().date() - timedelta(days=REVISAO)
-    if qual == "programada" and HISTORIA.exists():
-        return max(_ler(HISTORIA, "max(cast(dia as date)) dia")["dia"][0].date() - timedelta(days=REVISAO), date(2021, 3, 5))
-    return hoje - timedelta(days=GUARDA)
+    if qual == "programada" and not len(tem) and HISTORIA.exists():
+        inicio = min(inicio, _ler(HISTORIA, "max(cast(dia as date)) dia")["dia"][0].date() - timedelta(days=REVISAO))
+    return max(inicio, date(2021, 3, 5))  # onde a API começa
 
 
 def atualizar(aviso=lambda _: None, hoje: date | None = None) -> Relatorio:

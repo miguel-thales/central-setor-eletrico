@@ -143,6 +143,26 @@ def test_programa_do_ons_divide_o_primeiro_dia_com_a_regressao(carga):
     assert r["erro"]["valores"]["SIN"]["programa"][0] is not None and r["erro"]["valores"]["SIN"]["programa"][1] is None
 
 
+def test_na_regua_do_programa(carga):
+    """O ONS vem programando 4% a menos do que se mede: a mesma previsão, 4% menor. É a que entra na carga líquida."""
+    carga(api=1.0, programa=lambda d, x: x * .96)
+    t, r = cp.na_regua_do_programa(), cp.resumo()
+    centro = dict(zip(r["dias"], r["locais"]["SIN"]["centro"]))
+    assert list(t.columns) == list(series.SUBSISTEMAS) and str(t.index[0].date()) == "2026-12-27"  # do dia seguinte ao último medido em diante
+    for dia in ("2026-12-29", "2027-01-05"):
+        assert t.sum(axis=1)[dia] == pytest.approx(.96 * centro[dia], rel=1e-3)
+
+
+def test_simulada_diz_o_que_se_diria_em_cada_dia(carga):
+    carga(api=1.0, programa=lambda d, x: x * .96)
+    quais = pd.DatetimeIndex(["2026-11-20", "2026-11-25", "2026-12-24"])
+    t = cp.simulada(quais)
+    assert list(t.index) == list(quais[:2])  # a terceira não tem 14 dias medidos pela frente
+    dias = [[o + pd.Timedelta(days=k) for k in range(t.shape[1])] for o in t.index]
+    certo = np.array([[.96 * esperada(d, 25 + 4 * np.sin(d.day_of_year * 2.39996)) for d in l] for l in dias])
+    assert np.abs(t.to_numpy() / certo - 1).mean() < .04  # erra o que a temperatura prevista costuma errar
+
+
 def test_sem_historia_ou_sem_previsao_a_pagina_avisa(carga):
     with pytest.raises(FileNotFoundError, match="Ainda sem dados"):
         cp.resumo()

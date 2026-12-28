@@ -1,8 +1,8 @@
 """A forma do preço: quanto vale a energia conforme a hora, a fonte e o submercado, e o que faz o PLD cair no piso.
 
 O preço médio do mês esconde o que a mesa negocia: solar entrega quando o PLD está baixo, eólica entrega à noite, e a diferença entre as
-horas caras e as baratas é o que paga bateria e resposta da demanda. A causa está na carga líquida, que é a carga menos eólica e solar.
-Desde 29/04/2023 o ONS soma a geração distribuída à carga e à solar; na carga líquida ela entra dos dois lados e se cancela.
+horas caras e as baratas é o que paga bateria e resposta da demanda. A causa está na carga líquida, que é a carga menos eólica e solar
+(liquida.py).
 """
 from __future__ import annotations
 
@@ -18,7 +18,6 @@ FONTES = ("solar", "eolica", "hidraulica", "termica", "carga")
 MESES_DO_MAPA = 24
 FAIXAS = tuple(range(15, 60, 5))  # % da carga atendida por eólica e solar: onde começa cada faixa
 DESCOLOU = 1                      # R$/MWh: diferença mínima para dizer que o submercado se separou do SE/CO
-LIQUIDA_DESDE = "2022-01-01"
 POUCOS_DIAS = 90                  # do ano que começa: antes disso o preço que cada fonte recebeu ainda é o do ano anterior
 
 
@@ -153,47 +152,3 @@ def destaque() -> dict | None:
         return {"tema": "Preço por hora", "texto": resumo()["fatos"][0]["texto"]}
     except FileNotFoundError:
         return None
-
-
-# ---------------------------------------------------------------- carga líquida
-
-def liquida(dim: str) -> dict:
-    """Carga menos eólica e solar: o dia médio dos últimos 30 dias contra a mesma época dos outros anos, e a evolução por mês."""
-    _falta("balanco.horario")
-    with con() as c:
-        t = c.execute(f"select data, carga, eolica + solar renovavel, carga - eolica - solar liquida from {_de('balanco.horario')} where dim = ? and data >= '{LIQUIDA_DESDE}' order by data", [dim]).df().set_index("data")
-    t = t.dropna()
-    inteiros = t.groupby(t.index.normalize())["liquida"].transform("size") >= 23
-    t = t[inteiros]
-    fim = t.index[-1].normalize()
-    perfis = {}
-    for ano in range(t.index[0].year, fim.year + 1):
-        ate = fim - pd.DateOffset(years=fim.year - ano)
-        q = t[ate - pd.Timedelta(days=29) : ate + pd.Timedelta(hours=23)]
-        if len(q) >= 24 * 25:
-            perfis[str(ano)] = [_num(v, 0) for v in q["liquida"].groupby(q.index.hour).mean()]
-    rampa = (t["liquida"] - t["liquida"].shift(3)).where(t.index.to_series().diff(3) == pd.Timedelta(hours=3))
-    d = pd.DataFrame({"minimo": t["liquida"], "maximo": t["liquida"], "rampa": rampa, "carga": t["carga"], "renovavel": t["renovavel"]}).groupby(t.index.normalize()).agg(
-        {"minimo": "min", "maximo": "max", "rampa": "max", "carga": "sum", "renovavel": "sum"})
-    horas = t["liquida"].groupby(t.index.normalize()).agg(lambda x: x.idxmin().hour)
-    g = d.groupby(d.index.strftime("%Y-%m"))
-    m = g.agg(minimo=("minimo", "mean"), maximo=("maximo", "mean"), rampa=("rampa", "mean"), rampa_maxima=("rampa", "max"), carga=("carga", "sum"), renovavel=("renovavel", "sum"), dias=("carga", "size"))
-    m = m[m["dias"] >= 5]
-    col = lambda v, casas=0: [_num(x, casas) for x in v]
-    saida = {"dim": dim, "ate": fim.date().isoformat(), "perfis": perfis, "meses": list(m.index), "minimo": col(m["minimo"]), "maximo": col(m["maximo"]), "rampa": col(m["rampa"]), "rampa_maxima": col(m["rampa_maxima"]),
-             "parte": col(100 * m["renovavel"] / m["carga"], 1), "hora_do_minimo": int(horas.iloc[-30:].mode().iloc[0])}
-    return saida | {"fatos": _fatos_da_liquida(saida)}
-
-
-def _fatos_da_liquida(r: dict) -> list[dict]:
-    quando = {m: i for i, m in enumerate(r["meses"])}
-    i = len(r["meses"]) - 1
-    antes = quando.get(f"{int(r['meses'][i][:4]) - 1}{r['meses'][i][4:]}")
-    onde = f"do {CURTO[r['dim']]}" if r["dim"] in ("SIN", "S", "NE", "N") else "do SE/CO"
-    amplitude = lambda k: r["maximo"][k] - r["minimo"][k]
-    gw = lambda v: pt(v / 1000, 1)
-    texto = f"Em {_nome(r['meses'][i], r['ate'])} a carga líquida {onde} variou em média {gw(amplitude(i))} GW dentro do dia, de {gw(r['minimo'][i])} a {gw(r['maximo'][i])} GW, com o mínimo às {r['hora_do_minimo']}h."
-    if antes is not None:
-        texto += f" Um ano antes a variação era de {gw(amplitude(antes))} GW."
-    return [{"tema": "Carga líquida", "texto": texto},
-            {"tema": "Rampa da tarde", "texto": f"A maior subida em três horas foi de {gw(r['rampa'][i])} GW na média dos dias e de {gw(r['rampa_maxima'][i])} GW no pior dia: é o que hidrelétricas e térmicas precisam entregar quando o sol se põe."}]

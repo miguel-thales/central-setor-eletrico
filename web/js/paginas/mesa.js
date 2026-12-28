@@ -5,9 +5,9 @@ import { opcional } from '../clima/comum.js';
 
 // Onde está o detalhe de cada frase, e de que dados ela saiu.
 const TEMAS = {
-  PLD: ['preco', 'pld.diario'], CMO: ['preco', 'cmo.semanal', 'cmo.diario'], 'Preço por hora': ['forma', 'pld.horario'], 'Projeção do PMO': ['pmo', 'ons.pmo'], 'Limites do PLD': ['regulatorio?aba=bandeiras', 'limites'], Bandeira: ['regulatorio?aba=bandeiras', 'bandeira.mensal'],
+  PLD: ['preco', 'pld.diario'], 'PLD estimado': ['pld-estimado', 'pld.horario', 'vento.gefs', 'vento.ecmwf'], CMO: ['preco', 'cmo.semanal', 'cmo.diario'], 'Preço por hora': ['forma', 'pld.horario'], 'Projeção do PMO': ['pmo', 'ons.pmo'], 'Limites do PLD': ['regulatorio?aba=bandeiras', 'limites'], Bandeira: ['regulatorio?aba=bandeiras', 'bandeira.mensal'],
   ENA: ['hidrologia', 'ena.subsistema'], 'Reservatórios': ['hidrologia', 'ear.subsistema'], GSF: ['gsf', 'balanco.diario'],
-  'Programa do dia': ['programa', 'programa.diario'], Carga: ['carga', 'carga.diaria'], 'Carga em 15 dias': ['carga-prevista', 'temperatura.gefs', 'temperatura.ecmwf'], 'Sobra de energia': ['sobra', 'sobra.vertida'],
+  'Programa do dia': ['programa', 'programa.diario'], Carga: ['carga', 'carga.diaria'], 'Carga líquida': ['carga-liquida', 'programa.diario', 'vento.gefs', 'vento.ecmwf'], 'Carga em 15 dias': ['carga-prevista', 'temperatura.gefs', 'temperatura.ecmwf'], 'Sobra de energia': ['sobra', 'sobra.vertida'],
   'Chuva em 15 dias': ['chuva', 'chuva.gefs', 'chuva.ecmwf'], Temperatura: ['temperatura', 'temperatura.gefs', 'temperatura.ecmwf'], 'Chuva em 3 meses': ['chuva-meses', 'nmme', 'europeus'], Clima: ['clima', 'clima.roni', 'clima.nino_semanal'],
 };
 const RARO = { 'Afluência': ['radar', 'ena.bacia'], Armazenamento: ['radar', 'ear.bacia'], Chuva: ['radar', 'chuva.bacia'], 'Recordes do SIN em 30 dias': ['radar', 'balanco.diario'] };

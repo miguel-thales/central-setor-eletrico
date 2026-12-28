@@ -80,7 +80,7 @@ export default async function forma(params) {
       'O preço recebido por fonte pondera o PLD de cada hora pela geração da fonte no submercado. Serve para comparar perfis de entrega; não é a receita de uma usina, que depende do contrato e da curva dela.',
       'Desde 29/04/2023 o ONS soma a geração distribuída à solar e à carga. A solar passa a ter mais telhado e menos usina, e o perfil dela fica um pouco mais concentrado no meio do dia.',
       'Piso e teto são os de cada ano. A solar e a eólica entram pelo que geraram, já sem o que o ONS cortou.',
-      h('span', {}, 'A causa física está na carga líquida, em ', h('a', { href: '#carga' }, 'Carga e geração'), ', e no que o sistema deixa de gerar, em ', h('a', { href: '#sobra' }, 'Sobra de energia'), '.'),
+      h('span', {}, 'A causa física está em ', h('a', { href: '#carga-liquida' }, 'Carga líquida'), ' e no que o sistema deixa de gerar, em ', h('a', { href: '#sobra' }, 'Sobra de energia'), '. O preço de cada hora dos próximos dias está em ', h('a', { href: '#pld-estimado' }, 'PLD estimado'), '.'),
     ])),
   ];
 }

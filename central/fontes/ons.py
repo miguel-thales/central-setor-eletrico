@@ -73,7 +73,7 @@ PROGRAMA = f"""
 # entre 0h e 4h é eólica. O que o ONS programa abaixo do previsto é corte já planejado na véspera.
 PREVISTO = f"""
     with t as (
-      select cast(strptime(trim(dat_programacao), '%Y%m%d') as date) dia, cast(num_patamar as integer) patamar, trim(cod_usinapdp) cod, {_n('val_previsao')} p, {_n('val_programado')} g
+      select cast(strptime(trim(cast(dat_programacao as varchar)), '%Y%m%d') as date) dia, cast(num_patamar as integer) patamar, trim(cast(cod_usinapdp as varchar)) cod, {_n('val_previsao')} p, {_n('val_programado')} g
       from {{origem}}),
     f as (select cod, case when sum(p) filter (patamar <= 8) > 0 then 'eolica' else 'solar' end fonte from t group by 1)
     select dia, patamar, fonte, sum(p) previsto, sum(g) programado, sum(greatest(p - g, 0)) corte from t join f using (cod) group by 1, 2, 3"""

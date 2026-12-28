@@ -361,8 +361,8 @@ export function pequenos({ titulo, sub, fonte, itens, series, mesmaEscala = true
 
 // ---------------------------------------------------------------- dispersão
 
-/** Um ponto por dia. grupos: [{ nome, cor, pontos: [{ x, y, titulo }] }], o último por cima; reta: { x0, y0, x1, y1, nome }. */
-export function dispersao({ titulo, sub, fonte, nota, ref, grupos, reta, nomeX, nomeY, unidadeX = '', unidadeY = '', casasX = 1, casasY = 0, altura = 300 }) {
+/** Um ponto por dia ou hora. grupos: [{ nome, cor, pontos: [{ x, y, titulo }] }], o último por cima; reta: { x0, y0, x1, y1, nome }; curvas: [{ nome, x, y, traco }]. */
+export function dispersao({ titulo, sub, fonte, nota, ref, grupos, reta, curvas = [], nomePonto = 'Dia', nomeX, nomeY, unidadeX = '', unidadeY = '', casasX = 1, casasY = 0, altura = 300 }) {
   const todos = grupos.flatMap((g) => g.pontos), lim = (k) => [Math.min(...todos.map((p) => p[k])), Math.max(...todos.map((p) => p[k]))];
   const ex = passos(...lim('x'), 6), ey = passos(...lim('y'), 5), x0 = ex.v[0], x1 = ex.v.at(-1), y0 = ey.v[0], y1 = ey.v.at(-1), rotY = formatoEixo(ey.v, ey.passo);
   function desenhar(larg) {
@@ -375,6 +375,7 @@ export function dispersao({ titulo, sub, fonte, nota, ref, grupos, reta, nomeX, 
     const lista = [];
     for (const g of grupos) for (const p of g.pontos) { const c = s('circle', { cx: px(p.x), cy: py(p.y), r: 4, fill: g.cor, stroke: 'var(--quadro)', 'stroke-width': 1.5 }); svg.append(c); lista.push({ ...p, g, c }); }
     if (reta) svg.append(s('line', { x1: px(reta.x0), y1: py(reta.y0), x2: px(reta.x1), y2: py(reta.y1), stroke: 'var(--tinta2)', 'stroke-width': 1.5, 'stroke-dasharray': '6 4' }));
+    for (const c of curvas) svg.append(s('path', { d: caminho(c.x, c.y, px, py), fill: 'none', stroke: 'var(--tinta)', 'stroke-width': c.traco ? 2 : 2.5, 'stroke-linejoin': 'round', 'stroke-dasharray': c.traco ? '6 4' : null }));
     let foco = -1;
     const ordem = lista.map((_, i) => i).sort((a, b) => lista[a].x - lista[b].x);
     const sair = () => { if (foco >= 0) lista[foco].c.setAttribute('r', 4); foco = -1; esconderDica(); };
@@ -397,8 +398,8 @@ export function dispersao({ titulo, sub, fonte, nota, ref, grupos, reta, nomeX, 
     });
     return svg;
   }
-  return moldura({ titulo, sub, fonte, nota, ref, desenho: area(desenhar), itens: [...grupos.map((g) => ({ nome: g.nome, cor: g.cor, tipo: 'coluna' })), ...(reta ? [{ nome: reta.nome, cor: 'var(--tinta2)', traco: true }] : [])],
-    pegar: () => [[['Dia', 'texto'], ['Grupo', 'texto'], [`${nomeX} (${unidadeX})`, 'numero', casasX], [`${nomeY} (${unidadeY})`, 'numero', casasY]], grupos.flatMap((g) => g.pontos.map((p) => [p.titulo, g.nome, p.x, p.y]))] });
+  return moldura({ titulo, sub, fonte, nota, ref, desenho: area(desenhar), itens: [...grupos.map((g) => ({ nome: g.nome, cor: g.cor, tipo: 'coluna' })), ...(reta ? [{ nome: reta.nome, cor: 'var(--tinta2)', traco: true }] : []), ...curvas.map((c) => ({ nome: c.nome, cor: 'var(--tinta)', traco: c.traco }))],
+    pegar: () => [[[nomePonto, 'texto'], ['Grupo', 'texto'], [`${nomeX} (${unidadeX})`, 'numero', casasX], [`${nomeY} (${unidadeY})`, 'numero', casasY]], grupos.flatMap((g) => g.pontos.map((p) => [p.titulo, g.nome, p.x, p.y]))] });
 }
 
 // ---------------------------------------------------------------- pilha térmica

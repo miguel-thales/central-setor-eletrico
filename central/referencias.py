@@ -13,6 +13,7 @@ from . import catalogo, config, grades, regulatorio, series, temperatura
 from .deposito import brutos, con, ler_parquet, manifesto
 from .fontes import chuva
 from .fontes import temperatura as fonte
+from .fontes import vento
 
 BRASILIA = timezone(timedelta(hours=-3))
 # O que cada carimbo diz além da fonte: pela série ou, na falta, pelo começo do nome dela.
@@ -51,10 +52,14 @@ def _das_series(lidos: dict[str, str]) -> dict[str, dict]:
 def _das_rodadas(lidos: dict[str, str]) -> dict[str, dict]:
     """As previsões de 15 dias, sempre das 00Z."""
     saida = {}
-    for produto, tem, pasta in (("chuva", chuva.guardadas, "chuva_"), ("temperatura", fonte.guardadas, "temperatura_")):
+    for produto, tem, pasta in (("chuva", chuva.guardadas, "chuva_"), ("temperatura", fonte.guardadas, "temperatura_"), ("vento", vento.guardadas, "vento_")):
         for m, nome in (("gefs", "GEFS"), ("ecmwf", "ECMWF")):
             if r := tem(m):
                 saida[f"{produto}.{m}"] = {"nome": nome, "rodada": f"{r[-1]}T00:00Z", "lido": lidos.get(pasta + m) or _do_disco(pasta + m)}
+    for m in ("gefs", "ecmwf"):  # da mesma rodada, o vento e a temperatura levam um carimbo só; de rodadas diferentes, cada um diz o que é
+        do_vento, da_temperatura = saida.get(f"vento.{m}"), saida.get(f"temperatura.{m}")
+        if do_vento and da_temperatura and do_vento["rodada"] != da_temperatura["rodada"]:
+            do_vento["nome"] += ", vento"
     return saida
 
 

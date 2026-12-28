@@ -199,11 +199,24 @@ def test_api_de_carga_pede_so_os_ultimos_dias(api):
     assert str(p.index[0]) == "2026-09-30 00:00:00"  # a programada só cresce
 
 
-def test_programada_continua_a_historia_que_acompanha_a_central(api):
-    gravar("select cast(d as date) dia, 'SE' dim, 1.0 mwmed from generate_series(date '2026-12-01', date '2026-12-27', interval 1 day) t(d)", carga.HISTORIA)
+@pytest.mark.parametrize("fim_da_historia, desde", [("2026-12-27", "2026-09-30"), ("2026-07-10", "2026-07-07")])
+def test_programada_traz_tres_meses_e_continua_a_historia(api, fim_da_historia, desde):
+    """A hora a hora dos três meses serve à carga líquida; a história, por dia, não pode ficar com um buraco até ela."""
+    gravar(f"select cast(d as date) dia, 'SE' dim, 1.0 mwmed from generate_series(date '2026-06-01', date '{fim_da_historia}', interval 1 day) t(d)", carga.HISTORIA)
     a = api()
     carga.atualizar(hoje=HOJE)
-    assert {i for q, _, i, _ in a.pedidos if q == "programada"} == {"2026-12-24"}
+    assert min(i for q, _, i, _ in a.pedidos if q == "programada") == desde and min(i for q, _, i, _ in a.pedidos if q == "verificada") == "2026-09-30"
+
+
+def test_arquivo_curto_se_completa(api):
+    """Até dezembro de 2026 a central guardava da programada só o que vinha depois da história."""
+    _carga_api(lambda chave, sql, nome: gravar(sql, carga.guardada(nome)), "programada", "2026-12-24 00:00", "2026-12-28 23:30")
+    a = api()
+    carga.atualizar(hoje=HOJE)
+    assert str(carga.meia_hora("programada")["data"].min()) == "2026-09-30 00:00:00"
+    a.pedidos.clear()
+    carga.atualizar(hoje=HOJE)
+    assert {i for q, _, i, _ in a.pedidos if q == "programada"} == {"2026-12-25"}  # da segunda vez, só os últimos dias
 
 
 @pytest.mark.parametrize("como, onde", [({"valor": lambda area: 5}, "falhas"), ({"valor": lambda area: "x"}, "falhas"), ({"erro": FalhaRede("fora do ar")}, "falhas"), ({"erro": AcessoBloqueado("bloqueada")}, "bloqueio")])

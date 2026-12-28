@@ -24,15 +24,15 @@ export function sequencial(min, max) {
 }
 
 /** A régua de cores, com os valores das pontas e, se houver, do meio. */
-function regua(escala, unidade, nomeMeio) {
+function regua(escala, unidade, nomeMeio, pontas) {
   const passos = Array.from({ length: 13 }, (_, i) => escala(escala.min + ((escala.max - escala.min) * i) / 12).cor);
   const n = (v) => `${v > 0 && escala.meio === 0 ? '+' : ''}${String(v).replace('.', ',').replace('-', '−')}`;
   return h('div', { class: 'regua', role: 'img', 'aria-label': `Cores de ${n(escala.min)} a ${n(escala.max)} ${unidade}` },
-    h('span', {}, `${n(escala.min)} ${unidade} ou menos`), h('i', { style: { background: `linear-gradient(90deg, ${passos.join(', ')})` } }), h('span', {}, `${n(escala.max)} ${unidade} ou mais`), escala.meio == null ? null : h('span', {}, `Cinza: ${nomeMeio || `${n(escala.meio)} ${unidade}`}`));
+    h('span', {}, pontas ? pontas[0] : `${n(escala.min)} ${unidade} ou menos`), h('i', { style: { background: `linear-gradient(90deg, ${passos.join(', ')})` } }), h('span', {}, pontas ? pontas[1] : `${n(escala.max)} ${unidade} ou mais`), escala.meio == null ? null : h('span', {}, `Cinza: ${nomeMeio || `${n(escala.meio)} ${unidade}`}`));
 }
 
 /**
- * op: { titulo, sub, fonte, nota, ref, unidade, casas, escala, nomeMeio, nomeLinhas, nomeDetalhe,
+ * op: { titulo, sub, fonte, nota, ref, unidade, casas, escala, nomeMeio, pontas: o que escrever nas pontas da régua, nomeLinhas, nomeDetalhe,
  *   linhas: [{ nome, detalhe, peso, secao, altura }], altura: quantas linhas o nome ocupa; as seguintes vêm sem nome,
  *   colunas: [{ nome, completo, leve }], faixas: [{ nome, n }], divisa: coluna em que começa a previsão,
  *   celula(i, j): { valor, texto, linhas, dica, titulo }, null (sem dado) ou undefined (a de cima ocupa o lugar) }
@@ -85,7 +85,7 @@ export function calor(op) {
 
   const nomeDa = (i) => { let k = i; while (linhas[k].nome == null) k--; return linhas[k].nome; };
   return moldura({
-    ...op, desenho: h('div', { style: { overflow: 'auto', 'scrollbar-width': 'thin' } }, tab), antes: [op.antes, regua(escala, unidade, op.nomeMeio)], semTabela: true,
+    ...op, desenho: h('div', { style: { overflow: 'auto', 'scrollbar-width': 'thin' } }, tab), antes: [op.antes, regua(escala, unidade, op.nomeMeio, op.pontas)], semTabela: true,
     pegar: () => [[[op.nomeLinhas || 'Local', 'texto'], ...(comDetalhe ? [[op.nomeDetalhe || 'Detalhe', 'texto']] : []), ...(comPeso ? [[op.nomePeso || 'Peso', 'texto']] : []), ...colunas.map((c) => [`${c.completo || c.nome}${unidade ? ` (${unidade})` : ''}`, 'numero', casas])],
       linhas.map((l, i) => [nomeDa(i), ...(comDetalhe ? [l.detalhe ?? null] : []), ...(comPeso ? [l.peso ?? null] : []), ...colunas.map((_, j) => { let k = i; while (k > 0 && quais[k][j] === undefined) k--; return quais[k][j]?.valor ?? null; })])],
   });

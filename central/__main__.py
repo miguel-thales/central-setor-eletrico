@@ -26,8 +26,10 @@ def main() -> int:
     m.add_argument("pasta", help="pasta de trabalho: guarda o que já baixou e pode ser apagada no fim")
     j = sub.add_parser("ajuste", help="refaz a conta que leva a temperatura do GEFS e do ECMWF para cada cidade, quando um deles trocar de versão ou mudar referencias/cidades.csv (uma hora, uns 5 GB)")
     j.add_argument("pasta", help="pasta de trabalho: guarda o que já baixou e pode ser apagada no fim")
+    v = sub.add_parser("prova", help="refaz a conta do vento e o teste da carga líquida e do PLD estimado em dias passados, quando o GEFS ou o ECMWF trocar de versão ou houver muito parque eólico novo (uma hora, uns 3 GB)")
+    v.add_argument("pasta", help="pasta de trabalho: guarda o que já baixou e pode ser apagada no fim")
     sub.add_parser("situacao", help="mostra até quando vai cada série")
-    sub.add_parser("arquivar", help="copia para referencias/ as rodadas novas da previsão sazonal e a temperatura medida de cada mês (o robô do site usa)")
+    sub.add_parser("arquivar", help="copia para referencias/ o que nenhuma fonte guarda: as rodadas novas da previsão sazonal, a temperatura medida de cada mês e o PLD que a central estimou antes de o preço sair (o robô do site usa)")
     e = sub.add_parser("exportar", help="grava uma cópia estática da central em uma pasta")
     e.add_argument("pasta")
     l = sub.add_parser("liberar", help="encerra a pausa de uma fonte depois que o portal liberar o acesso")
@@ -89,6 +91,14 @@ def main() -> int:
             print(f"{modelo.upper()}: {n} rodadas")
         print(f"Gravado em {ARQUIVO}")
         montar(print)
+    elif o.comando == "prova":
+        from .prova import refazer
+        from .vento import ARQUIVO
+
+        r = refazer(o.pasta, print)
+        for k, casos, liquida, pld in zip(r["antecedencias"], r["casos"], r["erro_liquida"], r["erro_pld"][:, 0]):
+            print(f"{k:2} dia(s) à frente, {casos} casos: a carga líquida do dia erra {liquida[1] / 1000:.1f} GWmed, e o PLD horário de SE/CO, R$ {pld[0]:.0f}/MWh (repetir o último dia: {liquida[5] / 1000:.1f} e {pld[2]:.0f})")
+        print(f"Gravado em {ARQUIVO}")
     elif o.comando == "situacao":
         from .atualizacao import situacao
 
@@ -100,9 +110,9 @@ def main() -> int:
         for k, v in s["erros"].items():
             print(f"{k}: {v}")
     elif o.comando == "arquivar":
-        from . import previsao, temperatura
+        from . import pld_estimado, previsao, temperatura
 
-        novas = [*previsao.arquivar(), *temperatura.arquivar()]
+        novas = [*previsao.arquivar(), *temperatura.arquivar(), *pld_estimado.arquivar()]
         print(f"Rodadas novas: {', '.join(novas)}" if novas else "Nenhuma rodada nova")
     elif o.comando == "exportar":
         from .estatico import exportar

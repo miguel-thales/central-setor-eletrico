@@ -6,9 +6,9 @@ import { esconderDica } from './graficos.js';
 const TEMAS = [
   ['', [['mesa', 'Mesa', 'M3 3h7v9H3zM14 3h7v5h-7zM14 12h7v9h-7zM3 16h7v5H3z'], ['radar', 'Fora do comum', 'M12 3v2M12 19v2M3 12h2M19 12h2M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 5a7 7 0 1 0 0 14 7 7 0 0 0 0-14z']]],
   ['Operação', [['hidrologia', 'Hidrologia', 'M2 7c2 0 3-2 5-2s3 2 5 2 3-2 5-2 3 2 5 2M2 13c2 0 3-2 5-2s3 2 5 2 3-2 5-2 3 2 5 2M2 19c2 0 3-2 5-2s3 2 5 2 3-2 5-2 3 2 5 2'],
-    ['carga', 'Carga e geração', 'M2 12h4l3-8 5 16 3-8h5'], ['programa', 'Programa do dia', 'M4 5h16v16H4zM8 2v5M16 2v5M8 12h8M8 16h5'], ['termicas', 'Térmicas', 'M12 3c1 4 5 6 5 11a5 5 0 0 1-10 0c0-2 1-4 2-5 0 2 1 3 2 3 1-3-1-6 1-9z'],
+    ['carga', 'Carga e geração', 'M2 12h4l3-8 5 16 3-8h5'], ['carga-liquida', 'Carga líquida', 'M3 21V9h4v12M10 21v-7h4v7M17 21v-10h4v10M3 5h4M10 3v6l-2-2M10 9l2-2M17 7h4'], ['programa', 'Programa do dia', 'M4 5h16v16H4zM8 2v5M16 2v5M8 12h8M8 16h5'], ['termicas', 'Térmicas', 'M12 3c1 4 5 6 5 11a5 5 0 0 1-10 0c0-2 1-4 2-5 0 2 1 3 2 3 1-3-1-6 1-9z'],
     ['sobra', 'Sobra de energia', 'M13 2L5 13h5l-1 9 8-12h-5zM3 3l18 18']]],
-  ['Preço e regulação', [['preco', 'PLD e CMO', 'M3 3v18h18M7 15l4-5 3 3 5-7'], ['forma', 'Forma do preço', 'M3 3v18h18M6 17h3v-5h3v3h3V7h3v7h2'],
+  ['Preço e regulação', [['preco', 'PLD e CMO', 'M3 3v18h18M7 15l4-5 3 3 5-7'], ['pld-estimado', 'PLD estimado', 'M3 3v18h18M6 14l4-4 3 3M15 11l2-2M19 7l1-1M16 16h.01M19 14h.01M13 17h.01'], ['forma', 'Forma do preço', 'M3 3v18h18M6 17h3v-5h3v3h3V7h3v7h2'],
     ['pmo', 'Projeção do PMO', 'M3 3v18h18M6 15l5-3M11 12l9-7M11 12l9 1M11 12l9 6'], ['gsf', 'GSF', 'M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11zM8.500 14h7'],
     ['regulatorio', 'Regulatório', 'M6 2h9l5 5v15H6zM14 2v6h6M9 13h8M9 17h8']]],
   ['Previsão para 15 dias', [['chuva', 'Chuva', 'M7 15a4 4 0 0 1 .5-8A6 6 0 0 1 19 9a3.5 3.5 0 0 1-1 6.900M8 18l-1 3M13 18l-1 3M18 18l-1 3'],

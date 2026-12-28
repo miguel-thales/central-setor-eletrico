@@ -1,4 +1,4 @@
-"""Servidor falso das previsões de chuva e temperatura e da chuva observada, com arquivos nos formatos de verdade, e um histórico mensal de mentira."""
+"""Servidor falso das previsões de chuva, temperatura e vento e da chuva observada, com arquivos nos formatos de verdade, e um histórico mensal de mentira."""
 import io
 import json
 import tarfile
@@ -55,6 +55,25 @@ def grib_temperatura(celsius, nome: str, rodada: date, de: int, ate: int) -> byt
     }.items():
         e.codes_set(h, k, v)
     e.codes_set_values(h, (np.broadcast_to(np.asarray(celsius, float), (nlat, nlon)) + 273.15).ravel())
+    dado = e.codes_get_message(h)
+    e.codes_release(h)
+    return dado
+
+
+def grib_vento(ms, nome: str, rodada: date, hora: int) -> bytes:
+    """Uma componente do vento em um instante: 10u ou 10v, do GEFS, e 100u ou 100v, do ECMWF. `ms`: um número ou uma matriz em GRADE."""
+    import eccodes as e
+
+    lat0, dlat, nlat, lon0, dlon, nlon = GRADE
+    h = e.codes_grib_new_from_samples("regular_ll_sfc_grib2")
+    for k, v in {
+        "centre": 98, "Ni": nlon, "Nj": nlat, "latitudeOfFirstGridPointInDegrees": lat0, "longitudeOfFirstGridPointInDegrees": lon0,
+        "latitudeOfLastGridPointInDegrees": lat0 + dlat * (nlat - 1), "longitudeOfLastGridPointInDegrees": lon0 + dlon * (nlon - 1), "iDirectionIncrementInDegrees": dlon,
+        "jDirectionIncrementInDegrees": -dlat, "dataDate": int(f"{rodada:%Y%m%d}"), "dataTime": 0, "stepUnits": 1, "step": hora,
+        "paramId": {"10u": 165, "10v": 166, "100u": 228246, "100v": 228247}[nome], "packingType": "grid_simple", "bitsPerValue": 16,
+    }.items():
+        e.codes_set(h, k, v)
+    e.codes_set_values(h, np.broadcast_to(np.asarray(ms, float), (nlat, nlon)).ravel())
     dado = e.codes_get_message(h)
     e.codes_release(h)
     return dado
@@ -163,6 +182,24 @@ class Nuvem:
                     campo = grib_temperatura(valor(hora, v, n), v, rodada, hora - int(v[-1]), hora)
                     linhas.append({"param": v, "number": str(n), "_offset": len(dado), "_length": len(campo)})
                     dado += campo
+            self.arquivos[f"{nome}.grib2"], self.arquivos[f"{nome}.index"] = dado, "\n".join(map(json.dumps, linhas)).encode()
+
+    def gefs_vento(self, rodada: date, u, v, passos=range(61)):
+        """u(hora) e v(hora), em m/s, a 10 m."""
+        for hora in (6 * p for p in passos):
+            a, b = grib_vento(u(hora), "10u", rodada, hora), grib_vento(v(hora), "10v", rodada, hora)
+            base, d = f"{chuva.GEFS}/gefs.{rodada:%Y%m%d}/00/atmos/pgrb2ap5/geavg.t00z.pgrb2a.0p50.f{hora:03d}", f"d={rodada:%Y%m%d}00"
+            resto = f"10 m above ground:{f'{hora} hour fcst' if hora else 'anl'}:ens mean"
+            self.arquivos[base] = a + b + a
+            self.arquivos[f"{base}.idx"] = f"1:0:{d}:UGRD:{resto}\n2:{len(a)}:{d}:VGRD:{resto}\n3:{len(a) + len(b)}:{d}:TMP:2 m above ground:{hora} hour fcst:ens mean\n".encode()
+
+    def ecmwf_vento(self, rodada: date, u, v, passos=range(61)):
+        """u(hora) e v(hora), em m/s, a 100 m, na rodada de um cenário só."""
+        for hora in (6 * p for p in passos):
+            nome, dado, linhas = f"{chuva.ECMWF[0]}/{rodada:%Y%m%d}/00z/ifs/0p25/oper/{rodada:%Y%m%d}000000-{hora}h-oper-fc", b"", []
+            for variavel, campo in (("100v", grib_vento(v(hora), "100v", rodada, hora)), ("100u", grib_vento(u(hora), "100u", rodada, hora))):
+                linhas.append({"param": variavel, "_offset": len(dado), "_length": len(campo)})
+                dado += campo
             self.arquivos[f"{nome}.grib2"], self.arquivos[f"{nome}.index"] = dado, "\n".join(map(json.dumps, linhas)).encode()
 
     def chirps(self, mes: str, mm: float, preliminar: bool = False):

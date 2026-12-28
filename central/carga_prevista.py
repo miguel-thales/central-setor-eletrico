@@ -186,15 +186,9 @@ def _acerto_da_temperatura() -> tuple[np.ndarray, np.ndarray]:
     return 1 - np.minimum(erro / e[:, 3:], 1) ** 2, e[:, 3] * np.sqrt(np.pi / 2)  # de erro médio para desvio padrão
 
 
-@lru_cache(maxsize=1)
-def _teste(_marca: tuple, com_programa: bool) -> dict:
-    """Medido sobre previsto, menos 1, em cada origem e dia à frente: com a temperatura prevista, com a da época, repetindo a última semana e só
-    com o programa do ONS. com_programa: se ele entra na previsão de agora, entra na do teste."""
-    b, sorte = _Base(), np.random.default_rng(2026)  # sempre o mesmo sorteio: o erro não muda de uma atualização para a outra sem dado novo
-    inicio = max(400, int(np.searchsorted(b.dias, pd.Timestamp(TESTE_DESDE))))
-    origens = np.arange(inicio, len(b.dias) - 14, PASSO)
-    if len(origens) < 20:
-        return {}
+def _simular(b: _Base, origens: np.ndarray, com_programa: bool) -> dict[str, np.ndarray]:
+    """[subsistema, origem, dia], em MWmed: o que se mediu (real) e o que cada conta teria dito em cada origem, só com o que se sabia nela."""
+    sorte = np.random.default_rng(2026)  # sempre o mesmo sorteio: o erro não muda de uma atualização para a outra sem dado novo
     certo, desvio = _acerto_da_temperatura()
     epoca = _normal(b.eixo)
     padrao = (desvio, np.nanstd(b.amplitude - epoca[1], axis=1))
@@ -210,8 +204,7 @@ def _teste(_marca: tuple, com_programa: bool) -> dict:
         """Média e amplitude [subsistema, dia] que a previsão daria: a parte que ela acerta do desvio medido, e um erro sem relação com o que previu."""
         return [e[:, o + 2 : o + 17] + certo * (v - e)[:, o + 2 : o + 17] + np.sqrt(certo * (1 - certo)) * d[:, None] * ruido() for v, e, d in zip((b.media, b.amplitude), epoca, padrao)]
 
-    real = np.stack([b.carga[o : o + 15].T for o in origens], axis=1)  # [subsistema, origem, dia]
-    saida = {k: np.empty_like(real) for k in ("previsao", "normal", "semana", "programa")}
+    saida = {k: np.empty((4, len(origens), 15)) for k in ("previsao", "normal", "semana", "programa")}
     entradas, y = [b.entradas(i) for i in range(4)], np.log(b.carga)
     for j, o in enumerate(origens):
         programa, cal = b.programado(o, b.dias[o : o + 15]), b.calendario[o : o + 15]
@@ -225,11 +218,40 @@ def _teste(_marca: tuple, com_programa: bool) -> dict:
                 saida[k][i, j] = np.exp(f + _correcao(resto, programa[i] - f))
             saida["semana"][i, j] = [b.carga[o + h - 7 * (h // 7 + 1), i] for h in range(15)]
         saida["programa"][:, j] = np.exp(programa)
+    return saida | {"real": np.stack([b.carga[o : o + 15].T for o in origens], axis=1)}
+
+
+@lru_cache(maxsize=1)
+def _teste(_marca: tuple, com_programa: bool) -> dict:
+    """Medido sobre previsto, menos 1, em cada origem e dia à frente: com a temperatura prevista, com a da época, repetindo a última semana e só
+    com o programa do ONS. com_programa: se ele entra na previsão de agora, entra na do teste."""
+    b = _Base()
+    inicio = max(400, int(np.searchsorted(b.dias, pd.Timestamp(TESTE_DESDE))))
+    origens = np.arange(inicio, len(b.dias) - 14, PASSO)
+    if len(origens) < 20:
+        return {}
     com_sin = lambda v: np.concatenate([v.sum(axis=0, keepdims=True), v])
+    contas = {k: com_sin(v) for k, v in _simular(b, origens, com_programa).items()}
+    real = contas.pop("real")
     dias = b.dias.to_numpy()[origens[:, None] + np.arange(15)]
     md = pd.DatetimeIndex(dias.ravel())
     festas = (((md.month == 12) & (md.day >= 22)) | ((md.month == 1) & (md.day <= 4))).reshape(dias.shape)
-    return {"erro": {k: com_sin(real) / com_sin(v) - 1 for k, v in saida.items()}, "festas": festas, "origens": len(origens), "de": b.dias[origens[0]].date().isoformat(), "ate": b.dias[origens[-1] + 14].date().isoformat()}
+    return {"erro": {k: real / v - 1 for k, v in contas.items()}, "festas": festas, "origens": len(origens), "de": b.dias[origens[0]].date().isoformat(), "ate": b.dias[origens[-1] + 14].date().isoformat()}
+
+
+def _acima_do_programa(b: _Base, origem: int) -> np.ndarray:
+    """[subsistema]: razão entre a carga medida e a que o ONS programou, nas semanas antes da origem."""
+    f = b.folga[max(0, origem - JUNTOS) : origem]
+    n = np.isfinite(f).sum(axis=0)
+    return np.exp(np.where(n >= 7, np.nansum(f, axis=0) / np.maximum(n, 1), 0.0))
+
+
+def simulada(quais: pd.DatetimeIndex) -> pd.DataFrame:
+    """[origem x dias à frente], em MWmed do SIN no nível do programa do ONS: o que a previsão teria dito na manhã de cada dia. É para prova.py."""
+    b = _Base()
+    origens = np.flatnonzero(b.dias.isin(quais) & (np.arange(len(b.dias)) >= 400) & (np.arange(len(b.dias)) < len(b.dias) - 14))
+    acima = np.stack([_acima_do_programa(b, o) for o in origens], axis=1)
+    return pd.DataFrame((_simular(b, origens, True)["previsao"] / acima[:, :, None]).sum(axis=0), index=b.dias[origens])
 
 
 def _faixa(t: dict, dias: pd.DatetimeIndex, primeiro: int) -> np.ndarray:
@@ -295,6 +317,12 @@ def _prever() -> dict:
     normal, mais = (carga(regressao(com(primeira[0], epoca[0] + g), com(primeira[1], epoca[1])) + media_c) for g in (0, 1))
     return {"situacao": s, "base": b, "eixo": eixo, "previsto": previsto, "centro": np.mean(list(previsto.values()), axis=0), "normal": normal, "por_grau": (mais - normal)[:, 2:].mean(axis=1),
             "programados": [d.date().isoformat() for d, tem in zip(eixo, np.isfinite(programa).all(axis=0)) if tem]}
+
+
+def na_regua_do_programa() -> pd.DataFrame:
+    """[dia x subsistema], em MWmed: a mesma previsão, no nível em que o ONS vem programando a carga, para os dias depois do último medido."""
+    p = _prever()
+    return pd.DataFrame(p["centro"][1:].T / _acima_do_programa(p["base"], len(p["base"].dias)), index=p["eixo"], columns=list(SUBSISTEMAS))
 
 
 def _semanas(p: dict, faixa: np.ndarray | None) -> list[dict]:

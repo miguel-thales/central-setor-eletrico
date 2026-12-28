@@ -7,7 +7,7 @@ import pytest
 
 from central import atualizacao, config, estatico, externos, regulatorio
 from central.deposito import salvar_json
-from central.fontes import temperatura
+from central.fontes import temperatura, vento as fonte_vento
 from central.fontes.modelos import salvar
 from central.rede import registrar_pausa
 
@@ -39,6 +39,15 @@ def test_leva_pronta_a_temperatura_do_ecmwf(tmp_path, poucas):
     estatico.exportar(str(tmp_path / "copia"), lambda m: None)
     prontas = sorted(a.name for a in (tmp_path / "copia/dados/pronto/temperatura_ecmwf").iterdir())
     assert prontas == [f"2026-12-{d}.npz" for d in (23, 24, 25, 26)]
+
+
+def test_leva_pronto_o_vento(tmp_path, poucas):
+    """A versão local não lê GRIB2: pega daqui as rodadas de vento. O modelo que falta não segura a cópia."""
+    a = fonte_vento.arquivo("gefs")
+    a.parent.mkdir(parents=True, exist_ok=True)
+    a.write_bytes(b"rodadas")
+    estatico.exportar(str(tmp_path / "copia"), lambda m: None)
+    assert [(x.name, x.read_bytes()) for x in (tmp_path / "copia/dados/pronto").iterdir()] == [("vento_gefs.npz", b"rodadas")]
 
 
 def test_parte_sem_dados_fica_fora_sem_derrubar_a_copia(tmp_path, monkeypatch):

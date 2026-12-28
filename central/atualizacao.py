@@ -8,9 +8,9 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from datetime import date, datetime, timedelta
 
-from . import catalogo, chuva_mensal, config, externos, pmo, previsao, quinzena, regulatorio, series
+from . import catalogo, chuva_mensal, config, externos, pld_estimado, pmo, previsao, quinzena, regulatorio, series
 from .deposito import Relatorio, ler_json, manifesto, salvar_json
-from .fontes import aneel, carga, ccee, chuva, clima, monitor, ons, temperatura
+from .fontes import aneel, carga, ccee, chuva, clima, monitor, ons, temperatura, vento
 from .rede import FalhaRede, esquecer, pausa
 from .temperatura import derivar as derivar_temperatura
 
@@ -25,8 +25,8 @@ _PORTAL = {"gefs": "https://registry.opendata.aws/noaa-gefs", "metar": "https://
 # As demoradas ficam por último, para não atrasar o resto: a CCEE atende uma chamada por vez, com espera, e a rodada do ECMWF leva uns três minutos.
 ETAPAS = (
     {"ons": lambda aviso: carga.atualizar(aviso).juntar(ons.atualizar(aviso)), "aneel": aneel.atualizar, "noaa": clima.atualizar, "monitor": monitor.atualizar,
-     "gefs": lambda aviso: chuva.gefs(aviso).juntar(temperatura.gefs(aviso)), "cpc": chuva.observada, "metar": temperatura.observada, "chirps": chuva.mensal},
-    {"ccee": ccee.atualizar, "ecmwf": lambda aviso: chuva.ecmwf(aviso).juntar(temperatura.ecmwf(aviso))},
+     "gefs": lambda aviso: chuva.gefs(aviso).juntar(temperatura.gefs(aviso)).juntar(vento.atualizar("gefs", aviso)), "cpc": chuva.observada, "metar": temperatura.observada, "chirps": chuva.mensal},
+    {"ccee": ccee.atualizar, "ecmwf": lambda aviso: chuva.ecmwf(aviso).juntar(temperatura.ecmwf(aviso)).juntar(vento.atualizar("ecmwf", aviso))},
 )
 
 # Dias até a série ser considerada atrasada, pela frequência. Os índices mensais trazem a data do dia 1º do mês e saem
@@ -92,6 +92,7 @@ def _anotar_fonte(fonte: str, rel: Relatorio, inicio: float) -> None:
 def montar(aviso=lambda _: None) -> dict[str, str]:
     """Reconstrói séries e tabelas a partir dos arquivos locais, sem acessar a rede."""
     erros = {**chuva_mensal.derivar(aviso), **previsao.derivar(aviso), **quinzena.derivar(aviso), **derivar_temperatura(aviso), **pmo.derivar(aviso), **series.construir(aviso), **regulatorio.construir(aviso)}
+    erros |= pld_estimado.derivar(aviso)  # usa as séries que acabaram de sair
     erros |= {f"externos/{k}": v for k, v in externos.importar().items()}
     s = ler_json(_guarda(), {}) or {}
     s["erros"] = erros

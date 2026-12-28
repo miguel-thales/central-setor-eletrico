@@ -68,7 +68,7 @@ export default async function cargaPrevista(params) {
       'Uma regressão por subsistema explica a carga do dia pela temperatura do dia e dos dois anteriores, dia da semana, feriados, festas de fim de ano, época e tendência. Dias antigos pesam menos.',
       'O que a regressão errou nas últimas duas semanas corrige o nível: é o que faz a previsão acompanhar um consumo que mudou de patamar.',
       'A temperatura é a das cidades que o ONS usa na previsão de carga do DESSEM, com os pesos de cada área, das rodadas das 00Z.',
-      h('span', {}, 'É conta da central, não a previsão do ONS. A temperatura por trás dela está em ', h('a', { href: '#temperatura' }, 'Temperatura'), ', e a carga já medida, em ', h('a', { href: '#carga' }, 'Carga e geração'), '.'),
+      h('span', {}, 'É conta da central, não a previsão do ONS. A temperatura por trás dela está em ', h('a', { href: '#temperatura' }, 'Temperatura'), ', a carga já medida, em ', h('a', { href: '#carga' }, 'Carga e geração'), ', e o que sobra dela depois de eólica e solar, em ', h('a', { href: '#carga-liquida' }, 'Carga líquida'), '.'),
     ])),
   ];
 }

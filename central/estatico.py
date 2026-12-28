@@ -15,9 +15,10 @@ import time
 import traceback
 from pathlib import Path
 
-from . import carga_prevista, catalogo, forma, gsf, indices, mapas, painel, pmo, previsao, programa, quinzena, radar, referencias, regulatorio, series, similaridade, sobra, temperatura
+from . import carga_prevista, catalogo, forma, gsf, indices, liquida, mapas, painel, pld_estimado, pmo, previsao, programa, quinzena, radar, referencias, regulatorio, series, similaridade, sobra, temperatura, vento
 from .atualizacao import situacao
 from .fontes import temperatura as fonte
+from .fontes import vento as fonte_vento
 from .servidor import WEB, _conjunto, _lista_catalogo, texto_json
 
 MARCA = ".copia-da-central"
@@ -28,9 +29,10 @@ ESSENCIAIS = ("resumo", "series", "referencias")  # sem estas a cópia não sai:
 LICENCAS = """Os arquivos desta pasta foram calculados a partir de dados abertos.
 
 decisoes, tarifas, expansao, leiloes e serie/bandeira.mensal vêm dos dados abertos da ANEEL (https://dadosabertos.aneel.gov.br),
-disponíveis sob a Open Database License (ODbL): https://opendatacommons.org/licenses/odbl/1-0/. Estes arquivos seguem a mesma licença.
+disponíveis sob a Open Database License (ODbL): https://opendatacommons.org/licenses/odbl/1-0/. carga-liquida-prevista, pld-estimado e
+pronto/vento_* usam a posição e a potência dos parques eólicos do cadastro dela. Todos estes arquivos seguem a mesma licença.
 
-temperatura, carga-prevista, pronto/temperatura_ecmwf e serie/temperatura.* usam as áreas de carga, a carga e a temperatura do PrevCarga (https://github.com/ONSBR/prevcarga),
+temperatura, carga-prevista, carga-liquida-prevista, pld-estimado, pronto/temperatura_ecmwf e serie/temperatura.* usam as áreas de carga, a carga e a temperatura do PrevCarga (https://github.com/ONSBR/prevcarga),
 Copyright 2026 Operador Nacional do Sistema Elétrico - ONS, Apache License 2.0 (https://www.apache.org/licenses/LICENSE-2.0), modificadas pela central.
 
 Os demais vêm de ONS e CCEE (Creative Commons Atribuição), NOAA (domínio público), ECMWF, Copernicus, CHIRPS e UNIFEI.
@@ -83,7 +85,7 @@ def rotas() -> dict[str, object]:
     saida: dict[str, object] = {
         "situacao": _situacao, "resumo": painel.resumo, "reservatorios": painel.reservatorios, "merito": painel.merito,
         "series": lambda: [s for s in publicas if s["id"] not in FORA],
-        "radar": radar.resumo, "programa": programa.resumo, "carga-prevista": carga_prevista.resumo, "sobra": sobra.resumo, "forma": forma.resumo, "pmo": pmo.resumo, "gsf": gsf.resumo,
+        "radar": radar.resumo, "programa": programa.resumo, "carga-prevista": carga_prevista.resumo, "carga-liquida-prevista": liquida.prevista, "pld-estimado": pld_estimado.resumo, "sobra": sobra.resumo, "forma": forma.resumo, "pmo": pmo.resumo, "gsf": gsf.resumo,
         "clima": indices.resumo, "previsao": previsao.resumo, "quinzena": quinzena.resumo, "temperatura": temperatura.resumo, "temperatura-meses": temperatura.meses, "referencias": referencias.referencias, **{f"mapa/{k}": f for k, f in mapas.MAPAS.items()},
         "expansao": regulatorio.expansao, "leiloes": regulatorio.leiloes, "limites": regulatorio.limites_pld,
         "decisoes-filtros": regulatorio.filtros_decisoes, "tarifas-filtros": regulatorio.filtros_tarifas,
@@ -95,7 +97,7 @@ def rotas() -> dict[str, object]:
             saida[nome] = lambda receita=receita, meses=meses: similaridade.calcular(meses, receita=receita, externos=False)
     for dim in ("SIN", *series.SUBSISTEMAS):
         saida[f"perfil/{series.fatia(dim)}"] = lambda dim=dim: painel.perfil(dim)
-        saida[f"carga-liquida/{series.fatia(dim)}"] = lambda dim=dim: forma.liquida(dim)
+        saida[f"carga-liquida/{series.fatia(dim)}"] = lambda dim=dim: liquida.medida(dim)
     for s in publicas:
         if s["id"] in FORA:
             continue
@@ -159,6 +161,10 @@ def exportar(pasta: str, aviso=print) -> Path:
         pronta = destino / "dados" / "pronto" / "temperatura_ecmwf" / f"{r}.npz"
         pronta.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(fonte.pasta("ecmwf") / pronta.name, pronta)
+    for m in vento.MODELOS:
+        if fonte_vento.arquivo(m).exists():
+            (destino / "dados" / "pronto").mkdir(parents=True, exist_ok=True)
+            shutil.copy2(fonte_vento.arquivo(m), destino / "dados" / "pronto" / f"vento_{m}.npz")
     aviso(f"Cópia pronta em {destino}: {len(todas) - len(fora)} arquivos de dados, {total / 1e6:.0f} MB.")
     aviso("Publique a pasta em um servidor de páginas. Aberto direto do disco, o navegador bloqueia a leitura dos dados.")
     return destino

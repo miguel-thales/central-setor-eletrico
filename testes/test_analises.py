@@ -1,5 +1,6 @@
 """Análises da mesa sobre dados de conta conhecida: PMO, sobra de energia, GSF, forma do preço, programa do dia e o que está fora do comum."""
 import json
+import re
 from datetime import date
 
 import numpy as np
@@ -228,7 +229,7 @@ def test_garantia_contabilizada_vale_mais_do_que_a_sazonalizada(bruto):
     assert s["gsf"].tolist() == [50, 80] and s["garantia"].tolist() == [80000, 50000]  # dezembro ainda tem só quatro dias
 
 
-# ---------------------------------------------------------------- forma do preço e carga líquida
+# ---------------------------------------------------------------- forma do preço
 
 @pytest.fixture
 def precos(serie):
@@ -265,17 +266,6 @@ def test_forma_do_preco_nos_primeiros_dias_do_ano(precos, serie):
                                   "Em 12 meses, a maior diferença entre as 4 horas mais caras e as 4 mais baratas do dia foi de R$ 218, em janeiro de 2026.")
     assert r["ano"] == "2026" and f["Quanto cada fonte recebe"].startswith("Preço médio que a geração encontrou em 2026, em relação ao preço médio do ano: a solar em SE/CO, 34% (34% em 2025)")
     assert r["captura"]["SE"]["ano"]["solar"][-2:] == [34, None] and set(r["captura"]["SE"]["mes"]) == {"simples", "solar", "eolica", "hidraulica", "carga"}
-
-
-def test_carga_liquida_e_a_rampa(precos):
-    r = forma.liquida("SIN")
-    f = fatos(r)
-    assert list(r["perfis"]) == ["2025", "2026"] and r["perfis"]["2026"][12] == 30000 and r["perfis"]["2026"][19] == 90000 and r["perfis"]["2025"][12] == 60000
-    assert (r["minimo"][-1], r["maximo"][-1], r["rampa"][-1], r["rampa_maxima"][-1], r["parte"][-1]) == (30000, 90000, 60000, 60000, 27.5) and 9 <= r["hora_do_minimo"] <= 15
-    assert f["Carga líquida"].endswith("variou em média 60,0 GW dentro do dia, de 30,0 a 90,0 GW, com o mínimo às 9h. Um ano antes a variação era de 30,0 GW.")
-    with pytest.raises(FileNotFoundError):
-        arquivo("balanco.horario").unlink()
-        forma.liquida("SIN")
 
 
 # ---------------------------------------------------------------- programa do dia
@@ -400,7 +390,9 @@ def test_conta_que_falha_nao_derruba_a_mesa(edicoes, monkeypatch, capsys):
 
 def test_todo_tema_da_mesa_tem_grupo():
     temas = [t for g in painel.GRUPOS.values() for t in g]
-    assert len(temas) == len(set(temas)) == 17
+    assert len(temas) == len(set(temas)) == 19
+    mesa = (config.RAIZ / "web" / "js" / "paginas" / "mesa.js").read_text("utf-8")
+    assert [t for t in temas if not re.search(rf"\b{t}'?: \['", mesa)] == []  # e página para onde levar
 
 
 def test_resultado_guardado_se_refaz_com_dado_novo(edicoes, bruto):

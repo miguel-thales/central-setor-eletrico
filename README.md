@@ -2,7 +2,7 @@
 
 ### [Abrir a central](https://ta7alo.github.io/central-setor-eletrico/)
 
-Consulta única aos dados abertos de ONS, CCEE e ANEEL para a mesa de trading e o research, com índices climáticos, previsão de chuva, de temperatura e de carga para 15 dias, previsão de chuva e de temperatura para os próximos meses e a comparação com anos parecidos.
+Consulta única aos dados abertos de ONS, CCEE e ANEEL para a mesa de trading e o research, com carga líquida e PLD hora a hora estimados para os próximos dias, índices climáticos, previsão de chuva, de temperatura e de carga para 15 dias, previsão de chuva e de temperatura para os próximos meses e a comparação com anos parecidos.
 
 O site se refaz sozinho a cada duas horas, no GitHub, sem depender de nenhum computador ligado. O menu diz como estão as três fontes do setor, e cada gráfico, mapa e tabela traz a data e a hora da rodada do modelo ou até onde vai o dado.
 
@@ -22,7 +22,7 @@ Página independente, sem vínculo com ONS, CCEE ou ANEEL. Confira na fonte ante
 - **Atualizar na hora:** em Actions, abra Atualizar o site e clique em Run workflow. Leva uns dois minutos, ou cinco quando há rodada nova do ECMWF.
 - **Mudar o código:** abra uma PR. Os testes rodam nela e de novo na `main`, antes de o site sair. Para ensaiar a atualização inteira sem publicar, rode Atualizar o site escolhendo o ramo da PR.
 - **Pausar:** em Actions, desligue Relógio e Vigia. Para voltar, religue os dois e rode a Vigia.
-- **Onde ficam os dados:** os arquivos baixados ficam no cache do GitHub, entre uma atualização e outra. Se ele se perder, a seguinte baixa tudo de novo, cerca de 1,2 GB. O que nenhuma fonte guarda vai para o repositório: as rodadas antigas da previsão sazonal, em `referencias/previsoes/`, e a temperatura medida de cada mês, em `referencias/temperatura/`.
+- **Onde ficam os dados:** os arquivos baixados ficam no cache do GitHub, entre uma atualização e outra. Se ele se perder, a seguinte baixa tudo de novo, cerca de 1,2 GB. O que nenhuma fonte guarda vai para o repositório: as rodadas antigas da previsão sazonal, em `referencias/previsoes/`; a temperatura medida de cada mês, em `referencias/temperatura/`; e o PLD que a central estimou para cada dia antes de o preço sair, em `referencias/pld_estimado/`.
 
 ### O que só existe na versão local
 
@@ -49,11 +49,13 @@ Não há senha: quem estiver na mesma rede vê tudo, inclusive o que estiver na 
 | Mesa | Fatos do dia por assunto, do PLD à chuva prevista, e a situação de CMO, PLD, ENA, EAR e carga por subsistema, sempre contra uma referência |
 | Fora do comum | Varredura de bacias, reservatórios e séries: o que está nos extremos já vistos nesta época do ano e os recordes dos últimos 30 dias |
 | Hidrologia | EAR e ENA por subsistema, REE e bacia; matriz de ENA desde 2000; reservatórios com volume e vazão |
-| Carga e geração | Ano contra ano, geração por fonte, dia médio hora a hora, intercâmbio, carga líquida e a rampa do fim da tarde |
+| Carga e geração | Ano contra ano, geração por fonte, dia médio hora a hora e intercâmbio |
+| Carga líquida | A carga global menos eólica e solar: estimativa por dia e por hora até o 14º dia, com a folga; o que já se mediu por subsistema, por que mudou e a rampa do fim da tarde |
 | Programa do dia | O que o ONS programou na véspera, por fonte e meia hora; por que cada térmica entra; o corte já programado; a carga medida contra a programada |
 | Térmicas | Ordem de mérito, motivo do despacho e CVU por usina |
 | Sobra de energia | Água vertida com máquina disponível e corte de eólicas e solares: quanto, em que hora, por quê, onde e o efeito no PLD |
 | PLD e CMO | PLD por dia e por hora, CMO semi-horário (DESSEM) e semanal (DECOMP), contra o piso e o teto |
+| PLD estimado | O PLD de cada hora dos próximos dias em cada submercado, tirado da carga líquida: mediana, valor esperado, faixa e chance de sair do piso; e o quanto a conta costuma errar |
 | Forma do preço | PLD por hora e mês, horas caras e baratas, horas no piso, o preço que cada fonte recebe e a diferença entre submercados |
 | Projeção do PMO | PLD esperado nos cenários do NEWAVE até 2030, o que mudou de uma edição para outra, as premissas e quanto a projeção errou |
 | GSF | GSF do MRE por mês, inclusive o corrente, e quanto custa a quem vendeu toda a garantia física |
@@ -82,6 +84,8 @@ Não há senha: quem estiver na mesma rede vê tudo, inclusive o que estiver na 
 | Projeção do PMO | ONS: simulação final do NEWAVE, em média e percentis dos cenários, desde a edição de dezembro de 2025. ANEEL: limites do PLD | O PLD esperado |
 | GSF | ONS: geração hidráulica. CCEE: garantia física sazonalizada do MRE | O GSF e o custo da diferença |
 | Carga, 15 dias | ONS: carga por dia e API de carga. GEFS e ECMWF: temperatura | A previsão inteira |
+| Carga líquida | ONS: balanço de energia por hora, carga programada, eólica e solar previstas para o programa. GEFS e ECMWF: vento. ANEEL: lugar e potência dos parques | A subtração e tudo o que vem depois do último programa do ONS |
+| PLD estimado | CCEE: PLD horário. ANEEL: limites do PLD | A estimativa inteira |
 | Fora do comum | As séries da própria central | A posição entre os anos e os recordes |
 
 ### Projeção do PMO
@@ -109,6 +113,38 @@ A central divide a geração hidráulica do SIN, que o ONS publica todo dia, pel
 
 - **Limite do teste:** a temperatura que entra em cada previsão de teste não é a de uma rodada antiga. É a medida, só com a parte do desvio que a previsão costuma acertar em cada antecedência.
 
+### Carga líquida
+
+- **Duas réguas.** O que já se mediu vem do balanço de energia do ONS, por hora e subsistema, com uns três dias de atraso e já sem o que foi cortado. Os próximos dias ficam na régua do programa do ONS para o SIN, com eólica e solar antes dos cortes: entre as medidas testadas, é a que mais acompanha o PLD hora a hora. Os níveis são diferentes, e a página não os mistura.
+- **Depois do programa,** que o ONS publica no começo da noite para o dia seguinte, a central estima cada parte. A carga é a da página Carga, 15 dias, no nível em que o ONS costuma programar. A solar é a média dos últimos dias. A eólica sai do vento previsto pelo GEFS e pelo ECMWF em sete regiões de parques, com cada parque pesando pela potência, por uma conta ajustada contra a previsão do próprio ONS em 273 rodadas de cada modelo, de outubro de 2024 a dezembro de 2026.
+- **Quanto confiar.** Erro médio da média do dia no SIN, em GWmed, contra o que o ONS programou depois, de fevereiro de 2025 a dezembro de 2026. Cada previsão de teste só viu o que se sabia no dia:
+
+| | 1 dia | 3 dias | 6 dias | 10 dias | 14 dias |
+|---|---|---|---|---|---|
+| Esta estimativa | 1,4 | 1,7 | 2,0 | 2,7 | 2,8 |
+| Repetir o último dia | 4,6 | 7,5 | 5,7 | 6,7 | 4,3 |
+| Repetir o mesmo dia da semana anterior | 4,3 | 3,7 | 4,6 | 4,3 | 4,3 |
+
+- **Só o SIN.** O ONS não abre por subsistema a previsão de eólica e solar.
+
+### PLD estimado
+
+- **A conta:** com pouca carga líquida o preço fica no piso; de certo ponto em diante, sobe depressa. Esse ponto anda com a chuva, os reservatórios e as térmicas, e por isso a curva sai sempre dos últimos 45 dias, com mais peso para os recentes. Para cada hora à frente, a central lê o preço das horas passadas de carga líquida parecida. Quanto mais longe o dia, mais ela olha também cargas líquidas acima e abaixo da estimada, porque a própria estimativa pode errar.
+- **Mediana e valor esperado.** A mediana é o palpite que menos erra uma hora. O valor esperado é a média de tudo o que pode acontecer: fica acima dela quando a hora pode sair do piso e o preço, disparar.
+- **Quanto confiar.** Erro médio por hora no SE/CO, em R$/MWh, nos mesmos dias do teste da carga líquida, com PLD médio de R$ 207:
+
+| | 1 dia | 3 dias | 6 dias | 10 dias | 14 dias |
+|---|---|---|---|---|---|
+| Esta estimativa, mediana | 26 | 33 | 41 | 51 | 60 |
+| Repetir o último preço | 38 | 60 | 59 | 73 | 68 |
+| Repetir o mesmo dia da semana anterior | 53 | 56 | 53 | 64 | 68 |
+| Acertou se a hora ficava no piso, % das horas | 93 | 90 | 90 | 87 | 87 |
+
+- **Quando o preço está parado no piso,** repetir a véspera erra quase o mesmo. O ganho da conta aparece quando a carga líquida muda.
+- **O que ela não vê:** restrição de transmissão, manutenção de usinas e o valor da água que uma revisão do PMO ainda vai trazer. Quando ele muda, a curva só acompanha depois que o preço novo aparece. Não é o DESSEM nem o preço oficial, que a CCEE publica por volta das 16h30 da véspera.
+- **O placar** guarda o que a central estimou para cada dia antes das 16h da véspera e compara com o que saiu.
+- **Limite do teste:** três coisas vêm do período inteiro, e por isso o erro de verdade pode ser um pouco maior: o peso de cada modelo de vento, os parâmetros da curva do preço e o cadastro de parques, que é o de hoje. Tudo fica em `referencias/carga_liquida.npz`; refaça com `central.bat prova <pasta>` se o GEFS ou o ECMWF trocar de versão ou se houver muito parque novo.
+
 ### Sobra de energia e forma do preço
 
 - **Os cortes** cobrem as usinas que o ONS programa e supervisiona. A geração distribuída não entra. O ONS revisa os números nos meses seguintes.
@@ -123,8 +159,8 @@ A central divide a geração hidráulica do SIN, que o ONS publica todo dia, pel
 |---|---|
 | NOAA, direto | RONI, ONI, regiões Niño por mês e por semana, SOI, Atlântico tropical, PDO e AAO |
 | [Monitor de teleconexões](https://ta7alo.github.io/monitor-teleconexoes) | Temperatura do mar em grade desde 1950; previsão de chuva e temperatura do NMME e dos modelos europeus; AAO prevista pelo GEFS; MJO; e os índices que faltavam: DMI, AMO, MEI, TNI, QBO, calor do Pacífico, Atl3, SAODI e padrões do Hemisfério Norte |
-| NOAA, GEFS | Chuva e temperatura previstas dia a dia até 15 dias, média de 31 cenários. Só a rodada das 00Z, que fica pronta de madrugada |
-| [ECMWF](https://www.ecmwf.int/en/forecasts/datasets/open-data) | Chuva prevista por semana operativa até 14 dias e temperatura dia a dia até 15, 50 cenários, só a rodada das 00Z. A chuva são cerca de 110 MB por dia; a temperatura, 800 MB, que só o robô do site baixa: a versão local lê dele o resultado pronto. `ecmwf = false` em `config.toml` desliga as duas |
+| NOAA, GEFS | Chuva, temperatura e vento previstos dia a dia até 15 dias, média de 31 cenários. Só a rodada das 00Z, que fica pronta de madrugada |
+| [ECMWF](https://www.ecmwf.int/en/forecasts/datasets/open-data) | Chuva prevista por semana operativa até 14 dias e temperatura dia a dia até 15, 50 cenários; vento de 6 em 6 horas até 15 dias, um cenário. Só a rodada das 00Z. A chuva são cerca de 110 MB por dia; a temperatura, 800 MB; o vento, com o do GEFS, uns 120 MB. Temperatura e vento só o robô do site baixa: a versão local lê dele o resultado pronto. `ecmwf = false` em `config.toml` desliga as três |
 | NOAA, boletins dos aeroportos (METAR) | Temperatura medida de hora em hora em 28 aeroportos |
 | NOAA, CPC | Chuva observada por dia, análise de pluviômetros |
 | [CHIRPS v3](https://www.chc.ucsb.edu/data/chirps3), Universidade da Califórnia | Chuva observada por mês desde 1981, de satélite e pluviômetros. O mês entra como preliminar por volta do dia 2 e vira definitivo na terceira semana |
@@ -220,10 +256,12 @@ central.bat atualizar            baixa o que mudou, sem abrir a tela (serve para
 central.bat montar               remonta as séries e lê externos/, sem internet
 central.bat situacao             até quando vai cada série
 central.bat exportar <pasta>     cópia de leitura, igual ao site, para publicar em um servidor de páginas
-central.bat arquivar             copia para referencias/previsoes/ as rodadas novas da previsão sazonal; no site é automático
+central.bat arquivar             copia para referencias/ o que nenhuma fonte guarda: previsão sazonal, temperatura medida e PLD estimado; no site é automático
 central.bat liberar ccee         encerra a pausa depois que a CCEE liberar o acesso
 central.bat reconstruir          refaz a ENA estimada de 1970 a 1999, se o ONS revisar a vazão antiga
 central.bat medias <pasta>       refaz o histórico da chuva mensal e a média do GEFS e do ECMWF, se uma das fontes trocar de versão (uma hora, uns 3 GB)
+central.bat ajuste <pasta>       refaz a conta que leva a temperatura dos modelos para cada cidade (uma hora, uns 5 GB)
+central.bat prova <pasta>        refaz a conta do vento e o teste da carga líquida e do PLD estimado (uma hora, uns 3 GB)
 ```
 
 No PowerShell, escreva `.\central.bat`. Para os testes, instale `pytest` e `httpx` no mesmo Python e rode `python -m pytest testes`.
@@ -259,7 +297,7 @@ O portal da CCEE bloqueia chamadas em rajada. A central faz uma por vez, espera 
 central/       coleta, contas e servidor
 web/           a tela
 externos/      seus dados
-referencias/   limites do PLD e GSF contabilizado, mantidos à mão; carga programada de cada dia desde 2021; ENA estimada de 1970 a 1999; chuva de cada mês de 1950 a 2025; média dos modelos de chuva; cidades, pesos e temperatura medida desde 2021; conta que leva a temperatura dos modelos para as cidades; rodadas da previsão sazonal; contornos de bacias e estados (IBGE) e da costa (Natural Earth)
+referencias/   limites do PLD e GSF contabilizado, mantidos à mão; carga programada de cada dia desde 2021; ENA estimada de 1970 a 1999; chuva de cada mês de 1950 a 2025; média dos modelos de chuva; cidades, pesos e temperatura medida desde 2021; conta que leva a temperatura dos modelos para as cidades; conta que leva o vento à geração eólica e os erros da carga líquida e do PLD estimados; rodadas da previsão sazonal; PLD estimado de cada dia; contornos de bacias e estados (IBGE) e da costa (Natural Earth)
 testes/        testes automáticos
 .github/       as rotinas que mantêm o site
 dados/         o que foi baixado, cerca de 250 MB; fica fora do repositório e a central baixa tudo de novo
@@ -269,13 +307,13 @@ dados/         o que foi baixado, cerca de 250 MB; fica fora do repositório e a
 
 ONS e CCEE publicam os dados em Creative Commons Atribuição; a licença de cada conjunto dos três portais aparece no Catálogo. A central os transforma: soma, calcula médias e compara com referências.
 
-Decisões, expansão, leilões, tarifas e bandeiras contêm informação dos [dados abertos da ANEEL](https://dadosabertos.aneel.gov.br), disponíveis sob a [Open Database License (ODbL)](https://opendatacommons.org/licenses/odbl/1-0/). Os arquivos do site feitos com eles seguem a mesma licença.
+Decisões, expansão, leilões, tarifas e bandeiras contêm informação dos [dados abertos da ANEEL](https://dadosabertos.aneel.gov.br), disponíveis sob a [Open Database License (ODbL)](https://opendatacommons.org/licenses/odbl/1-0/). Os arquivos do site feitos com eles seguem a mesma licença, e também `referencias/carga_liquida.npz`, que leva o lugar e a potência dos parques eólicos do cadastro de geração (SIGA).
 
 O repositório [Dados-Abertos-Setor-Eletrico-Brasileiro](https://github.com/diegonerii/Dados-Abertos-Setor-Eletrico-Brasileiro) serviu de mapa das fontes. Os conectores daqui são próprios.
 
 O [monitor de teleconexões](https://github.com/ta7alo/monitor-teleconexoes) (licença MIT) trata os dados de NOAA e Copernicus que a central mostra em Clima e nas previsões para meses. Contém informação modificada do Copernicus Climate Change Service; nem a Comissão Europeia nem o ECMWF respondem pelo uso feito aqui.
 
-A previsão de 15 dias usa dados abertos do ECMWF (Copyright © European Centre for Medium-Range Weather Forecasts, www.ecmwf.int, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)) e do GEFS (NOAA), modificados pela central: médias por bacia, por cidade e por período. O ECMWF não responde por erro ou omissão nos dados.
+A previsão de 15 dias usa dados abertos do ECMWF (Copyright © European Centre for Medium-Range Weather Forecasts, www.ecmwf.int, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)) e do GEFS (NOAA), modificados pela central: médias por bacia, por cidade, por região de parques eólicos e por período. O ECMWF não responde por erro ou omissão nos dados.
 
 As áreas, a carga e parte da temperatura medida vêm do deck do [PrevCarga-DESSEM](https://github.com/ONSBR/prevcarga), Copyright 2026 Operador Nacional do Sistema Elétrico - ONS, [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0), modificados pela central. O resto da temperatura medida vem dos arquivos horários da NOAA e do [arquivo de METAR da Universidade Estadual de Iowa](https://mesonet.agron.iastate.edu/request/download.phtml?network=BR__ASOS); a população, da estimativa de 2026 do IBGE.
 

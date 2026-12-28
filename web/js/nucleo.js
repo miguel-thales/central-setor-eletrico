@@ -352,7 +352,8 @@ export function tabela({ colunas, linhas, ordem, max = 400, altura, aoClicar, es
     grupos.some((g) => g.nome) ? h('tr', { class: 'grupos' }, grupos.map((g) => h(g.nome ? 'th' : 'td', { colspan: g.n, scope: g.nome ? 'colgroup' : null, class: g.nome ? 'inicio-grupo' : null }, g.nome))) : null,
     titulos), corpo);
   preencher();
+  const saem = colunas.flatMap((c) => c.exporta || [c]);  // a coluna que mostra dois números em uma célula leva cada um na sua
   const rodape = pe(ref, nota, nome ? botoesExportar(nome,
-    () => [colunas.map((c) => [c.grupo ? `${c.grupo}: ${c.nome}` : c.nome, c.tipo || 'texto']), ordenadas().map((l) => colunas.map((c) => valor(c, l) ?? null))], [nota, carimboTexto(ref || [])].filter(Boolean).join(' ')) : null);
+    () => [saem.map((c) => [c.grupo ? `${c.grupo}: ${c.nome}` : c.nome, c.tipo || 'texto']), ordenadas().map((l) => saem.map((c) => valor(c, l) ?? null))], [nota, carimboTexto(ref || [])].filter(Boolean).join(' ')) : null);
   return h('div', {}, h('div', { class: 'rolagem', style: altura ? { 'max-height': altura } : null, tabindex: '0', role: 'region', 'aria-label': nome || 'Tabela' }, tab), resto, rodape);
 }

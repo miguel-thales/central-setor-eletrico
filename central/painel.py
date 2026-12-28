@@ -322,8 +322,28 @@ def resumo() -> dict:
     }
 
 
+def _representa() -> tuple[str | None, dict[str, dict[str, float]]]:
+    """Que parte da EAR máxima de cada subsistema cabe em cada reservatório, em %, e o dia do dado. A água que ainda passa por usinas de outro subsistema
+    conta também nele: Três Marias, no SE, guarda 1% do SE/CO e 30% do NE. Por isso o total de cada subsistema é a soma das duas parcelas."""
+    if not (arquivos := brutos("ear_usina")):
+        return None, {}
+    n = lambda c: f"try_cast({c} as double)"
+    partes = linhas(f"""
+        with t as (
+          select trim(nom_reservatorio) nome, cast(ear_data as date) dia, trim(id_subsistema) proprio, trim(id_subsistema_jusante) jusante,
+                 {n('earmax_reservatorio_subsistema_proprio_mwmes')} do_proprio, {n('earmax_reservatorio_subsistema_jusante_mwmes')} do_jusante
+          from {ler_parquet(arquivos[-2:])}),
+        u as (select * from t where dia > (select max(dia) from t) - 30 qualify row_number() over (partition by nome order by dia desc) = 1),
+        p as (select nome, dia, proprio dim, do_proprio mwmes from u union all select nome, dia, jusante, do_jusante from u)
+        select nome, dim, dia, round(100 * mwmes / sum(mwmes) over (partition by dim), 3) pct from p where mwmes > 0 and dim is not null""")
+    saida: dict[str, dict[str, float]] = {}
+    for p in partes:
+        saida.setdefault(p["nome"], {})[p["dim"]] = p["pct"]
+    return max((p["dia"] for p in partes), default=None), saida
+
+
 def reservatorios() -> dict:
-    """Situação de cada reservatório com volume útil relevante."""
+    """Situação de cada reservatório com volume útil relevante e quanto ele representa do armazenamento."""
     arq = str(arquivo("reservatorio.diario")).replace("\\", "/").replace("'", "''")
     sql = f"""
         with s as (select * from read_parquet('{arq}')),
@@ -343,8 +363,8 @@ def reservatorios() -> dict:
         left join s sa on sa.dim = u.dim and sa.data = cast(u.data - interval 1 year as date)
         where cad.util >= 300 and u.data >= (select max(data) from s) - 30
         order by cad.util desc"""
-    itens = linhas(sql)
-    return {"data": max((i["data"] for i in itens), default=None), "itens": itens}
+    itens, (dia, representa) = linhas(sql), _representa()
+    return {"data": max((i["data"] for i in itens), default=None), "representa_em": dia, "itens": [i | {"representa": representa.get(i["nome"], {})} for i in itens]}
 
 
 def merito() -> dict:

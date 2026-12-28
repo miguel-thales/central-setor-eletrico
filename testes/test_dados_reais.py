@@ -46,6 +46,19 @@ def test_usinas_somam_o_submercado():
     assert all(0 <= falta < 400 and parte > .995 for dim, _, falta, parte in r if dim == "SE")
 
 
+def test_reservatorios_somam_o_subsistema():
+    """A EAR máxima dos reservatórios fecha com a do subsistema, e a parte de cada um é a contribuição que o ONS publica."""
+    usinas = PASTA.parent / "bruto" / "ear_usina"
+    if not any(usinas.glob("*.parquet")):
+        pytest.skip("sem dados de EAR por reservatório")
+    r = sql(f"""with t as (select *, cast(ear_data as date) data from read_parquet('{usinas.as_posix()}/*.parquet', union_by_name = true)),
+                     p as (select data, trim(id_subsistema) dim, earmax_reservatorio_subsistema_proprio_mwmes m, val_contribearmaxsubsistema c from t union all
+                           select data, trim(id_subsistema_jusante), earmax_reservatorio_subsistema_jusante_mwmes, val_contribearmaxsubsistemajusante from t),
+                     s as (select *, sum(m) over (partition by data, dim) total from p where m > 0)
+                select dim, max(abs(total - e.maximo)), max(abs(m / total - c)) from s join {{0}} e using (data, dim) group by 1""", "ear.subsistema")
+    assert len(r) == 4 and all(soma < 1 and parte < 1e-4 for _, soma, parte in r)
+
+
 def test_ena_longa_continua_a_publicada():
     assert sql("""select count(*) from {0} l full join (select data, dim, mwmed from {1} where mwmed is not null and mlt > 0) p using (data, dim)
                   where data >= date '2000-01-01' and abs(coalesce(l.mwmed, 0) - coalesce(p.mwmed, 0)) > 0.01""", "ena.longa", "ena.subsistema") == [(0,)]

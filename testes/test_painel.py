@@ -105,6 +105,33 @@ def test_fase_do_pacifico(v, texto):
     assert painel.fase(v) == texto
 
 
+@pytest.fixture
+def lagos(bruto):
+    """Quatro reservatórios. O MIÚDO, com menos de 300 hm³, não entra na tabela; a água do ALTO ainda gera no NE."""
+    nomes = "(values ('ALTO', 'SE', 15000.0), ('MEIO', 'SE', 9000.0), ('MIÚDO', 'SE', 100.0), ('BAIXO', 'NE', 28000.0)) r(nome, s, util)"
+    bruto("reservatorios", f"select nome nom_reservatorio, s id_subsistema, 'B' nom_bacia, 'R' nom_ree, 'RIO' nom_rio, 'Reservatório com Usina' tip_reservatorio, util val_volutiltot from {nomes}", "atual")
+    bruto("hidro", f"""select d din_instante, nome nom_reservatorio, 'RCU' tip_reservatorio, 50.0 val_volumeutilcon, 500.0 val_nivelmontante, 100.0 val_vazaoafluente, 90.0 val_vazaodefluente,
+                              80.0 val_vazaoturbinada, 10.0 val_vazaovertida, 100.0 val_vazaonatural from {dias('2025-12-01')}, {nomes}""")
+    assert "reservatorio.diario" not in series.construir()
+
+
+def test_representatividade_dos_reservatorios(lagos, bruto):
+    """Cada um contra a EAR máxima do subsistema, com o que ele guarda para o de jusante. O que ficou fora da tabela conta no total; o que parou de sair, não."""
+    bruto("ear_usina", f"""select nome nom_reservatorio, s id_subsistema, j id_subsistema_jusante, d::varchar ear_data, m earmax_reservatorio_subsistema_proprio_mwmes, mj earmax_reservatorio_subsistema_jusante_mwmes
+                           from {dias('2026-09-01')}, (values ('ALTO', 'SE', 'NE', 10.0, 30.0), ('MEIO', 'SE', null, 80.0, null), ('MIÚDO', 'SE', null, 10.0, null), ('BAIXO', 'NE', null, 70.0, null),
+                                                              ('VELHO', 'SE', null, 500.0, null), ('SEM USINA', 'SE', null, null, null)) t(nome, s, j, m, mj)
+                           where not (nome = 'BAIXO' and d = date '{FIM}') and not (nome = 'VELHO' and d > date '2026-10-01')""")  # o último dia pode chegar sem todos
+    d = painel.reservatorios()
+    assert [(i["nome"], i["representa"]) for i in d["itens"]] == [("BAIXO", {"NE": 70.0}), ("ALTO", {"SE": 10.0, "NE": 30.0}), ("MEIO", {"SE": 80.0})]
+    assert str(d["representa_em"]) == str(d["data"]) == FIM
+
+
+def test_reservatorios_sem_o_arquivo_de_ear(lagos):
+    """Quem atualiza o programa antes dos dados continua com a tabela, sem a coluna."""
+    d = painel.reservatorios()
+    assert d["representa_em"] is None and [(i["nome"], i["volume"], i["representa"]) for i in d["itens"]] == [("BAIXO", 50.0, {}), ("ALTO", 50.0, {}), ("MEIO", 50.0, {})]
+
+
 def test_merito_com_ultimo_dia_incompleto(bruto):
     """Doze horas publicadas: a média é das doze, não de vinte e quatro."""
     bruto("cvu", f"select timestamp '{FIM}' dat_fimsemana, 'ALFA' nom_usina, 'SE' id_subsistema, 7 cod_usinaplanejamento, 150.0 val_cvu")

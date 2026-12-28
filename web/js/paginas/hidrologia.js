@@ -1,5 +1,5 @@
 // Hidrologia: EAR e ENA por subsistema, REE ou bacia, histórico em matriz e reservatórios.
-import { h, dados, serie, num, dia, ms, MESES, NOMES, SUBS, fatia, titulo, segmentos, seletor, cabeca, tabela, nivel, trocar, gravar, secao } from '../nucleo.js';
+import { h, dados, serie, num, data, dia, ms, MESES, NOMES, CURTOS, SUBS, fatia, titulo, segmentos, seletor, cabeca, tabela, nivel, trocar, gravar, secao } from '../nucleo.js';
 import { ear, enaMensal, porAnoGrafico, veja } from '../partes.js';
 import { grafico, matriz, porMes, razaoMLT } from '../graficos.js';
 
@@ -68,13 +68,29 @@ export default async function hidrologia(params) {
   // Reservatórios
   const painel = h('div', { style: { 'margin-top': '16px' } }), alvo = h('div');
   let sub = '';
+  // A água que ainda gera em outro subsistema conta nele também: Três Marias, no SE/CO, pesa no NE. Na tela, uma coluna; no CSV e no Excel, uma por subsistema.
+  const parte = (r, q) => r.representa?.[q], base = { id: 'representa', tipo: 'numero', casas: 1 };
+  const inteira = (q) => ({ nome: `Representatividade no ${CURTOS[q]}, %`, tipo: 'numero', valor: (r) => parte(r, q) });
+  const representa = () => (sub ? { ...base, nome: `% do ${CURTOS[sub]}`, valor: (r) => parte(r, sub), exporta: [inteira(sub)] } : {
+    ...base, nome: 'Representatividade, %', valor: (r) => parte(r, r.subsistema), exporta: SUBS.map(inteira),
+    ver: (r) => [num(parte(r, r.subsistema), 1), ...SUBS.filter((q) => q !== r.subsistema && parte(r, q)).map((q) => h('div', { class: 'fino' }, `e ${num(parte(r, q), 1)}% no ${CURTOS[q]}`))],
+  });
+  const nota = () => {
+    const fonte = 'Fonte: ONS, dados hidrológicos e EAR por reservatório. Vazões: média dos últimos sete dias.';
+    if (!res.representa_em) return fonte;
+    const peso = (r) => (sub ? parte(r, sub) || 0 : Math.max(...Object.values(r.representa)));
+    const dois = res.itens.filter((r) => Object.keys(r.representa).length > 1 && peso(r)).sort((a, b) => peso(b) - peso(a))[0];
+    return [fonte, `Representatividade: parte da EAR máxima do subsistema que cabe no reservatório, em ${data(res.representa_em)}.`,
+      sub ? `Os desta lista somam ${num(res.itens.reduce((s, r) => s + (parte(r, sub) || 0), 0), 1)}% do ${CURTOS[sub]}.` : null,
+      dois ? `A água que ainda gera em outro subsistema conta nele também: ${titulo(dois.nome)} tem ${SUBS.filter((q) => parte(dois, q)).map((q) => `${num(parte(dois, q), 1)}% do ${CURTOS[q]}`).join(' e ')}.` : null].filter(Boolean).join(' ');
+  };
   const listar = () => alvo.replaceChildren(tabela({
-    linhas: res.itens.filter((r) => !sub || r.subsistema === sub), nome: 'Reservatórios', altura: '520px', ref: 'reservatorio.diario', nota: 'Fonte: ONS, dados hidrológicos. Vazões: média dos últimos sete dias.', ordem: { id: 'util_hm3', desc: true },
+    linhas: res.itens.filter((r) => !sub || r.subsistema === sub || parte(r, sub)), nome: 'Reservatórios', altura: '520px', ref: 'reservatorio.diario', nota: nota(), ordem: { id: sub && res.representa_em ? 'representa' : 'util_hm3', desc: true },
     aoClicar: (r) => trocar(painel, () => detalhe(r)),
     colunas: [
       { id: 'nome', nome: 'Reservatório', tipo: 'texto', valor: (r) => titulo(r.nome) },
-      { id: 'subsistema', nome: 'Subsistema', tipo: 'texto' }, { id: 'bacia', nome: 'Bacia', tipo: 'texto', valor: (r) => titulo(r.bacia) },
-      { id: 'util_hm3', nome: 'Volume útil, hm³', tipo: 'numero' },
+      { id: 'subsistema', nome: 'Subsistema', tipo: 'texto', ver: (r) => CURTOS[r.subsistema] }, { id: 'bacia', nome: 'Bacia', tipo: 'texto', valor: (r) => titulo(r.bacia) },
+      { id: 'util_hm3', nome: 'Volume útil, hm³', tipo: 'numero' }, ...(res.representa_em ? [representa()] : []),
       { id: 'volume', nome: `% em ${dia(res.data)}`, tipo: 'numero', casas: 1, ver: (r) => [nivel(r.volume), r.data !== res.data ? h('div', { class: 'fino' }, `em ${dia(r.data)}`) : null] },
       { id: 'delta7', nome: '7 dias, p.p.', tipo: 'numero', casas: 1, sinal: true }, { id: 'delta30', nome: '30 dias, p.p.', tipo: 'numero', casas: 1, sinal: true },
       { id: 'delta_ano', nome: '12 meses, p.p.', tipo: 'numero', casas: 1, sinal: true },
@@ -85,7 +101,7 @@ export default async function hidrologia(params) {
   return [
     cabeca('Hidrologia', 'Quanta água chega e quanta está guardada: por subsistema, REE, bacia e reservatório.', ['ena.subsistema', 'reservatorio.diario']), filtros, graficos,
     secao('Reservatórios', 'Com volume útil a partir de 300 hm³. Escolha um para ver o histórico.',
-      h('div', { class: 'filtros', style: { margin: '0 0 12px' } }, segmentos({ rotulo: 'Subsistema', valor: '', opcoes: [['', 'Todos'], ...SUBS.map((q) => [q, q === 'SE' ? 'SE/CO' : q])], aoMudar: (v) => { sub = v; listar(); } })), alvo, painel),
+      h('div', { class: 'filtros', style: { margin: '0 0 12px' } }, segmentos({ rotulo: 'Subsistema', valor: '', opcoes: [['', 'Todos'], ...SUBS.map((q) => [q, CURTOS[q]])], aoMudar: (v) => { sub = v; listar(); } })), alvo, painel),
     veja(['ena', 'ENA por ano hidrológico, bacia e usina'], ['radar', 'Bacias e reservatórios fora do comum'], ['sobra', 'Água vertida com máquina disponível'], ['gsf', 'GSF do MRE']),
   ];
 }

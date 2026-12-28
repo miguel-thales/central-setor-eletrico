@@ -96,6 +96,7 @@ ARQUIVOS = [
     Arquivos("ear_sub", "ear-diario-por-subsistema", r"EAR_DIARIO_SUBSISTEMA_(\d{4})"),
     Arquivos("ear_bacia", "ear-diario-por-bacia", r"EAR_DIARIO_BACIAS_(\d{4})"),
     Arquivos("ear_ree", "ear-diario-por-ree-reservatorio-equivalente-de-energia", r"EAR_DIARIO_REE_(\d{4})"),
+    Arquivos("ear_usina", "ear-diario-por-reservatorio", r"EAR_DIARIO_RESERVATORIOS_(\d{4})", 2026),
     Arquivos("hidro", "dados-hidrologicos-res", r"DADOS_HIDROLOGICOS_RES_(\d{4})"),
     Arquivos("carga", "carga-energia", r"CARGA_ENERGIA_(\d{4})"),
     Arquivos("balanco", "balanco-energia-subsistema", r"BALANCO_ENERGIA_SUBSISTEMA_(\d{4})"),

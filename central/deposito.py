@@ -1,13 +1,15 @@
 """Armazenamento local: arquivos brutos, manifesto e Parquet via DuckDB."""
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
+from functools import lru_cache, wraps
 from pathlib import Path
 from typing import Callable, Iterable
 
@@ -17,6 +19,37 @@ from . import config
 from .rede import AcessoBloqueado, Baixado, Cliente, FalhaRede, trocar
 
 _trava = threading.RLock()
+
+
+# ---------------------------------------------------------------- memória
+
+def versao() -> str:
+    """Muda quando qualquer dado local muda."""
+    marcas = []
+    for pasta in (config.SERIES, config.TABELAS, config.ESTADO):
+        for a in sorted(pasta.glob("*")):
+            if a.name in ("atualizando.trava", "situacao.json") or a.name.endswith(".parte"):
+                continue
+            try:
+                marcas.append(f"{a.name}{a.stat().st_mtime_ns}")
+            except FileNotFoundError:
+                continue
+    referencia = config.RAIZ / "referencias" / "limites_pld.csv"
+    marcas.append(str(referencia.stat().st_mtime_ns if referencia.exists() else 0))
+    marcas.append(date.today().isoformat())  # tarifas vigentes dependem do dia
+    return hashlib.sha1("".join(marcas).encode()).hexdigest()[:16]
+
+
+def guardado(f):
+    """A conta se refaz só quando algum dado muda: a Mesa e a página da análise leem o mesmo resultado. Quem lê não altera."""
+    feito = lru_cache(maxsize=8)(lambda _versao, *partes: f(*partes))
+
+    @wraps(f)
+    def ler(*partes):
+        return feito(versao(), *partes)
+
+    ler.cache_clear = feito.cache_clear
+    return ler
 
 
 # ---------------------------------------------------------------- DuckDB
@@ -144,6 +177,12 @@ class Remoto:
     destino: str             # caminho relativo, sempre .parquet
     recente: bool = True     # False: histórico, reconferido de tempos em tempos
     csv: bool = False        # True: chega em CSV e é convertido
+    resumo: str = ""         # SELECT sobre {origem}: o arquivo é grande, e só o resultado fica em disco
+
+    @property
+    def marca(self) -> str:
+        """Muda junto com o resumo: aí o arquivo precisa vir de novo."""
+        return hashlib.sha1(self.resumo.encode()).hexdigest()[:12] if self.resumo else ""
 
 
 @dataclass
@@ -177,6 +216,32 @@ def obter(cliente: Cliente, url: str, alvo: Path, etag: str | None = None, csv: 
     return b
 
 
+def _resumido(cliente: Cliente, r: Remoto, alvo: Path, etag: str | None) -> Baixado:
+    """Traz o arquivo para um provisório, grava em `alvo` só o resumo e apaga o resto."""
+    inteiro = alvo.with_suffix(".inteiro")
+    try:
+        b = cliente.baixar(r.url, inteiro, etag)
+        if b.mudou:
+            try:
+                gravar(r.resumo.replace("{origem}", ler_parquet([inteiro])), alvo)
+            except ValueError as e:
+                raise FalhaRede(f"o arquivo {e}") from None
+    finally:
+        inteiro.unlink(missing_ok=True)
+    return b
+
+
+def podar(chave: str, manter: set[str]) -> None:
+    """Apaga de bruto/<chave>/ os arquivos que saíram da janela que a central guarda."""
+    velhos = [a for a in brutos(chave) if a.stem not in manter]
+    for a in velhos:
+        a.unlink(missing_ok=True)
+    if velhos:
+        with _trava:
+            m = manifesto()
+            salvar_json(_arquivo_manifesto(), {k: v for k, v in m.items() if k not in {f"{chave}/{a.name}" for a in velhos}})
+
+
 def sincronizar(
     cliente: Cliente, remotos: list[Remoto], aviso: Callable[[str], None] = lambda _: None
 ) -> Relatorio:
@@ -188,7 +253,7 @@ def sincronizar(
 
     def precisa(r: Remoto) -> bool:
         atual = m.get(r.destino)
-        if r.recente or not atual or not (config.BRUTO / r.destino).exists():
+        if r.recente or not atual or atual.get("resumo", "") != r.marca or not (config.BRUTO / r.destino).exists():
             return True
         return agora - datetime.fromisoformat(atual["conferido"]) > revisar
 
@@ -201,9 +266,9 @@ def sincronizar(
             return r, None, "não tentado após bloqueio"
         alvo = config.BRUTO / r.destino
         antes = m.get(r.destino, {})
-        etag = antes.get("etag") if alvo.exists() and antes.get("url") == r.url else None
+        etag = antes.get("etag") if alvo.exists() and antes.get("url") == r.url and antes.get("resumo", "") == r.marca else None
         try:
-            return r, obter(cliente, r.url, alvo, etag, r.csv), None
+            return r, _resumido(cliente, r, alvo, etag) if r.resumo else obter(cliente, r.url, alvo, etag, r.csv), None
         except AcessoBloqueado as e:
             parar.set()
             rel.bloqueio = str(e)
@@ -222,7 +287,7 @@ def sincronizar(
                 rel.novos.append(r.destino)
                 registro.update(
                     url=r.url, etag=b.etag, modificado=b.modificado, bytes=b.bytes,
-                    baixado=agora.isoformat(timespec="seconds"),
+                    baixado=agora.isoformat(timespec="seconds"), **({"resumo": r.marca} if r.resumo else {}),
                 )
             else:
                 rel.iguais += 1

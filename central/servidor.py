@@ -23,8 +23,8 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from . import __version__, atualizacao, catalogo, config, consulta, indices, mapas, painel, previsao, quinzena, referencias, regulatorio, series, similaridade, temperatura
-from .deposito import manifesto
+from . import __version__, atualizacao, carga_prevista, catalogo, config, consulta, forma, gsf, indices, mapas, painel, pmo, previsao, programa, quinzena, radar, referencias, regulatorio, series, similaridade, sobra, temperatura
+from .deposito import manifesto, versao
 from .rede import FalhaRede, liberar
 
 WEB = config.RAIZ / "web"
@@ -100,6 +100,14 @@ ROTAS = {
     "reservatorios": painel.reservatorios,
     "merito": painel.merito,
     "perfil": lambda dim: painel.perfil(series.resolver("balanco.horario", dim)),
+    "radar": radar.resumo,
+    "programa": programa.resumo,
+    "carga-prevista": carga_prevista.resumo,
+    "carga-liquida": lambda dim: forma.liquida(series.resolver("balanco.horario", dim)),
+    "sobra": sobra.resumo,
+    "forma": forma.resumo,
+    "pmo": pmo.resumo,
+    "gsf": gsf.resumo,
     "series": series.descrever,
     "serie": _serie,
     "similares": _similares,
@@ -121,23 +129,6 @@ ROTAS = {
 _SEM_CACHE = {"situacao"}
 
 
-def _versao() -> str:
-    """Muda quando qualquer dado local muda."""
-    marcas = []
-    for pasta in (config.SERIES, config.TABELAS, config.ESTADO):
-        for a in sorted(pasta.glob("*")):
-            if a.name in ("atualizando.trava", "situacao.json") or a.name.endswith(".parte"):
-                continue
-            try:
-                marcas.append(f"{a.name}{a.stat().st_mtime_ns}")
-            except FileNotFoundError:
-                continue
-    referencia = config.RAIZ / "referencias" / "limites_pld.csv"
-    marcas.append(str(referencia.stat().st_mtime_ns if referencia.exists() else 0))
-    marcas.append(date.today().isoformat())  # tarifas vigentes dependem do dia
-    return hashlib.sha1("".join(marcas).encode()).hexdigest()[:16]
-
-
 @lru_cache(maxsize=160)
 def _pronto(rota: str, partes: tuple[str, ...], _v: str) -> bytes:
     return texto_json(ROTAS[rota](*partes))
@@ -150,7 +141,7 @@ def corpo_de(caminho: str) -> bytes:
         raise KeyError("rota desconhecida")
     if rota in _SEM_CACHE:
         return texto_json(ROTAS[rota](*partes))
-    return _pronto(rota, tuple(partes), _versao())
+    return _pronto(rota, tuple(partes), versao())
 
 
 # ---------------------------------------------------------------- aplicação

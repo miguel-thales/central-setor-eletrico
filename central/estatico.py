@@ -12,9 +12,10 @@ import json
 import os
 import shutil
 import time
+import traceback
 from pathlib import Path
 
-from . import catalogo, indices, mapas, painel, previsao, quinzena, referencias, regulatorio, series, similaridade, temperatura
+from . import carga_prevista, catalogo, forma, gsf, indices, mapas, painel, pmo, previsao, programa, quinzena, radar, referencias, regulatorio, series, similaridade, sobra, temperatura
 from .atualizacao import situacao
 from .fontes import temperatura as fonte
 from .servidor import WEB, _conjunto, _lista_catalogo, texto_json
@@ -82,6 +83,7 @@ def rotas() -> dict[str, object]:
     saida: dict[str, object] = {
         "situacao": _situacao, "resumo": painel.resumo, "reservatorios": painel.reservatorios, "merito": painel.merito,
         "series": lambda: [s for s in publicas if s["id"] not in FORA],
+        "radar": radar.resumo, "programa": programa.resumo, "carga-prevista": carga_prevista.resumo, "sobra": sobra.resumo, "forma": forma.resumo, "pmo": pmo.resumo, "gsf": gsf.resumo,
         "clima": indices.resumo, "previsao": previsao.resumo, "quinzena": quinzena.resumo, "temperatura": temperatura.resumo, "temperatura-meses": temperatura.meses, "referencias": referencias.referencias, **{f"mapa/{k}": f for k, f in mapas.MAPAS.items()},
         "expansao": regulatorio.expansao, "leiloes": regulatorio.leiloes, "limites": regulatorio.limites_pld,
         "decisoes-filtros": regulatorio.filtros_decisoes, "tarifas-filtros": regulatorio.filtros_tarifas,
@@ -93,6 +95,7 @@ def rotas() -> dict[str, object]:
             saida[nome] = lambda receita=receita, meses=meses: similaridade.calcular(meses, receita=receita, externos=False)
     for dim in ("SIN", *series.SUBSISTEMAS):
         saida[f"perfil/{series.fatia(dim)}"] = lambda dim=dim: painel.perfil(dim)
+        saida[f"carga-liquida/{series.fatia(dim)}"] = lambda dim=dim: forma.liquida(dim)
     for s in publicas:
         if s["id"] in FORA:
             continue
@@ -138,10 +141,12 @@ def exportar(pasta: str, aviso=print) -> Path:
         alvo.parent.mkdir(parents=True, exist_ok=True)
         try:
             corpo = texto_json(produzir())
-        except (FileNotFoundError, ValueError) as e:  # fonte que ainda não respondeu: a cópia sai sem esta parte
+        except Exception as e:  # fonte que ainda não respondeu ou conta que falhou: a cópia sai sem esta parte, e o vigia avisa
             if caminho in (*ESSENCIAIS, "situacao"):
                 raise
             aviso(f"Fora da cópia: {caminho}. {e}")
+            if not isinstance(e, (FileNotFoundError, ValueError)):
+                traceback.print_exc()
             fora.append(caminho)
             continue
         json.loads(corpo)

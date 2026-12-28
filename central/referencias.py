@@ -1,7 +1,7 @@
 """De quando é cada produto: a rodada do modelo ou até onde vai o dado, e a hora em que a central leu o arquivo.
 
 A tela carimba todo gráfico, mapa e tabela com isto. Cada produto diz a chave; o texto se forma em web/js/nucleo.js.
-Rodada diária leva a data e a hora do modelo (00Z). A sazonal sai uma vez por mês e leva o mês.
+Rodada diária leva a data e a hora do modelo (00Z). A sazonal sai uma vez por mês e leva o mês, como a edição do PMO.
 """
 from __future__ import annotations
 
@@ -10,13 +10,14 @@ from datetime import date, datetime, timedelta, timezone
 import pandas as pd
 
 from . import catalogo, config, grades, regulatorio, series, temperatura
-from .deposito import manifesto
+from .deposito import brutos, con, ler_parquet, manifesto
 from .fontes import chuva
 from .fontes import temperatura as fonte
 
 BRASILIA = timezone(timedelta(hours=-3))
 # O que cada carimbo diz além da fonte: pela série ou, na falta, pelo começo do nome dela.
-PRODUTOS = {"cmo.semanal": "CMO do DECOMP", "cmo": "CMO do DESSEM", "pld": "PLD", "cvu": "CVU", "despacho": "despacho térmico", "ena": "ENA", "ear": "EAR", "reservatorio": "reservatórios", "carga": "carga",
+PRODUTOS = {"cmo.semanal": "CMO do DECOMP", "cmo": "CMO do DESSEM", "pld": "PLD", "cvu": "CVU", "despacho": "despacho térmico", "ena": "ENA", "ear": "EAR", "reservatorio": "reservatórios", "carga": "carga", "carga.programada": "carga programada e verificada",
+            "programa": "programa do dia", "sobra.cortes": "corte de eólica e solar", "sobra.vertida": "energia vertida", "gsf": "geração do MRE, com a garantia física da CCEE", "pmo": "simulação do PMO",
             "demanda": "demanda", "balanco": "balanço de energia", "intercambio": "intercâmbio", "bandeira": "bandeiras", "clima.roni": "RONI", "clima.oni": "ONI", "clima.nino_semanal": "Niño por semana", "chuva.observada": "pluviômetros"}
 _ANEEL = {"decisoes": "decisões", "expansao": "expansão", "liberacoes": "liberações", "leiloes_geracao": "leilões de geração", "leiloes_transmissao": "leilões de transmissão", "tarifas": "tarifas"}
 NOMES = {"Monitor": "Monitor de teleconexões", "CHC/UCSB": "CHIRPS v3"}
@@ -76,6 +77,9 @@ def _das_tabelas(lidos: dict[str, str]) -> dict[str, dict]:
     for nome in ("cvu", "despacho", "hidro"):
         if h := lidos.get(nome):
             saida[f"ons.{nome}"] = {"nome": "ONS", "lido": h}
+    if brutos("pmo"):
+        with con() as c:
+            saida["ons.pmo"] = {"nome": "ONS, simulação do PMO", "edicao": c.execute(f"select max(pmo) from {ler_parquet(brutos('pmo'))}").fetchone()[0], "lido": lidos.get("pmo")}
     if limites := regulatorio.limites_pld():
         saida["limites"] = {"nome": "ANEEL, despacho", "ate": max(l["publicacao"] for l in limites)}
     for f in catalogo.PORTAIS:

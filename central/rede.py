@@ -62,6 +62,7 @@ class Politica:
 
 POLITICAS = {
     "ons": Politica(paralelo=6, intervalo=0),
+    "ons_api": Politica(paralelo=2, intervalo=0.3),
     "aneel": Politica(paralelo=2, intervalo=0.5),
     "ccee": Politica(
         paralelo=1,

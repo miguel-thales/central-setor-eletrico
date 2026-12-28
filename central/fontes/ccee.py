@@ -1,4 +1,4 @@
-"""CCEE: PLD horário e MRE.
+"""CCEE: PLD horário, MRE e a garantia física sazonalizada do ano.
 
 O portal bloqueia o IP de quem chama em rajada. Por isso este conector baixa o
 arquivo pronto de cada recurso (uma chamada por ano de PLD), nunca pagina a API,
@@ -17,7 +17,9 @@ from ..rede import AcessoBloqueado, Cliente, FalhaRede, pausa
 CONJUNTOS = {
     "pld_horario": "pld_horario",
     "mre_mensal": "mre_mensal",
+    "sazonalizacao_mre_gf_fator_ajuste": "sazonalizacao",
 }
+ANUAIS = {"sazonalizacao_mre_gf_fator_ajuste"}  # sai uma vez por ano, por volta de fevereiro: basta a conferência semanal
 CATALOGO_VALE = timedelta(hours=6)  # os endereços dos arquivos quase não mudam, e o catálogo custa três chamadas
 
 
@@ -32,7 +34,7 @@ def remotos(hoje: date | None = None) -> tuple[list[Remoto], list[str]]:
         novos = sorted({r["nome"] for r in recursos})[-quantos:]
         for r in sorted(recursos, key=lambda r: r["nome"], reverse=True):
             nome = re.sub(r"\W+", "_", r["nome"].casefold()).strip("_")
-            saida.append(Remoto(r["url"], f"{chave}/{nome}.parquet", recente=r["nome"] in novos, csv=True))
+            saida.append(Remoto(r["url"], f"{chave}/{nome}.parquet", recente=r["nome"] in novos and conjunto not in ANUAIS, csv=True))
     return saida, avisos
 
 

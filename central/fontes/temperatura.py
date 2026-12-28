@@ -85,6 +85,7 @@ def gefs(aviso=lambda _: None) -> Relatorio:
 
 
 def _conferir(t: np.ndarray) -> None:
+    t = np.asarray(t, float)  # guardada em meia precisão, a soma de um dia inteiro estouraria
     if not (np.nanmin(t) > -30 and np.nanmax(t) < 55 and np.nanmean(t[:, 0] - t[:, 1]) > 2):
         raise ValueError("a temperatura prevista não faz sentido")
 

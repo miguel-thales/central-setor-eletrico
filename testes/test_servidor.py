@@ -19,7 +19,8 @@ def test_sem_dados_a_tela_explica():
 
 
 @pytest.mark.parametrize("rota", ["dados/expansao.json", "dados/leiloes.json", "dados/decisoes-filtros.json", "dados/tarifas-filtros.json", "consulta/decisoes?texto=x", "consulta/similares", "dados/similares.json", "dados/similares/hidrologia.json", "dados/clima.json",
-                                  "dados/previsao.json", "dados/mapa/mar.json", "dados/mapa/meses.json", "dados/mapa/series.json", "dados/quinzena.json", "dados/mapa/quinzena.json"])
+                                  "dados/previsao.json", "dados/mapa/mar.json", "dados/mapa/meses.json", "dados/mapa/series.json", "dados/quinzena.json", "dados/mapa/quinzena.json",
+                                  "dados/radar.json", "dados/programa.json", "dados/carga-prevista.json", "dados/sobra.json", "dados/forma.json", "dados/pmo.json", "dados/gsf.json"])
 def test_sem_dados_nenhuma_rota_da_erro_interno(rota):
     r = web.get("/" + rota)
     assert r.status_code == 404 and r.json()["erro"].startswith("Ainda sem dados")

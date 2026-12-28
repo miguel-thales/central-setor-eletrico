@@ -8,14 +8,14 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from datetime import date, datetime, timedelta
 
-from . import catalogo, chuva_mensal, config, externos, previsao, quinzena, regulatorio, series
+from . import catalogo, chuva_mensal, config, externos, pmo, previsao, quinzena, regulatorio, series
 from .deposito import Relatorio, ler_json, manifesto, salvar_json
-from .fontes import aneel, ccee, chuva, clima, monitor, ons, temperatura
+from .fontes import aneel, carga, ccee, chuva, clima, monitor, ons, temperatura
 from .rede import FalhaRede, esquecer, pausa
 from .temperatura import derivar as derivar_temperatura
 
 # De quem é cada arquivo, pelo endereço. Vale o primeiro que casar: as chuvas da NOAA vêm antes do endereço geral dela.
-_ENDERECO = {"ons": ("ons-aws-prod",), "ccee": ("ccee.org.br",), "aneel": ("aneel.gov.br",), "gefs": ("noaa-gefs-pds",), "cpc": ("CPC_UNI_PRCP",), "metar": ("aviationweather.gov",),
+_ENDERECO = {"ons": ("ons-aws-prod", "apicarga.ons"), "ccee": ("ccee.org.br",), "aneel": ("aneel.gov.br",), "gefs": ("noaa-gefs-pds",), "cpc": ("CPC_UNI_PRCP",), "metar": ("aviationweather.gov",),
              "ecmwf": ("ecmwf-open-data", "data.ecmwf.int"), "chirps": ("data.chc.ucsb.edu",), "noaa": ("noaa.gov",), "monitor": (monitor.endereco(), "unifei.edu.br")}
 NOMES = {"ons": "ONS", "ccee": "CCEE", "aneel": "ANEEL", "noaa": "NOAA, índices", "gefs": "NOAA, previsão GEFS", "cpc": "NOAA, chuva por dia", "metar": "NOAA, aeroportos", "ecmwf": "ECMWF",
          "chirps": "CHIRPS, chuva por mês", "monitor": "Monitor de teleconexões"}
@@ -24,7 +24,7 @@ _PORTAL = {"gefs": "https://registry.opendata.aws/noaa-gefs", "metar": "https://
 
 # As demoradas ficam por último, para não atrasar o resto: a CCEE atende uma chamada por vez, com espera, e a rodada do ECMWF leva uns três minutos.
 ETAPAS = (
-    {"ons": ons.atualizar, "aneel": aneel.atualizar, "noaa": clima.atualizar, "monitor": monitor.atualizar,
+    {"ons": lambda aviso: carga.atualizar(aviso).juntar(ons.atualizar(aviso)), "aneel": aneel.atualizar, "noaa": clima.atualizar, "monitor": monitor.atualizar,
      "gefs": lambda aviso: chuva.gefs(aviso).juntar(temperatura.gefs(aviso)), "cpc": chuva.observada, "metar": temperatura.observada, "chirps": chuva.mensal},
     {"ccee": ccee.atualizar, "ecmwf": lambda aviso: chuva.ecmwf(aviso).juntar(temperatura.ecmwf(aviso))},
 )
@@ -35,7 +35,8 @@ ETAPAS = (
 _PRAZO = {"D": 4, "H": 4, "T": 4, "S": 9, "M": 45}
 _PRAZO_SERIE = {"clima.roni": 105, "clima.oni": 105, "clima.nino": 80, "clima.soi": 80, "clima.pdo": 80, "clima.aao": 80,
                 "clima.atlantico": 125, "clima.nino_semanal": 19, "clima.nino_longo": 80, "clima.mar": 80, "clima.padroes": 80, "clima.qbo": 80, "chuva.bacia": 80,
-                "clima.atlantico_sul": 110, "clima.anticiclone": 125, "chuva.prevista": -185, "clima.nino_previsto": -185, "chuva.gefs": -12, "temperatura.prevista": -12}
+                "clima.atlantico_sul": 110, "clima.anticiclone": 125, "chuva.prevista": -185, "clima.nino_previsto": -185, "chuva.gefs": -12, "temperatura.prevista": -12,
+                "carga.programada": 2, "programa.diario": 2, "sobra.cortes": 6, "sobra.vertida": 7, "gsf.mensal": 125}  # o GSF de janeiro espera a CCEE publicar a garantia física do ano, em fevereiro
 
 progresso: dict = {"rodando": False, "mensagem": "", "desde": None}
 _so_uma = threading.Lock()
@@ -90,7 +91,7 @@ def _anotar_fonte(fonte: str, rel: Relatorio, inicio: float) -> None:
 
 def montar(aviso=lambda _: None) -> dict[str, str]:
     """Reconstrói séries e tabelas a partir dos arquivos locais, sem acessar a rede."""
-    erros = {**chuva_mensal.derivar(aviso), **previsao.derivar(aviso), **quinzena.derivar(aviso), **derivar_temperatura(aviso), **series.construir(aviso), **regulatorio.construir(aviso)}
+    erros = {**chuva_mensal.derivar(aviso), **previsao.derivar(aviso), **quinzena.derivar(aviso), **derivar_temperatura(aviso), **pmo.derivar(aviso), **series.construir(aviso), **regulatorio.construir(aviso)}
     erros |= {f"externos/{k}": v for k, v in externos.importar().items()}
     s = ler_json(_guarda(), {}) or {}
     s["erros"] = erros

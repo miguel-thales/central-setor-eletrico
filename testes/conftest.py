@@ -24,13 +24,14 @@ def pytest_sessionfinish():
 @pytest.fixture(autouse=True)
 def isolado(monkeypatch):
     """Pastas vazias, caches limpos e rede proibida a cada teste."""
-    from central import ajuste, atualizacao, chuva_mensal, consulta, grades, historico, indices, medias, previsao, quinzena, series, servidor, similaridade, temperatura
+    from central import ajuste, atualizacao, carga_prevista, chuva_mensal, consulta, forma, grades, gsf, historico, indices, medias, pmo, previsao, programa, quinzena, radar, series, servidor, similaridade, sobra, temperatura
+    from central.fontes import carga
 
     assert BASE in config.DADOS.parents
     shutil.rmtree(BASE, ignore_errors=True)
     config.preparar_pastas()
     config.EXTERNOS.mkdir(parents=True)
-    for modulo in (ajuste, series, similaridade, consulta, servidor, chuva_mensal, grades, indices, medias, previsao, quinzena, temperatura):
+    for modulo in (ajuste, carga_prevista, series, similaridade, consulta, servidor, chuva_mensal, forma, grades, gsf, indices, medias, pmo, previsao, programa, quinzena, radar, sobra, temperatura):
         for f in vars(modulo).values():
             if hasattr(f, "cache_clear"):
                 f.cache_clear()
@@ -41,6 +42,7 @@ def isolado(monkeypatch):
     monkeypatch.setattr(ajuste, "ARQUIVO", BASE / "temperatura_modelos.npz")  # nem a conta das cidades e a temperatura medida
     monkeypatch.setattr(temperatura, "HISTORIA", BASE / "temperatura_medida.parquet")
     monkeypatch.setattr(temperatura, "MENSAL", BASE / "temperatura")
+    monkeypatch.setattr(carga, "HISTORIA", BASE / "carga_programada.parquet")  # nem a carga programada desde 2021
     monkeypatch.delenv("GITHUB_REPOSITORY", raising=False)
     monkeypatch.delenv("GITHUB_ACTIONS", raising=False)
     atualizacao.progresso.update(rodando=False, mensagem="", desde=None)

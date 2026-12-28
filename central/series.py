@@ -15,6 +15,7 @@ from typing import Callable
 
 from . import config, historico
 from .deposito import brutos, con, gravar, ler_parquet
+from .fontes import carga as api_de_carga
 from .regulatorio import limites_pld
 
 SUBSISTEMAS = ("SE", "S", "NE", "N")
@@ -136,6 +137,18 @@ def _carga() -> str:
           union all
           select data, 'SIN', sum(mwmed) from m group by data having count(mwmed) = 4
         ) order by dim, data"""
+
+
+def _carga_programada() -> str:
+    """Só dias inteiros da API de carga. À programada se junta a história que acompanha a central, de antes da primeira coleta."""
+    tem = {a.stem: a for a in brutos("carga_api")}
+    dias = lambda q: f"select cast(data as date) data, dim, avg(mw) v from {ler_parquet([tem[q]])} group by 1, 2 having count(*) = 48" if q in tem else "select null::date data, null::varchar dim, null::double v where false"
+    antes = f"union all select cast(dia as date), dim, mwmed, 1 from {ler_parquet([api_de_carga.HISTORIA])}" if api_de_carga.HISTORIA.exists() else ""
+    soma = lambda c: f"case when grouping(dim) = 0 or count({c}) = 4 then sum({c}) end {c}"
+    return f"""
+        with p as (select data, dim, arg_min(v, ordem) programada from (select *, 0 ordem from ({dias('programada')}) {antes}) group by 1, 2),
+        j as (select data, dim, programada, v verificada from p full join ({dias('verificada')}) using (data, dim))
+        select data, coalesce(dim, 'SIN') dim, {soma('programada')}, {soma('verificada')} from j group by grouping sets ((data, dim), (data)) order by dim, data"""
 
 
 _FONTES_BALANCO = {
@@ -269,6 +282,52 @@ def _ena_longa() -> str:
     return f"""select data, dim, 100 * mwmed / mlt pct, mwmed, mlt from ({antes}
                  select data, dim, mwmed, mlt from ({_ena('ena_sub', 'id_subsistema', 'regiao', True)}) where mwmed is not null and mlt > 0)
                order by dim, data"""
+
+
+# ---- cortes, água vertida, programa do dia e GSF
+
+def _com_sin(chave: str, medidas: str, onde: str = "usina is null", dia: str = "dia") -> str:
+    """Uma linha por dia e subsistema e mais uma para o SIN, dos arquivos que a coleta já resumiu."""
+    return f"""select {dia} data, coalesce(dim, 'SIN') dim, {medidas} from {ler_parquet(brutos(chave))} where {onde}
+               group by grouping sets ((dia, dim), (dia))"""
+
+
+def _cortes() -> str:
+    if falta := [c for c in ("cortes_eolica", "cortes_solar") if not brutos(c)]:
+        raise FileNotFoundError(f"faltam os arquivos de {' e '.join(falta)}")
+    parte = lambda f: _com_sin(f"cortes_{f}", f"sum(corte) / count(distinct hora) {f}, 100 * sum(corte) / nullif(sum(geracao + corte), 0) {f}_pct")
+    return f"select * from ({parte('eolica')}) full join ({parte('solar')}) using (data, dim) order by dim, data"
+
+
+def _vertida() -> str:
+    return _com_sin("vertida", "sum(turbinavel) / count(distinct hora) turbinavel, sum(vertida) / count(distinct hora) total") + " order by dim, data"
+
+
+_PROGRAMA = ("hidraulica", "termica", "eolica", "solar")
+_NO_PROGRAMA = ("inflexibilidade", "merito", "eletrica", "energetica", "unit", "exportacao")
+
+
+def _programa() -> str:
+    fontes = ", ".join(f"sum(programado) filter (fonte = '{f}') / count(distinct patamar) {f}" for f in _PROGRAMA)
+    return _com_sin("programa", f"{fontes}, {', '.join(f'sum({m}) / count(distinct patamar) {m}' for m in _NO_PROGRAMA)}") + " order by dim, data"
+
+
+POUCOS_DIAS = 5  # do mês corrente: antes disso o GSF não diz nada
+
+
+def _garantia_do_mre() -> str:
+    """MWmed por mês. O MRE mensal traz o valor contabilizado; nos meses que ainda não fecharam vale o da sazonalização do ano."""
+    fontes = [(c, x) for c, x in (("mre_mensal", "GARANTIA_FISICA_SAZONALIZADA_MRE"), ("sazonalizacao", "GARANTIA_FISICA_SAZONALIZADA")) if brutos(c)]
+    if not fontes:
+        raise FileNotFoundError("falta a garantia física do MRE")
+    partes = [f"""select cast(strptime(regexp_replace(MES_REFERENCIA, '\\D', '', 'g'), '%Y%m') as date) mes, try_cast(replace({x}, ',', '.') as double) garantia, {i} ordem
+                  from {ler_parquet(brutos(c))}""" for i, (c, x) in enumerate(fontes)]
+    return f"select mes, arg_min(garantia, ordem) garantia from ({' union all '.join(partes)}) where garantia > 0 group by 1"
+
+
+def _gsf() -> str:
+    return f"""with g as (select cast(date_trunc('month', data) as date) mes, avg(hidraulica) geracao, count(*) dias from ({_balanco_diario()}) where dim = 'SIN' group by 1)
+               select mes data, 'MRE' dim, 100 * geracao / garantia gsf, geracao, garantia from g join ({_garantia_do_mre()}) using (mes) where dias >= {POUCOS_DIAS} order by 1"""
 
 
 # ---- NOAA
@@ -446,6 +505,10 @@ SERIES: list[Serie] = [
           ("hidro",), _reservatorio),
     Serie("carga.diaria", "Carga de energia", "Carga e geração", "ONS", "carga-energia", "D", "Subsistema",
           {"mwmed": Campo("Carga", "MWmed")}, ("carga", "balanco"), _carga, NOTA_CARGA, "", _COM_SIN),
+    Serie("carga.programada", "Carga programada e verificada", "Carga e geração", "ONS", "carga-energia-programada e carga-energia-verificada", "D", "Subsistema",
+          {"programada": Campo("Programada", "MWmed"), "verificada": Campo("Verificada", "MWmed")}, ("carga_api",), _carga_programada,
+          "Da API de carga do ONS. A programada sai na véspera e começa em março de 2021. A verificada chega a ontem, ainda provisória, e a central guarda os últimos 89 dias; "
+          "costuma ficar um pouco acima da série diária de carga, que o ONS consolida depois.", "", _COM_SIN),
     Serie("demanda.maxima", "Demanda máxima", "Carga e geração", "ONS", "demanda_maxima_di", "D", "Subsistema",
           {"horaria": Campo("Máxima horária", "MW", 0), "instantanea": Campo("Máxima instantânea", "MW", 0)},
           ("demanda",), _demanda, "A máxima horária fica em branco quando vem abaixo de 80% da instantânea: o ONS ainda não completou o dia.", "", _COM_SIN),
@@ -482,6 +545,25 @@ SERIES: list[Serie] = [
            "gfom": Campo("Fora do mérito (GFOM)", "MWmed"), "perdas": Campo("Reposição de perdas", "MWmed"),
            "gsub": Campo("Geração substituta", "MWmed")},
           ("despacho",), _despacho, "Inflexibilidade embutida no mérito aparece em ordem de mérito.", "", _COM_SIN),
+    Serie("programa.diario", "Programa do dia, por fonte e motivo", "Carga e geração", "ONS", "programacao_diaria", "D", "Subsistema",
+          {**{k: _BALANCO[k] for k in _PROGRAMA}, "inflexibilidade": Campo("Térmica por inflexibilidade", "MWmed"), "merito": Campo("Térmica por ordem de mérito", "MWmed"),
+           "eletrica": Campo("Térmica por razão elétrica", "MWmed"), "energetica": Campo("Térmica por garantia energética", "MWmed"), "unit": Campo("Térmica por unit commitment", "MWmed"),
+           "exportacao": Campo("Térmica para exportação", "MWmed")}, ("programa",), _programa,
+          "Programado pelo ONS na véspera. A central guarda os últimos 60 dias. No arquivo os motivos se sobrepõem; aqui cada usina leva primeiro a inflexibilidade, e o mérito fica com o que sobra.", "", _COM_SIN),
+    Serie("sobra.cortes", "Corte de eólicas e solares", "Carga e geração", "ONS", "restricao_coff_eolica_usi e restricao_coff_fotovoltaica", "D", "Subsistema",
+          {"eolica": Campo("Corte na eólica", "MWmed"), "eolica_pct": Campo("Corte na eólica", "% do potencial", 1), "solar": Campo("Corte na solar", "MWmed"),
+           "solar_pct": Campo("Corte na solar", "% do potencial", 1)}, ("cortes_eolica", "cortes_solar"), _cortes,
+          "Geração não realizada que o ONS apura nas usinas que programa ou supervisiona (tipos I, II-B e II-C). Potencial é o que se gerou mais o corte. Não inclui a geração distribuída.", "", _COM_SIN),
+    Serie("sobra.vertida", "Energia vertida turbinável", "Carga e geração", "ONS", "energia-vertida-turbinavel", "D", "Subsistema",
+          {"turbinavel": Campo("Vertida turbinável", "MWmed"), "total": Campo("Vertida total", "MWmed")}, ("vertida",), _vertida,
+          "Água que passou pelo vertedouro. A parte turbinável cabia nas máquinas disponíveis: podia ter virado energia.", "", _COM_SIN),
+    Serie("gsf.mensal", "GSF do MRE, estimado", "Preço", "ONS", "balanco-energia-subsistema, com a garantia física do MRE (CCEE)", "M", "Conjunto",
+          {"gsf": Campo("GSF", "% da garantia física", 1), "geracao": Campo("Geração hidráulica do SIN", "MWmed"), "garantia": Campo("Garantia física sazonalizada do MRE", "MWmed")},
+          ("balanco", "mre_mensal", "sazonalizacao"), _gsf, "Estimativa da central: geração hidráulica do SIN sobre a garantia física sazonalizada do MRE. O mês corrente vai até o último dia publicado."),
+    Serie("pmo.pld", "PLD esperado em cada PMO", "Preço", "ONS", "newave-resultados-pmo", "M", "Submercado",
+          {"corrente": Campo("Resto do ano da edição", _REAIS, 0), "seguinte": Campo("Ano seguinte", _REAIS, 0), "segundo": Campo("Dois anos depois", _REAIS, 0)}, ("pmo_esperado",),
+          lambda: f"select * from {ler_parquet(brutos('pmo_esperado'))} order by dim, data",
+          "Conta da central: média dos cenários de CMO da simulação do NEWAVE, cada um limitado ao piso e ao teto estrutural do ano. A data é a da edição do PMO.", "", SUBSISTEMAS),
     Serie("bandeira.mensal", "Bandeira tarifária", "Regulatório", "ANEEL", "bandeiras-tarifarias", "M", "País",
           {"adicional": Campo("Adicional", _REAIS, 2), "nivel": Campo("Nível", "0 verde a 4 escassez", 0)},
           ("bandeiras",), _bandeira),
@@ -588,8 +670,7 @@ def _sem_dados(id: str) -> FileNotFoundError:
 def _assinatura(s: Serie) -> str:
     partes = [VERSAO]
     arquivos = [a for chave in s.origem for a in brutos(chave)]
-    if s.sql is _ena_longa and historico.ARQUIVO.exists():
-        arquivos.append(historico.ARQUIVO)
+    arquivos += [a for sql, a in ((_ena_longa, historico.ARQUIVO), (_carga_programada, api_de_carga.HISTORIA)) if s.sql is sql and a.exists()]
     for a in arquivos:
         e = a.stat()
         partes.append(f"{a.name}:{e.st_size}:{e.st_mtime_ns}")

@@ -5,6 +5,7 @@ Regra: nenhum número vai sozinho. Cada um leva a data e uma referência
 """
 from __future__ import annotations
 
+import traceback
 from datetime import date, timedelta
 
 import pandas as pd
@@ -13,6 +14,13 @@ from .deposito import brutos, ler_parquet
 from .regulatorio import limites_pld, linhas
 from .series import NOMES_DIM, SUBSISTEMAS, arquivo, dias_sem_mmgd, ler
 
+# Os fatos da Mesa, na ordem em que aparecem.
+GRUPOS = {
+    "Preço e regulação": ("PLD", "CMO", "Preço por hora", "Projeção do PMO", "Limites do PLD", "Bandeira"),
+    "Água": ("ENA", "Reservatórios", "GSF"),
+    "Carga e geração": ("Programa do dia", "Carga", "Carga em 15 dias", "Sobra de energia"),
+    "Tempo e clima": ("Chuva em 15 dias", "Temperatura", "Chuva em 3 meses", "Clima"),
+}
 CURTO = {"SE": "SE/CO", "S": "S", "NE": "NE", "N": "N", "SIN": "SIN"}
 MESES = "janeiro fevereiro março abril maio junho julho agosto setembro outubro novembro dezembro".split()
 
@@ -215,7 +223,17 @@ def _texto_limites(limites: list[dict], ano: int) -> str | None:
             f"para R$ {r(b['maximo_horario'])}.")
 
 
-def _destaques(l: dict[str, dict], bandeira, roni, limites, chuvas) -> list[dict]:
+def _se_der(f, *partes) -> dict | None:
+    """A linha de uma análise. Se a conta falhar, a Mesa sai sem ela."""
+    try:
+        return f(*partes)
+    except Exception:
+        traceback.print_exc()
+        return None
+
+
+def _destaques(l: dict[str, dict], bandeira, roni, limites, outros) -> list[dict]:
+    """outros: as linhas que cada análise já traz prontas."""
     saida = []
     e = l["SIN"]["ear"]
     dif = (
@@ -280,13 +298,14 @@ def _destaques(l: dict[str, dict], bandeira, roni, limites, chuvas) -> list[dict
     if bandeira:
         extra = f", adicional de R$ {pt(bandeira['adicional'], 2)}/MWh" if bandeira["adicional"] else ", sem adicional"
         saida.append({"tema": "Bandeira", "texto": f"{MESES[int(bandeira['mes'][5:7]) - 1].capitalize()} com bandeira {bandeira['nome']}{extra}."})
-    saida += [c for c in chuvas if c]
-    ordem = ["PLD", "CMO", "Limites do PLD", "ENA", "Chuva em 15 dias", "Reservatórios", "Carga", "Temperatura", "Clima", "Chuva em 3 meses", "Bandeira"]
-    return sorted(saida, key=lambda d: ordem.index(d["tema"]))
+    por_tema = {d["tema"]: d for d in (*saida, *outros) if d}
+    if perdidos := set(por_tema) - {t for temas in GRUPOS.values() for t in temas}:
+        raise KeyError(f"tema sem grupo na Mesa: {', '.join(sorted(perdidos))}")
+    return [{"grupo": g} | por_tema[t] for g, temas in GRUPOS.items() for t in temas if t in por_tema]
 
 
 def resumo() -> dict:
-    from . import previsao, quinzena, temperatura  # os três usam os formatos daqui
+    from . import carga_prevista, forma, gsf, pmo, previsao, programa, quinzena, sobra, temperatura  # todos usam os formatos daqui
 
     por_dim = {
         s: {"dim": s, "nome": NOMES_DIM[s], "curto": CURTO[s], "ear": _ear(s), "ena": _ena(s), "carga": _carga(s),
@@ -297,8 +316,8 @@ def resumo() -> dict:
     mes_da_carga = por_dim["SIN"]["carga"]["data"][:7]
     return {
         "linhas": list(por_dim.values()), "carga_fora": [d.isoformat() for d in dias_sem_mmgd() if d.isoformat()[:7] >= mes_da_carga], "bandeira": bandeira, "roni": roni, "limites_pld": limites, "temperatura": temperatura.do_painel(),
-        "destaques": _destaques(por_dim, bandeira, roni, limites,
-                                 [quinzena.destaque(), temperatura.destaque(), previsao.destaque(pd.Timestamp(por_dim["SE"]["ena"]["data"]))]),
+        "destaques": _destaques(por_dim, bandeira, roni, limites, [_se_der(previsao.destaque, pd.Timestamp(por_dim["SE"]["ena"]["data"])),
+                                                                   *(_se_der(m.destaque) for m in (forma, pmo, gsf, programa, carga_prevista, sobra, quinzena, temperatura))]),
     }
 
 

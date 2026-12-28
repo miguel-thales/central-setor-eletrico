@@ -67,7 +67,7 @@ def test_em_janeiro_o_pld_do_ano_que_acabou_ainda_se_confere(hoje, recentes):
          "recursos": [{"id": str(a), "nome": f"PLD_HORARIO_{a}", "formato": "CSV", "url": f"https://x/{a}", "modificado": ""} for a in (2025, 2026, 2027)]}]})
     lista, avisos = ccee.remotos(hoje)
     assert {r.destino.split("/")[1].removesuffix(".parquet") for r in lista if r.recente} == recentes and len(lista) == 3
-    assert avisos == ["mre_mensal: sem arquivos no catálogo"]
+    assert avisos == [f"{c}: sem arquivos no catálogo" for c in ("mre_mensal", "sazonalizacao_mre_gf_fator_ajuste")]
 
 
 def _catalogo_ons(*urls):

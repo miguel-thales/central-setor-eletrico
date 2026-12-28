@@ -162,13 +162,13 @@ class _Situacao:
         self.principal = next((i for i, (a, b) in enumerate(self.semanas) if (b - a).days == 6), 0)
 
     def desvio(self, r: Rodada, semana: tuple) -> dict[str, float] | None:
-        """subsistema -> °C em relação à média da época, na semana inteira. None se a rodada não a cobre."""
+        """subsistema -> °C em relação à média da época, na semana inteira, já com a casa que vai para a tela. None se a rodada não a cobre."""
         q = (r.dias >= semana[0]) & (r.dias <= semana[1])
         if q.sum() != (semana[1] - semana[0]).days + 1:
             return None
         epoca = _com_subsistemas(ajuste.normal(r.dias[q]))[0]
         d = (r.v[0][q] - epoca).mean(axis=0)
-        return {s: float(d[SUBS.index(s)]) for s in SUBS}
+        return {s: round(float(x), 1) for s, x in zip((*SUBS, EM_USO), d)}
 
 
 # ---------------------------------------------------------------- em palavras
@@ -200,7 +200,7 @@ def _mudanca(s: _Situacao) -> str | None:
     for m, r in s.rodadas.items():
         if len(r) < 2 or not (a := s.desvio(r[0], s.semanas[s.principal])) or not (b := s.desvio(r[1], s.semanas[s.principal])):
             continue
-        dif = {x: a[x] - b[x] for x in SUBS[1:] if abs(a[x] - b[x]) >= MUDOU}
+        dif = {x: v for x in SUBS[1:] if abs(v := round(a[x] - b[x], 1)) >= MUDOU}
         texto = _lista([f"{CURTO[x]} {pt(v, 1, True)} °C" for x, v in dif.items()]) if dif else f"menos de {pt(MUDOU, 1)} °C de diferença nos quatro subsistemas"
         partes.append(f"{NOMES[m]}, desde a rodada de {_dia(r[1].data.isoformat())}: {texto}.")
     return f"Para {_periodo(s.semanas[s.principal])}. {' '.join(partes)}" if partes else None
@@ -264,7 +264,7 @@ def resumo() -> dict:
         "rodada": s.rodada.isoformat(), "rodadas": {m: [x.data.isoformat() for x in r] for m, r in s.rodadas.items()}, "base": BASE, "dias": [d.date().isoformat() for d in dias],
         "medido_ate": tem.max().date().isoformat() if len(tem) else None, "locais": _lista_de_locais(), "medido": por_local({m: v.reindex(dias).to_numpy() for m, v in med.items()}),
         "normal": por_local({m: epoca[i] for i, m in enumerate(MEDIDAS)}), "previsto": previsto, "antes": antes, "principal": s.principal,
-        "semanas": [{"inicio": a.date().isoformat(), "fim": b.date().isoformat(), "dias": (b - a).days + 1} for a, b in s.semanas],
+        "semanas": [{"inicio": a.date().isoformat(), "fim": b.date().isoformat(), "dias": (b - a).days + 1, "desvio": {m: s.desvio(r[0], (a, b)) for m, r in s.rodadas.items()}} for a, b in s.semanas],
         "erro": {n: coluna(l) for n, l in zip(SUBS, ajuste.abrir()["erro"])},
         "fatos": [{"tema": _periodo(w), "texto": t} for i, w in enumerate(s.semanas) if (w[1] - w[0]).days >= 2 and (t := _frase(s, i))] + ([{"tema": "O que mudou", "texto": t}] if (t := _mudanca(s)) else []),
     }

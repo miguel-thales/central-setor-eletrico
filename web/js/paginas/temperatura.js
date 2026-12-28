@@ -49,8 +49,8 @@ function porSemana(t, l) {
     celula: (i, j) => {
       const id = LOCAIS[i][0], c = colunas[j], q = quando(c), fonteDe = c.medido ? t.medido[id].media : t.previsto[c.m][id].media, v = q.map((k) => fonteDe[k]), n = q.map((k) => t.normal[id].media[k]);
       if (!v.length || v.some((x) => x == null)) return null;
-      const d = media(v) - media(n);
-      return { valor: d, texto: sinal(d, 1), titulo: `${LOCAIS[i][1]}, ${c.medido ? 'últimos sete dias' : periodo(c.s)}`, dica: [[`${sinal(d, 1)} °C`, 'contra a média da época'], [`${num(media(v), 1)} °C`, c.medido ? 'medidos' : 'previstos'], [`${num(media(n), 1)} °C`, 'média da época'], ...(c.medido ? [] : [[`${dia(t.rodadas[c.m][0])} 00Z`, `rodada do ${MODELOS[c.m]}`]])] };
+      const m = +media(v).toFixed(1), d = c.medido ? m - +media(n).toFixed(1) : c.s.desvio[c.m][id]; // o desvio previsto vem pronto, para bater com o texto
+      return { valor: d, texto: sinal(d, 1), titulo: `${LOCAIS[i][1]}, ${c.medido ? 'últimos sete dias' : periodo(c.s)}`, dica: [[`${sinal(d, 1)} °C`, 'contra a média da época'], [`${num(m, 1)} °C`, c.medido ? 'medidos' : 'previstos'], [`${num(m - d, 1)} °C`, 'média da época'], ...(c.medido ? [] : [[`${dia(t.rodadas[c.m][0])} 00Z`, `rodada do ${MODELOS[c.m]}`]])] };
     },
   });
 }

@@ -303,6 +303,7 @@ def test_sinal_so_quando_os_dois_modelos_concordam(conta):
                                   "NE (+3,0 e +2,0 °C) e N (+3,0 e +2,0 °C).")
     assert f["27/12 a 01/01"].endswith("temperatura perto da média nos quatro subsistemas.")  # só o ECMWF aponta calor
     assert "09/01 a 10/01" not in f and "O que mudou" not in f and r["principal"] == 1
+    assert r["semanas"][1]["desvio"] == {"gefs": dict.fromkeys((*ajuste.SUBS, "USO"), 3.0), "ecmwf": dict.fromkeys((*ajuste.SUBS, "USO"), 2.0)}  # a tabela mostra estes, os mesmos do texto
     assert temperatura.destaque() == {"tema": "Temperatura", "texto": f["02/01 a 08/01"]}
 
 

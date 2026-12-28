@@ -84,6 +84,14 @@ def _ena(chave: str, coluna: str, sufixo: str, sin: bool) -> str:
         ) order by dim, data"""
 
 
+def _ena_usina() -> str:
+    """O arquivo por usina já traz a MLT. Ela vem dele, e não da divisão, que em dia de ENA zero não daria nada."""
+    return f"""
+        select {_dia('ena_data')} data, trim(nom_reservatorio) dim, avg({_n('ena_bruta_res_mwmed')}) mwmed, avg({_n('mlt_ena')}) mlt, avg({_n('ena_bruta_res_percentualmlt')}) pct,
+               avg({_n('ena_armazenavel_res_mwmed')}) arm_mwmed, avg({_n('ena_armazenavel_res_percentualmlt')}) arm_pct
+        from {ler_parquet(brutos('ena_usina'))} group by all having mwmed is not null order by dim, data"""
+
+
 def _ear(chave: str, coluna: str, sufixo: str, sin: bool) -> str:
     base = f"""
         select {_dia('ear_data')} data, trim({coluna}) dim,
@@ -490,6 +498,8 @@ SERIES: list[Serie] = [
           "REE", _ENA, ("ena_ree",), lambda: _ena("ena_ree", "nom_reservatorioee", "ree", False), NOTA_MLT),
     Serie("ena.bacia", "ENA por bacia", "Hidrologia", "ONS", "ena-diario-por-bacia", "D", "Bacia",
           _ENA, ("ena_bacia",), lambda: _ena("ena_bacia", "nom_bacia", "bacia", False), NOTA_MLT),
+    Serie("ena.usina", "ENA por usina", "Hidrologia", "ONS", "ena-diario-por-reservatorio", "D", "Usina",
+          _ENA, ("ena_usina",), _ena_usina, "Cada usina entra na série no dia em que o ONS passa a publicar a ENA dela. " + NOTA_MLT),
     Serie("ear.subsistema", "EAR por subsistema", "Hidrologia", "ONS", "ear-diario-por-subsistema", "D", "Subsistema",
           _EAR, ("ear_sub",), lambda: _ear("ear_sub", "id_subsistema", "subsistema", True),
           "SIN calculado pela soma dos quatro subsistemas.", "pct", _COM_SIN, SUBSISTEMAS),

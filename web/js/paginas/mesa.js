@@ -6,7 +6,7 @@ import { opcional } from '../clima/comum.js';
 // Onde está o detalhe de cada frase, e de que dados ela saiu.
 const TEMAS = {
   PLD: ['preco', 'pld.diario'], 'PLD estimado': ['pld-estimado', 'pld.horario', 'vento.gefs', 'vento.ecmwf'], CMO: ['preco', 'cmo.semanal', 'cmo.diario'], 'Preço por hora': ['forma', 'pld.horario'], 'Projeção do PMO': ['pmo', 'ons.pmo'], 'Limites do PLD': ['regulatorio?aba=bandeiras', 'limites'], Bandeira: ['regulatorio?aba=bandeiras', 'bandeira.mensal'],
-  ENA: ['hidrologia', 'ena.subsistema'], 'Reservatórios': ['hidrologia', 'ear.subsistema'], GSF: ['gsf', 'balanco.diario'],
+  ENA: ['ena?sub=sin', 'ena.subsistema'], 'Reservatórios': ['hidrologia', 'ear.subsistema'], GSF: ['gsf', 'balanco.diario'],
   'Programa do dia': ['programa', 'programa.diario'], Carga: ['carga', 'carga.diaria'], 'Carga líquida': ['carga-liquida', 'programa.diario', 'vento.gefs', 'vento.ecmwf'], 'Carga em 15 dias': ['carga-prevista', 'temperatura.gefs', 'temperatura.ecmwf'], 'Sobra de energia': ['sobra', 'sobra.vertida'],
   'Chuva em 15 dias': ['chuva', 'chuva.gefs', 'chuva.ecmwf'], Temperatura: ['temperatura', 'temperatura.gefs', 'temperatura.ecmwf'], 'Chuva em 3 meses': ['chuva-meses', 'nmme', 'europeus'], Clima: ['clima', 'clima.roni', 'clima.nino_semanal'],
 };
@@ -40,7 +40,7 @@ function placas(r) {
   if (se.pld) placa('#preco', 'PLD em SE/CO', num(se.pld.dia, 2), 'R$/MWh', `Média do mês: ${num(se.pld.mes, 2)}. Mês anterior: ${num(se.pld.mes_anterior, 2)}`, se.pld.tendencia, { nome: 'CCEE', ate: se.pld.data });
   placa('#preco', 'CMO em SE/CO', num(se.cmo.dia, 2), 'R$/MWh', `De ${num(se.cmo.minimo, 2)} a ${num(se.cmo.maximo, 2)} no dia. Média de 7 dias: ${num(se.cmo.media7, 2)}`, se.cmo.tendencia, { nome: 'DESSEM', ate: se.cmo.data });
   placa('#hidrologia', 'Reservatórios do SIN', num(sin.ear.pct, 1), '% da EAR', `${sinal(sin.ear.delta7, 1)} p.p. em 7 dias, ${sinal(sin.ear.delta_ano, 1)} contra o ano anterior`, sin.ear.tendencia, { nome: 'ONS', ate: sin.ear.data });
-  placa('#hidrologia', `ENA do SIN em ${mesDe(sin.ena.data)}`, num(sin.ena.pct_mes), '% da MLT', `${num(sin.ena.pct_7d)}% nos últimos 7 dias. ${sin.ena.posicao}ª maior em ${sin.ena.anos} anos`, sin.ena.tendencia, { nome: 'ONS', ate: sin.ena.data });
+  placa('#ena?sub=sin', `ENA do SIN em ${mesDe(sin.ena.data)}`, num(sin.ena.pct_mes), '% da MLT', `${num(sin.ena.pct_7d)}% nos últimos 7 dias. ${sin.ena.posicao}ª maior em ${sin.ena.anos} anos`, sin.ena.tendencia, { nome: 'ONS', ate: sin.ena.data });
   placa('#carga', 'Carga do SIN', num(sin.carga.mwmed), 'MWmed', `${sinal(sin.carga.var_semana, 1)}% em 7 dias. Mês: ${sinal(sin.carga.var_ano, 1)}% contra o ano anterior`, sin.carga.tendencia, { nome: 'ONS', ate: sin.carga.data });
   if (t) placa('#temperatura', 'Temperatura em SE/CO', num(t.media, 1), '°C', `${sinal(t.media - t.normal, 1)} °C contra a média da época${t.semana ? `. De ${t.semana.periodo}: ${Object.entries(t.semana.desvio).map(([m, v]) => `${m} ${sinal(v, 1)}`).join(', ')}` : ''}`, t.tendencia, { nome: 'METAR', ate: t.data });
   return h('div', { class: 'placas' }, itens);

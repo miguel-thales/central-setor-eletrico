@@ -15,7 +15,7 @@ import time
 import traceback
 from pathlib import Path
 
-from . import carga_prevista, catalogo, forma, gsf, indices, liquida, mapas, painel, pld_estimado, pmo, previsao, programa, quinzena, radar, referencias, regulatorio, series, similaridade, sobra, temperatura, vento
+from . import carga_prevista, catalogo, ena, forma, gsf, indices, liquida, mapas, painel, pld_estimado, pmo, previsao, programa, quinzena, radar, referencias, regulatorio, series, similaridade, sobra, temperatura, vento
 from .atualizacao import situacao
 from .fontes import temperatura as fonte
 from .fontes import vento as fonte_vento
@@ -24,7 +24,7 @@ from .servidor import WEB, _conjunto, _lista_catalogo, texto_json
 MARCA = ".copia-da-central"
 DIAS_FINOS = 366    # séries horárias e semi-horárias: só o fim, para a cópia continuar leve
 JANELAS = (3, 6, 12, 24)  # meses comparados que a página de anos parecidos oferece
-FORA = {"reservatorio.diario"}  # fora do explorador, por ser grande demais; a página de hidrologia mostra cada reservatório
+FORA = {"reservatorio.diario", "ena.usina"}  # fora do explorador, por serem grandes demais; Hidrologia mostra cada reservatório, e ENA, cada usina
 ESSENCIAIS = ("resumo", "series", "referencias")  # sem estas a cópia não sai: melhor o site de duas horas atrás do que um quebrado
 LICENCAS = """Os arquivos desta pasta foram calculados a partir de dados abertos.
 
@@ -82,6 +82,14 @@ def rotas_aneel() -> dict[str, object]:
     return saida
 
 
+def rotas_ena() -> dict[str, object]:
+    """A série de cada submercado, bacia e usina. Se a conta falhar, estas ficam fora, e a rota `ena` diz por quê: o site sai sem a página, e não sem nada."""
+    try:
+        return {f"ena-local/{l['id']}": lambda id=l["id"]: ena.local(id) for l in ena.resumo()["locais"]}
+    except Exception:
+        return {}
+
+
 def rotas() -> dict[str, object]:
     """Caminho em dados/ -> função que devolve o conteúdo."""
     # "ext." é o prefixo de tudo que vem de externos/.
@@ -89,11 +97,11 @@ def rotas() -> dict[str, object]:
     saida: dict[str, object] = {
         "situacao": _situacao, "resumo": painel.resumo, "reservatorios": painel.reservatorios, "merito": painel.merito,
         "series": lambda: [s for s in publicas if s["id"] not in FORA],
-        "radar": radar.resumo, "programa": programa.resumo, "carga-prevista": carga_prevista.resumo, "carga-liquida-prevista": liquida.prevista, "pld-estimado": pld_estimado.resumo, "sobra": sobra.resumo, "forma": forma.resumo, "pmo": pmo.resumo, "gsf": gsf.resumo,
+        "radar": radar.resumo, "ena": ena.resumo, "programa": programa.resumo, "carga-prevista": carga_prevista.resumo, "carga-liquida-prevista": liquida.prevista, "pld-estimado": pld_estimado.resumo, "sobra": sobra.resumo, "forma": forma.resumo, "pmo": pmo.resumo, "gsf": gsf.resumo,
         "clima": indices.resumo, "previsao": previsao.resumo, "quinzena": quinzena.resumo, "temperatura": temperatura.resumo, "temperatura-meses": temperatura.meses, "referencias": referencias.referencias, **{f"mapa/{k}": f for k, f in mapas.MAPAS.items()},
         "expansao": regulatorio.expansao, "leiloes": regulatorio.leiloes, "limites": regulatorio.limites_pld,
         "decisoes-filtros": regulatorio.filtros_decisoes, "tarifas-filtros": regulatorio.filtros_tarifas,
-        "catalogo": _lista_catalogo, **rotas_aneel(),
+        "catalogo": _lista_catalogo, **rotas_aneel(), **rotas_ena(),
     }
     for receita in similaridade.RECEITAS:
         for meses in JANELAS:

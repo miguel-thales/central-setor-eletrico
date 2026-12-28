@@ -62,7 +62,7 @@ const MENORES = new Set(['de', 'da', 'do', 'das', 'dos', 'e', 'em']);
 // Palavras que chegam sem acento, e siglas que não viram nome próprio.
 const ESCRITA = Object.fromEntries(('Aimorés Amapá Antônio Apiacás Apolônio Araucária Aripuanã Azulão Baturité Caçu Caldeirão Camaçari Cecília Chapecó Colíder Colômbia Comemoração Corumbá Cubatão Cuiabá Curuá Goiânia Guaporé Ibirité Igarapé '
   + 'Iguaçu Ijuí Irapé Itajaí Itaúba Jacuí Jerônimo João José Jupiá Macaé Macaíba Maracanaú Maranhão Mauá Médici Osório Paraguaçu Paraíba Paraná Paranaíba Parnaíba Pecém Pilão Povoação São Sepé Seropédica Simplício '
-  + 'Termoceará Tietê Três Tucuruí Uatumã Venécia Vigário Xingó II III IV VI UTE GNA BBF CSA ERB').split(' ').map((p) => [sem_acento(p), p]));
+  + 'Termoceará Tietê Três Tucuruí Uatumã Venécia Vigário Xingó II III IV VI UTE GNA BBF CSA ERB MG PR CM CS').split(' ').map((p) => [sem_acento(p), p]));
 // Nomes do ONS vêm em maiúsculas: "SERRA DA MESA" vira "Serra da Mesa".
 export const titulo = (t) => (t && t === t.toUpperCase() && t.length > 3
   ? t.toLowerCase().replace(/[\p{L}\d]+/gu, (p, i) => (i && MENORES.has(p) ? p : ESCRITA[p] || p[0].toUpperCase() + p.slice(1))) : t);
@@ -209,6 +209,39 @@ export function seletor({ rotulo, opcoes, valor, aoMudar }) {
   return h('label', { class: 'campo' }, rotulo, h('select', { onchange: (e) => aoMudar(e.target.value) },
     opcoes.map((o) => (Array.isArray(o) ? opcao(o) : h('optgroup', { label: o.grupo }, o.itens.map(opcao))))));
 }
+
+/**
+ * Botões que ligam e desligam cada um por si; um fica sempre ligado, e dois cliques deixam só ele. Com cor, o botão leva a chave da série e serve de legenda.
+ * Com `todos`, o valor que quer dizer todos os outros, um clique troca, e Ctrl com clique soma mais um.
+ */
+export function alternar({ rotulo, opcoes, valor, aoMudar, classe = 'segmentos', todos }) {
+  const lista = (c) => opcoes.map(([v]) => v).filter((v) => c.has(v));
+  let ligados = lista(new Set(valor));
+  const mostrar = () => opcoes.forEach(([v], i) => g.children[i].setAttribute('aria-pressed', String(ligados.includes(v))));
+  const mudar = (c) => { const novos = lista(c); if (!novos.length || String(novos) === String(ligados)) return; ligados = novos; mostrar(); aoMudar(ligados); };
+  const clicar = (v, e) => {
+    const novos = new Set(todos == null || ((e.ctrlKey || e.metaKey || e.shiftKey) && v !== todos) ? ligados : []);
+    if (!novos.delete(v)) novos.add(v);
+    if (todos != null && v !== todos) novos.delete(todos);
+    mudar(todos != null && novos.size === opcoes.length - 1 ? new Set([todos]) : novos);
+  };
+  const g = h('div', { class: classe, role: 'group', 'aria-label': rotulo }, opcoes.map(([v, nome, cor]) => h('button', { type: 'button', title: todos == null ? 'Dois cliques: só este' : 'Ctrl e clique: soma mais um',
+    onclick: (e) => clicar(v, e), ondblclick: () => mudar(new Set([v])) }, cor ? h('i', { class: 'chave', style: { '--cor': cor } }) : null, nome)));
+  mostrar();
+  return g;
+}
+/** Lista de marcar que abre por cima da página. Nada marcado quer dizer todos. */
+export function escolhas({ rotulo, todos, opcoes, valor, aoMudar }) {
+  const marcados = new Set(valor), texto = () => (!marcados.size ? todos : marcados.size < 3 ? opcoes.filter(([v]) => marcados.has(v)).map(([, nome]) => nome).join(' + ') : `${marcados.size} de ${opcoes.length}`);
+  const escolhido = h('span', {}, texto()), limpar = h('button', { type: 'button', class: 'liga', disabled: !marcados.size, onclick: () => { marcados.clear(); linhas.forEach((l) => { l.firstChild.checked = false; }); mudar(); } }, 'Desmarcar');
+  const mudar = () => { escolhido.textContent = texto(); limpar.disabled = !marcados.size; aoMudar(opcoes.map(([v]) => v).filter((v) => marcados.has(v))); };
+  const linhas = opcoes.map(([v, nome]) => h('label', {}, h('input', { type: 'checkbox', checked: marcados.has(v), onchange: (e) => { if (e.target.checked) marcados.add(v); else marcados.delete(v); mudar(); } }), nome));
+  const busca = opcoes.length > 12 ? h('input', { type: 'search', placeholder: 'Procurar', 'aria-label': `Procurar em ${rotulo}`, oninput: (e) => { const q = sem_acento(e.target.value); linhas.forEach((l, i) => { l.hidden = !sem_acento(opcoes[i][1]).includes(q); }); } }) : null;
+  return h('div', { class: 'campo' }, h('span', {}, rotulo), h('details', { class: 'escolhas' }, h('summary', { title: `Escolher: ${rotulo}` }, escolhido), h('div', { class: 'abertas' }, busca, h('div', { class: 'linhas' }, linhas), limpar)));
+}
+const fecharEscolhas = (fora) => { for (const d of document.querySelectorAll('.escolhas[open]')) if (!fora || !d.contains(fora)) { d.open = false; if (!fora) d.firstChild.focus(); } };
+addEventListener('pointerdown', (e) => fecharEscolhas(e.target));
+addEventListener('keydown', (e) => { if (e.key === 'Escape') fecharEscolhas(); });
 
 const ICONES = {
   bom: ['var(--bom)', 'M3 7.5l3 3 5-6.5'], atencao: ['var(--atencao)', null], critico: ['var(--critico)', 'M4 4l6 6M10 4l-6 6'],

@@ -92,6 +92,7 @@ ARQUIVOS = [
     Arquivos("ena_sub", "ena-diario-por-subsistema", r"ENA_DIARIO_SUBSISTEMA_(\d{4})"),
     Arquivos("ena_bacia", "ena-diario-por-bacia", r"ENA_DIARIO_BACIAS_(\d{4})"),
     Arquivos("ena_ree", "ena-diario-por-ree-reservatorio-equivalente-de-energia", r"ENA_DIARIO_REE_(\d{4})"),
+    Arquivos("ena_usina", "ena-diario-por-reservatorio", r"ENA_DIARIO_RESERVATORIOS_(\d{4})"),
     Arquivos("ear_sub", "ear-diario-por-subsistema", r"EAR_DIARIO_SUBSISTEMA_(\d{4})"),
     Arquivos("ear_bacia", "ear-diario-por-bacia", r"EAR_DIARIO_BACIAS_(\d{4})"),
     Arquivos("ear_ree", "ear-diario-por-ree-reservatorio-equivalente-de-energia", r"EAR_DIARIO_REE_(\d{4})"),

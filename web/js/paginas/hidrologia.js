@@ -86,6 +86,6 @@ export default async function hidrologia(params) {
     cabeca('Hidrologia', 'Quanta água chega e quanta está guardada: por subsistema, REE, bacia e reservatório.', ['ena.subsistema', 'reservatorio.diario']), filtros, graficos,
     secao('Reservatórios', 'Com volume útil a partir de 300 hm³. Escolha um para ver o histórico.',
       h('div', { class: 'filtros', style: { margin: '0 0 12px' } }, segmentos({ rotulo: 'Subsistema', valor: '', opcoes: [['', 'Todos'], ...SUBS.map((q) => [q, q === 'SE' ? 'SE/CO' : q])], aoMudar: (v) => { sub = v; listar(); } })), alvo, painel),
-    veja(['radar', 'Bacias e reservatórios fora do comum'], ['sobra', 'Água vertida com máquina disponível'], ['gsf', 'GSF do MRE']),
+    veja(['ena', 'ENA por ano hidrológico, bacia e usina'], ['radar', 'Bacias e reservatórios fora do comum'], ['sobra', 'Água vertida com máquina disponível'], ['gsf', 'GSF do MRE']),
   ];
 }

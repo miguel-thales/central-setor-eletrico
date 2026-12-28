@@ -17,7 +17,7 @@ from .fontes import vento
 
 BRASILIA = timezone(timedelta(hours=-3))
 # O que cada carimbo diz além da fonte: pela série ou, na falta, pelo começo do nome dela.
-PRODUTOS = {"cmo.semanal": "CMO do DECOMP", "cmo": "CMO do DESSEM", "pld": "PLD", "cvu": "CVU", "despacho": "despacho térmico", "ena": "ENA", "ear": "EAR", "reservatorio": "reservatórios", "carga": "carga", "carga.programada": "carga programada e verificada",
+PRODUTOS = {"cmo.semanal": "CMO do DECOMP", "cmo": "CMO do DESSEM", "pld": "PLD", "cvu": "CVU", "despacho": "despacho térmico", "ena": "ENA", "ena.usina": "ENA por usina", "ear": "EAR", "reservatorio": "reservatórios", "carga": "carga", "carga.programada": "carga programada e verificada",
             "programa": "programa do dia", "sobra.cortes": "corte de eólica e solar", "sobra.vertida": "energia vertida", "gsf": "geração do MRE, com a garantia física da CCEE", "pmo": "simulação do PMO",
             "demanda": "demanda", "balanco": "balanço de energia", "intercambio": "intercâmbio", "bandeira": "bandeiras", "clima.roni": "RONI", "clima.oni": "ONI", "clima.nino_semanal": "Niño por semana", "chuva.observada": "pluviômetros"}
 _ANEEL = {"decisoes": "decisões", "expansao": "expansão", "liberacoes": "liberações", "leiloes_geracao": "leilões de geração", "leiloes_transmissao": "leilões de transmissão", "tarifas": "tarifas"}

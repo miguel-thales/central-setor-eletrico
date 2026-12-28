@@ -49,6 +49,7 @@ Não há senha: quem estiver na mesma rede vê tudo, inclusive o que estiver na 
 | Mesa | Fatos do dia por assunto, do PLD à chuva prevista, e a situação de CMO, PLD, ENA, EAR e carga por subsistema, sempre contra uma referência |
 | Fora do comum | Varredura de bacias, reservatórios e séries: o que está nos extremos já vistos nesta época do ano e os recordes dos últimos 30 dias |
 | Hidrologia | EAR e ENA por subsistema, REE e bacia; matriz de ENA desde 2000; reservatórios com volume e vazão |
+| ENA | A ENA bruta de cada ano hidrológico sobre os mesmos dias, com filtro de submercado, bacia, usina, mês e ano, em MWmed ou % da MLT; os últimos nove dias, de que bacia veio a mudança e a posição do ano desde 2000 |
 | Carga e geração | Ano contra ano, geração por fonte, dia médio hora a hora e intercâmbio |
 | Carga líquida | A carga global menos eólica e solar: estimativa por dia e por hora até o 14º dia, com a folga e, até a sexta-feira, com a previsão do deck do DESSEM; o que já se mediu por subsistema, por que mudou e a rampa do fim da tarde |
 | Programa do dia | O que o ONS programou na véspera, por fonte e meia hora; por que cada térmica entra; o corte já programado; a carga medida contra a programada |
@@ -78,6 +79,7 @@ Não há senha: quem estiver na mesma rede vê tudo, inclusive o que estiver na 
 
 | Página | Dado publicado | Conta da central |
 |---|---|---|
+| ENA | ONS: ENA diária por subsistema e por reservatório, com a MLT | A soma das usinas de cada bacia, o % da MLT de um período e a posição entre os anos |
 | Programa do dia | ONS: programação diária, eólica e solar previstas para o programa, API de carga programada e verificada | A fonte de cada conjunto no corte programado: quem tem geração prevista entre 0h e 4h é eólica |
 | Sobra de energia | ONS: energia vertida turbinável e geração não realizada por restrição (constrained-off), desde 2024 | A soma das três parcelas e o cruzamento com o PLD da mesma hora |
 | Forma do preço | CCEE: PLD horário. ONS: balanço de energia por hora | O preço que cada fonte recebe: o PLD de cada hora ponderado pela geração dela |
@@ -87,6 +89,13 @@ Não há senha: quem estiver na mesma rede vê tudo, inclusive o que estiver na 
 | Carga líquida | ONS: balanço de energia por hora, carga programada, eólica e solar previstas para o programa. GEFS e ECMWF: vento. ANEEL: lugar e potência dos parques. CCEE: deck do DESSEM | A subtração e tudo o que vem depois do último programa do ONS |
 | PLD estimado | CCEE: PLD horário e CMO do DESSEM. ANEEL: limites do PLD | A estimativa inteira |
 | Fora do comum | As séries da própria central | A posição entre os anos e os recordes |
+
+### ENA por ano hidrológico
+
+- **De onde sai:** o submercado, do arquivo do ONS por subsistema; a bacia e a usina, do arquivo por reservatório, que costuma chegar um dia depois. A bacia é a soma das usinas dela. Tocantins, São Francisco, Paranapanema e Jequitinhonha ficam em dois submercados, e a central mostra a bacia inteira e cada parte.
+- **A soma confere.** De outubro de 2000 em diante, as usinas somam o submercado no Sul, no Nordeste e no Norte, com menos de 1 MWmed de diferença em qualquer dia. No SE/CO falta a parte da bacia do Teles Pires que o ONS não abre por usina: 35 MWmed em média em 2026.
+- **O ano hidrológico** vai de outubro a setembro. Os anos se comparam nos mesmos dias, e o % da MLT de um período é a soma da ENA dividida pela soma da MLT. A posição é em % da MLT, porque o arquivo tinha 76 usinas em 2000 e tem 154 em 2026.
+- **O fim da série muda.** O ONS revê os últimos dias: entre os arquivos de 27 e de 28 de dezembro de 2026, a ENA do SE/CO no dia 24 baixou 2,1%. E às vezes solta o último dia antes de receber todas as usinas; a página avisa quando falta 1% da MLT ou mais.
 
 ### Projeção do PMO
 
@@ -320,7 +329,7 @@ externos/      seus dados
 referencias/   limites do PLD e GSF contabilizado, mantidos à mão; carga programada de cada dia desde 2021; ENA estimada de 1970 a 1999; chuva de cada mês de 1950 a 2025; média dos modelos de chuva; cidades, pesos e temperatura medida desde 2021; conta que leva a temperatura dos modelos para as cidades; conta que leva o vento à geração eólica e os erros da carga líquida e do PLD estimados; rodadas da previsão sazonal; PLD estimado de cada dia; contornos de bacias e estados (IBGE) e da costa (Natural Earth)
 testes/        testes automáticos
 .github/       as rotinas que mantêm o site
-dados/         o que foi baixado, cerca de 250 MB; fica fora do repositório e a central baixa tudo de novo
+dados/         o que foi baixado, cerca de 320 MB; fica fora do repositório e a central baixa tudo de novo
 ```
 
 ## Créditos e licenças

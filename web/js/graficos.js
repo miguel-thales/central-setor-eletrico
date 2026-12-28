@@ -130,13 +130,14 @@ export function moldura({ titulo, sub, itens = [], antes, desenho, fonte, nome, 
 // ---------------------------------------------------------------- linhas e colunas
 
 /** Caminho SVG reduzido a mínimo e máximo por pixel, para séries longas. */
-function caminho(xs, ys, px, py, { degrau, emenda } = {}) {
+function caminho(xs, ys, px, py, { degrau, emenda, quebras } = {}) {
   let d = '', pena = false, col = null, ini, min, max, fim;
   const denso = xs.length > 2400;
   const ponto = (x, y) => { d += `${pena ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`; pena = true; };
   const despejar = () => { if (col == null) return; ponto(col, py(ini)); if (max !== min) { ponto(col, py(min)); ponto(col, py(max)); ponto(col, py(fim)); } col = null; };
   for (let i = 0; i < xs.length; i++) {
     const v = ys[i];
+    if (quebras?.has(i)) { despejar(); pena = false; }
     if (v == null) { if (!(emenda && ys[i + 1] != null)) { despejar(); pena = false; } continue; }
     const x = px(xs[i]);
     if (denso) {
@@ -149,6 +150,19 @@ function caminho(xs, ys, px, py, { degrau, emenda } = {}) {
   }
   despejar();
   return d;
+}
+
+/** Os trechos contínuos de uma série, em posições: onde falta valor ou o eixo pula, começa outro. */
+function trechos(v, { emenda, quebras } = {}) {
+  const saida = [];
+  let atual = null;
+  v.forEach((q, i) => {
+    if (quebras?.has(i)) atual = null;
+    if (q == null) { if (!(emenda && v[i + 1] != null)) atual = null; return; }
+    if (!atual) saida.push(atual = []);
+    atual.push(i);
+  });
+  return saida;
 }
 
 /** Afasta rótulos que se cobririam. Recebe alturas desejadas e devolve as finais, na mesma ordem. */
@@ -172,9 +186,10 @@ export const FORMATO_X = {
 
 /**
  * op: { titulo, sub, unidade, casas, altura, x, tipoX: tempo|ano|hora|cat, rotulos, formatoX, fonte, nota,
- *   series: [{ nome, v, cor, tipo: linha|coluna, traco, largura, rotulo }], empilhar,
+ *   series: [{ nome, v, cor, tipo: linha|coluna, traco, largura, rotulo, frente, area }], empilhar,   frente: passa por cima das outras linhas; area: cheia até o zero
  *   fundo: [{ nome, v }], faixa: { nome, min, max, cor } ou uma lista, da mais larga para a mais estreita, refs: [{ valor, nome }], marcas: [{ x, nome }],
- *   zero, limites: [min, max], extra(i): [[valor, nome]], mini }
+ *   zero, limites: [min, max], extra(i): [[valor, nome]], mini,
+ *   marcasX(largura): [[x, nome]] para um eixo próprio, quebras: posições em que o eixo pula e a linha recomeça, emenda: um dia sem valor não corta a linha }
  */
 export function grafico(op) {
   const { x, series, casas = 0, unidade = '', tipoX = 'tempo', rotulos, fundo = [], refs = [], marcas = [], empilhar } = op;
@@ -182,7 +197,8 @@ export function grafico(op) {
   const formatoX = op.formatoX || (tipoX === 'cat' ? (i) => rotulos[i] : FORMATO_X[tipoX]);
   const colunas = series.filter((c) => c.tipo === 'coluna'), linhas = series.filter((c) => c.tipo !== 'coluna');
   const altura = op.altura || (op.mini ? 130 : 250);
-  const emenda = tipoX === 'ano'; // 29/02 não existe em ano comum: o traço passa direto
+  const emenda = op.emenda ?? tipoX === 'ano', quebras = op.quebras?.length ? new Set(op.quebras) : null; // 29/02 não existe em ano comum: o traço passa direto
+  const naFrente = [...linhas].sort((a, b) => !!a.frente - !!b.frente);
 
   // Limites do eixo
   let min = Infinity, max = -Infinity;
@@ -227,19 +243,23 @@ export function grafico(op) {
         s('text', { x: esq - 8, y: py(v) + 4, 'text-anchor': 'end', class: 'num' }, rotY(v)));
     }
     let ultimo = -Infinity;
-    for (const [v, t] of marcasX(tipoX, x0, x1, lp, rotulos)) {
+    for (const [v, t] of op.marcasX ? op.marcasX(lp) : marcasX(tipoX, x0, x1, lp, rotulos)) {
       const m = largura(t) / 2, c = Math.max(esq + m - 6, Math.min(esq + lp + Math.min(dir, 8) - m, px(v)));
       if (c - m < ultimo + 6) continue;
       ultimo = c + m;
       svg.append(s('text', { x: c, y: altura - 6, 'text-anchor': 'middle', class: 'num' }, t));
     }
 
+    const entre = (onde, alto, baixo) => { // o desenho entre duas curvas, nas posições dadas
+      const ponto = (i, v) => `${px(posicoes[i]).toFixed(1)} ${py(v).toFixed(1)}`;
+      return `M${[...onde.map((i) => ponto(i, alto(i))), ...[...onde].reverse().map((i) => ponto(i, baixo(i)))].join('L')}Z`;
+    };
     for (const faixa of faixas) {
-      const ida = [], volta = [];
-      x.forEach((v, i) => { if (faixa.min[i] != null) { ida.push(`${px(posicoes[i]).toFixed(1)} ${py(faixa.max[i]).toFixed(1)}`); volta.unshift(`${px(posicoes[i]).toFixed(1)} ${py(faixa.min[i]).toFixed(1)}`); } });
-      if (ida.length) svg.append(s('path', { d: `M${[...ida, ...volta].join('L')}Z`, fill: faixa.cor || 'var(--fundo-linha)', opacity: faixa.cor ? 0.2 : 0.45 }));
+      const cheias = quebras ? trechos(faixa.min, { emenda, quebras }) : [x.map((_, i) => i).filter((i) => faixa.min[i] != null)];
+      for (const t of cheias) if (t.length) svg.append(s('path', { d: entre(t, (i) => faixa.max[i], (i) => faixa.min[i]), fill: faixa.cor || 'var(--fundo-linha)', opacity: faixa.cor ? 0.2 : 0.45 }));
     }
-    for (const f of fundo) svg.append(s('path', { d: caminho(posicoes, f.v, px, py, { emenda }), fill: 'none', stroke: 'var(--fundo-linha)', 'stroke-width': 1 }));
+    for (const c of linhas) if (c.area) for (const t of trechos(c.v, { emenda, quebras })) svg.append(s('path', { d: entre(t, (i) => c.v[i], () => 0), fill: c.cor, opacity: 0.13 }));
+    for (const f of fundo) svg.append(s('path', { d: caminho(posicoes, f.v, px, py, { emenda, quebras }), fill: 'none', stroke: 'var(--fundo-linha)', 'stroke-width': 1 }));
 
     if (colunas.length) {
       const wBanda = (banda / (x1 - x0)) * lp, n = empilhar ? 1 : colunas.length;
@@ -274,8 +294,8 @@ export function grafico(op) {
     }
     for (const { xm, linha } of nomes) svg.append(s('line', { x1: xm, x2: xm, y1: 16 + 13 * linha, y2: topo + ap, stroke: 'var(--eixo)' }));
     for (const { nome, xm, fim, linha } of nomes) svg.append(s('text', { x: xm + (fim ? -5 : 5), y: 11 + 13 * linha, 'text-anchor': fim ? 'end' : 'start', stroke: 'var(--quadro)', 'stroke-width': 3, 'paint-order': 'stroke' }, nome));
-    for (const c of linhas) {
-      svg.append(s('path', { d: caminho(posicoes, c.v, px, py, { degrau: c.degrau, emenda }), fill: 'none', stroke: c.cor, 'stroke-width': c.largura || 2, 'stroke-linejoin': 'round', 'stroke-linecap': c.traco ? 'butt' : 'round', 'stroke-dasharray': c.traco ? '6 4' : null }));
+    for (const c of naFrente) {
+      svg.append(s('path', { d: caminho(posicoes, c.v, px, py, { degrau: c.degrau, emenda, quebras }), fill: 'none', stroke: c.cor, 'stroke-width': c.largura || 2, 'stroke-linejoin': 'round', 'stroke-linecap': c.traco ? 'butt' : 'round', 'stroke-dasharray': c.traco ? '6 4' : null }));
     }
     // Rótulos no fim das linhas e das referências. Os da margem direita se afastam se forem se cobrir.
     const pontas = [...rotuladas.map((r) => ({ x: px(posicoes[r.i]), y: py(r.c.v[r.i]), texto: r.texto, cor: r.c.cor, ponto: !r.c.traco, classe: 'rotulo', acima: r.c.rotuloAcima })),

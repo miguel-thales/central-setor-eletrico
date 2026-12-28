@@ -24,14 +24,14 @@ def pytest_sessionfinish():
 @pytest.fixture(autouse=True)
 def isolado(monkeypatch):
     """Pastas vazias, caches limpos e rede proibida a cada teste."""
-    from central import ajuste, atualizacao, carga_prevista, chuva_mensal, consulta, forma, grades, gsf, historico, indices, liquida, medias, pld_estimado, pmo, previsao, programa, quinzena, radar, series, servidor, similaridade, sobra, temperatura, vento
+    from central import ajuste, atualizacao, carga_prevista, chuva_mensal, consulta, ena, forma, grades, gsf, historico, indices, liquida, medias, pld_estimado, pmo, previsao, programa, quinzena, radar, series, servidor, similaridade, sobra, temperatura, vento
     from central.fontes import carga
 
     assert BASE in config.DADOS.parents
     shutil.rmtree(BASE, ignore_errors=True)
     config.preparar_pastas()
     config.EXTERNOS.mkdir(parents=True)
-    for modulo in (ajuste, carga_prevista, series, similaridade, consulta, servidor, chuva_mensal, forma, grades, gsf, indices, liquida, medias, pld_estimado, pmo, previsao, programa, quinzena, radar, sobra, temperatura, vento):
+    for modulo in (ajuste, carga_prevista, series, similaridade, consulta, servidor, chuva_mensal, ena, forma, grades, gsf, indices, liquida, medias, pld_estimado, pmo, previsao, programa, quinzena, radar, sobra, temperatura, vento):
         for f in vars(modulo).values():
             if hasattr(f, "cache_clear"):
                 f.cache_clear()

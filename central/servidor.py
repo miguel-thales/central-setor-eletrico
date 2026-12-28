@@ -23,7 +23,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from . import __version__, atualizacao, carga_prevista, catalogo, config, consulta, forma, gsf, indices, liquida, mapas, painel, pld_estimado, pmo, previsao, programa, quinzena, radar, referencias, regulatorio, series, similaridade, sobra, temperatura
+from . import __version__, atualizacao, carga_prevista, catalogo, config, consulta, ena, forma, gsf, indices, liquida, mapas, painel, pld_estimado, pmo, previsao, programa, quinzena, radar, referencias, regulatorio, series, similaridade, sobra, temperatura
 from .deposito import manifesto, versao
 from .rede import FalhaRede, liberar
 
@@ -101,6 +101,8 @@ ROTAS = {
     "merito": painel.merito,
     "perfil": lambda dim: painel.perfil(series.resolver("balanco.horario", dim)),
     "radar": radar.resumo,
+    "ena": ena.resumo,
+    "ena-local": ena.local,
     "programa": programa.resumo,
     "carga-prevista": carga_prevista.resumo,
     "carga-liquida": lambda dim: liquida.medida(series.resolver("balanco.horario", dim)),

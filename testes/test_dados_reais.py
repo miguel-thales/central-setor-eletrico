@@ -34,6 +34,18 @@ def test_sin_e_a_soma_dos_subsistemas():
                   abs(max(pct) filter (dim = 'SIN') - 100 * sum(mwmed) filter (dim <> 'SIN') / sum(mlt) filter (dim <> 'SIN')) > 0.01 limit 5""", "ena.subsistema") == []
 
 
+def test_usinas_somam_o_submercado():
+    """A ENA por bacia e usina fecha com a do submercado. No SE/CO, o ONS não abre por usina uma parte pequena da bacia do Teles Pires."""
+    usinas = PASTA.parent / "bruto" / "ena_usina"
+    if not any(usinas.glob("*.parquet")):
+        pytest.skip("sem dados de ENA por usina")
+    r = sql(f"""with u as (select cast(ena_data as date) data, trim(id_subsistema) dim, trim(nom_reservatorio) usina, avg(ena_bruta_res_mwmed) v from read_parquet('{usinas.as_posix()}/*.parquet', union_by_name = true) group by all),
+                     soma as (select data, dim, sum(v) v from u group by all)
+                select dim, max(abs(s.v - e.mwmed)), max(e.mwmed - s.v), sum(s.v) / sum(e.mwmed) from soma s join {{0}} e using (data, dim) where data >= date '2000-10-01' group by 1""", "ena.subsistema")
+    assert len(r) == 4 and all(maior < 1 for dim, maior, _, _ in r if dim != "SE")
+    assert all(0 <= falta < 400 and parte > .995 for dim, _, falta, parte in r if dim == "SE")
+
+
 def test_ena_longa_continua_a_publicada():
     assert sql("""select count(*) from {0} l full join (select data, dim, mwmed from {1} where mwmed is not null and mlt > 0) p using (data, dim)
                   where data >= date '2000-01-01' and abs(coalesce(l.mwmed, 0) - coalesce(p.mwmed, 0)) > 0.01""", "ena.longa", "ena.subsistema") == [(0,)]

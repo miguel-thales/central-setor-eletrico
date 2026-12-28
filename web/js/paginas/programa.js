@@ -10,17 +10,18 @@ const faixaDaHora = (v) => { const f = (x) => `${Math.floor(x)}h${x % 1 ? '30' :
 const diaDa = (d) => `${SEMANA[new Date(ms(d)).getUTCDay()]}, ${dia(d)}`;
 
 const curva = (r, dim) => largo(grafico({
-  titulo: `Geração programada para ${data(r.dia)}, ${NOMES[dim]}`, sub: `MWmed a cada meia hora, por fonte. A linha é o total programado para ${data(r.semana)}, uma semana antes.`, ref: REF, fonte: FONTE, unidade: 'MWmed', altura: 300, x: MEIAS, tipoX: 'hora', formatoX: faixaDaHora, empilhar: true,
-  series: [...FONTES_GERACAO.map(([k, nome, cor]) => ({ nome, v: r.curva[dim][k], cor, tipo: 'coluna' })), { nome: 'Uma semana antes', v: r.curva_semana[dim], cor: 'var(--tinta)' }],
+  titulo: `Geração programada para ${data(r.dia)}, ${NOMES[dim]}`, sub: `MWmed a cada meia hora, por fonte.${r.curva_semana ? ` A linha é o total programado para ${data(r.semana)}, uma semana antes.` : ''}`, ref: REF, fonte: FONTE, unidade: 'MWmed', altura: 300, x: MEIAS, tipoX: 'hora', formatoX: faixaDaHora, empilhar: true,
+  series: [...FONTES_GERACAO.map(([k, nome, cor]) => ({ nome, v: r.curva[dim][k], cor, tipo: 'coluna' })), ...(r.curva_semana ? [{ nome: 'Uma semana antes', v: r.curva_semana[dim], cor: 'var(--tinta)' }] : [])],
   extra: (i) => [[num(FONTES_GERACAO.reduce((a, [k]) => a + (r.curva[dim][k][i] || 0), 0)), 'total']],
 }));
 
 function porFonte(r, dim) {
   const total = (q) => FONTES_GERACAO.reduce((a, [k]) => a + (r.media[q][dim][k] || 0), 0), valor = (k, q) => (k ? r.media[q][dim][k] : total(q));
+  const contra = (id, q) => (r.media[q] ? [{ id, nome: `contra ${dia(r[q])}`, tipo: 'numero', sinal: true, valor: (l) => valor(l.k, 'dia') - valor(l.k, q) }] : []); // o ONS pode pular o arquivo de um dia
   return tabela({
     linhas: [...FONTES_GERACAO.map(([k, nome]) => ({ k, nome })), { k: null, nome: 'Total' }], semOrdem: true, nome: `Programa por fonte ${CURTOS[dim]} ${r.dia}`, ref: REF, nota: `Fonte: ${FONTE}.`,
     colunas: [{ id: 'nome', nome: `Média do dia, ${CURTOS[dim]}`, tipo: 'texto' }, { id: 'dia', nome: `${dia(r.dia)}, MWmed`, tipo: 'numero', valor: (l) => valor(l.k, 'dia') }, { id: 'parte', nome: '% do total', tipo: 'numero', valor: (l) => (100 * valor(l.k, 'dia')) / total('dia') },
-      { id: 'v', nome: `contra ${dia(r.vespera)}`, tipo: 'numero', sinal: true, valor: (l) => valor(l.k, 'dia') - valor(l.k, 'vespera') }, { id: 's', nome: `contra ${dia(r.semana)}`, tipo: 'numero', sinal: true, valor: (l) => valor(l.k, 'dia') - valor(l.k, 'semana') }],
+      ...contra('v', 'vespera'), ...contra('s', 'semana')],
   });
 }
 
@@ -67,7 +68,7 @@ const medido = (r) => pequenos({
 });
 
 const termicas = (r) => tabela({
-  linhas: r.termicas.map((t) => ({ ...t, muda: t.dia - t.semana, motivoNome: t.motivo ? r.motivos.nomes[t.motivo] : null })), ordem: { id: 'dia', desc: true }, altura: '460px', nome: `Térmicas programadas ${r.dia}`, ref: REF, nota: `Fonte: ${FONTE}. O motivo é o que responde pela maior parte do dia.`,
+  linhas: r.termicas.map((t) => ({ ...t, muda: t.semana == null ? null : t.dia - t.semana, motivoNome: t.motivo ? r.motivos.nomes[t.motivo] : null })), ordem: { id: 'dia', desc: true }, altura: '460px', nome: `Térmicas programadas ${r.dia}`, ref: REF, nota: `Fonte: ${FONTE}. O motivo é o que responde pela maior parte do dia.`,
   colunas: [{ id: 'usina', nome: 'Térmica', tipo: 'texto' }, { id: 'dim', nome: 'Subsistema', tipo: 'texto', valor: (l) => CURTOS[l.dim] }, { id: 'motivoNome', nome: 'Principal motivo', tipo: 'texto' }, { id: 'dia', nome: `${dia(r.dia)}, MWmed`, tipo: 'numero' }, { id: 'vespera', nome: dia(r.vespera), tipo: 'numero' }, { id: 'semana', nome: dia(r.semana), tipo: 'numero' }, { id: 'muda', nome: 'contra uma semana antes', tipo: 'numero', sinal: true }],
 });
 
@@ -83,8 +84,8 @@ export default async function programa(params) {
     h('div', { class: 'filtros', style: { 'margin-top': '0' } }, segmentos({ rotulo: 'Subsistema', valor: dim, opcoes: ['SIN', ...SUBS].map((q) => [q, CURTOS[q]]), aoMudar: (v) => { dim = v; gravar({ sub: v }); desenhar(); } })),
     alvo,
     r.carga ? secao('O consumo seguiu o programa?', 'O PLD do dia sai do programa. Carga acima dele não muda esse preço: é atendida em tempo real, e aparece no programa dos dias seguintes.', carga) : null,
-    secao('Corte de eólica e solar já no programa', ['O que o ONS decide cortar ainda na véspera. O corte total, com o de tempo real, está em ', h('a', { href: '#sobra' }, 'Sobra de energia'), '.'], h('div', { class: 'grade' }, cortes(r), corteDoDia(r))),
-    secao('O programa costuma acertar?', null, medido(r)),
+    r.cortes.length ? secao('Corte de eólica e solar já no programa', ['O que o ONS decide cortar ainda na véspera. O corte total, com o de tempo real, está em ', h('a', { href: '#sobra' }, 'Sobra de energia'), '.'], h('div', { class: 'grade' }, cortes(r), r.corte_do_dia.eolica ? corteDoDia(r) : null)) : null,
+    r.medido.dias ? secao('O programa costuma acertar?', null, medido(r)) : null,
     secao('Térmica a térmica', null, termicas(r)),
     secao('Como ler', null, notas([
       'O programa diário é o que o ONS fecha na véspera com o DESSEM. É dele que sai o PLD horário do dia.',

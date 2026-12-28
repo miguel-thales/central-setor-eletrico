@@ -9,7 +9,7 @@ const PARCELAS = [['vertida', 'Água vertida com máquina disponível', 'var(--a
 const TIPOS = { eolica: 'Eólica', solar: 'Solar' }, t = (m) => ms(`${m}-01`);
 
 const mensal = (r) => largo(grafico({
-  titulo: 'O que o sistema deixou de gerar, mês a mês', sub: `MWmed. ${mes(t(r.meses.at(-1)))} vai até ${data(r.ate)}.`, ref: REF, fonte: FONTE, unidade: 'MWmed', altura: 280, x: r.meses.map(t), nomeX: 'Mês', formatoX: mes, empilhar: true,
+  titulo: 'O que o sistema deixou de gerar, mês a mês', sub: `MWmed.${r.ate.startsWith(r.meses.at(-1)) ? ` ${mes(t(r.meses.at(-1)))} vai até ${data(r.ate)}.` : ` As três medidas vão até ${data(r.ate)}.`}`, ref: REF, fonte: FONTE, unidade: 'MWmed', altura: 280, x: r.meses.map(t), nomeX: 'Mês', formatoX: mes, empilhar: true,
   series: PARCELAS.map(([k, nome, cor]) => ({ nome, v: r.mensal[k], cor, tipo: 'coluna' })), extra: (i) => [[num(PARCELAS.reduce((a, [k]) => a + (r.mensal[k][i] || 0), 0)), 'soma']],
 }));
 
@@ -54,7 +54,7 @@ export default async function sobra() {
   return [
     cabeca('Sobra de energia', 'A energia que o sistema podia gerar e não gerou: água que passou pelo vertedouro com máquina disponível e corte de eólicas e solares.', REF),
     fatos(r.fatos),
-    h('div', { class: 'grade' }, mensal(r), porHora(r), noPreco(r), percentual(r), porque(r)),
+    h('div', { class: 'grade' }, mensal(r), porHora(r), r.preco.length ? noPreco(r) : null, percentual(r), porque(r)),
     secao('Onde sobra', `Média dos últimos ${r.janela.dias} dias com as três medidas. ${periodo}`, h('div', { class: 'filtros', style: { 'margin-top': '0' } }, segmentos({ rotulo: 'Ver', valor: 'estados', opcoes: [['estados', 'Cortes por estado'], ['usinas', 'Cortes por usina'], ['agua', 'Água vertida']], aoMudar: mostrar })), onde),
     secao('Como ler', null, notas([
       'Água vertida turbinável é a que passou pelo vertedouro enquanto havia máquina disponível para usá-la. Sem essa sobra, a mesma água teria virado energia.',

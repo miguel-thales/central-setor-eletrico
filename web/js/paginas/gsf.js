@@ -7,7 +7,7 @@ import { fatos, notas, mesAno } from '../clima/comum.js';
 const REF = 'gsf.mensal', FONTE = 'ONS (geração) e CCEE (garantia física e PLD); cálculo da central', t = (m) => ms(`${m}-01`);
 
 const mensal = (r) => largo(grafico({
-  titulo: 'GSF do MRE, mês a mês', sub: `Geração das hidrelétricas em % da garantia física sazonalizada. ${mesAno(`${r.meses.at(-1).mes}-01`)} vai até ${data(r.ate)}.`, ref: REF, fonte: `${FONTE}; GSF contabilizado: CCEE, InfoMercado`, unidade: '% da garantia física', casas: 1, altura: 280,
+  titulo: 'GSF do MRE, mês a mês', sub: `Geração das hidrelétricas em % da garantia física sazonalizada.${r.ate.startsWith(r.meses.at(-1).mes) ? ` ${mesAno(`${r.meses.at(-1).mes}-01`)} vai até ${data(r.ate)}.` : ''}`, ref: REF, fonte: `${FONTE}; GSF contabilizado: CCEE, InfoMercado`, unidade: '% da garantia física', casas: 1, altura: 280,
   x: r.meses.map((m) => t(m.mes)), nomeX: 'Mês', formatoX: mes, refs: [{ nome: 'Garantia física', valor: 100, casas: 0 }],
   series: [{ nome: 'Estimativa da central', v: r.meses.map((m) => m.gsf), cor: 'var(--agua)', tipo: 'coluna' }, { nome: 'Contabilizado pela CCEE', v: r.meses.map((m) => m.oficial), cor: 'var(--tinta)' }],
 }));
@@ -39,7 +39,7 @@ export default async function gsf() {
         { id: 'geracao', nome: 'Geração hidráulica, MWmed', tipo: 'numero' }, { id: 'garantia', nome: 'Garantia física do mês, MWmed', tipo: 'numero' }, { id: 'pld', nome: 'PLD ponderado, R$/MWh', tipo: 'numero', casas: 2 }, { id: 'custo', nome: 'Custo, R$/MWh', tipo: 'numero', casas: 1 }] })),
     secao('Como ler', null, notas([
       'GSF abaixo de 100%: o conjunto gerou menos do que a garantia física, e cada usina do MRE recebe só essa parte. Quem vendeu tudo compra a diferença ao PLD. Acima de 100% há sobra, chamada energia secundária.',
-      `É estimativa da central: a geração hidráulica que o ONS publica todo dia, dividida pela garantia física sazonalizada que a CCEE fixa em fevereiro para o ano. ${f.n ? `Nos ${f.n} meses já contabilizados, de ${mesAno(`${f.de}-01`)} a ${mesAno(`${f.ate}-01`)}, errou ${num(f.medio, 1)} ponto em média.` : ''}`,
+      `É estimativa da central: a geração hidráulica que o ONS publica todo dia, dividida pela garantia física sazonalizada que a CCEE fixa em fevereiro para o ano. ${f ? `Nos ${f.n} meses já contabilizados, de ${mesAno(`${f.de}-01`)} a ${mesAno(`${f.ate}-01`)}, errou ${num(f.medio, 1)} ponto em média.` : ''}`,
       'A geração do ONS inclui usinas fora do MRE e não desconta perdas; a diferença para o número contabilizado vem daí.',
       'O custo é o de uma usina sem seguro, sem repactuação do risco hidrológico e com a mesma sazonalização do conjunto. Para uma carteira real, troque pela garantia física e pelos contratos dela.',
       'Entre janeiro e fevereiro o mês corrente pode ficar sem estimativa, até a CCEE publicar a sazonalização do ano.',

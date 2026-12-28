@@ -22,11 +22,11 @@ function leque(r, dim) {
 
 /** Cada linha é uma edição; lida de cima para baixo, uma coluna conta como a projeção daquele mês andou até o preço que ocorreu. */
 function edicoes(r, dim) {
-  const m = r.matriz, v = m.valores[dim], real = m.realizado[dim], temReal = real.some((x) => x != null), corrente = m.meses.indexOf(m.corrente);
+  const m = r.matriz, v = m.valores[dim], real = m.realizado?.[dim] || m.meses.map(() => null), temReal = real.some((x) => x != null), corrente = m.meses.indexOf(m.corrente);
   const todos = [...v.flat(), ...real].filter((x) => x != null).sort((a, b) => a - b), teto = Math.ceil(todos[Math.floor(todos.length * 0.97)] / 50) * 50, piso = Math.floor(todos[0] / 10) * 10;
   const anos = [...new Set(m.meses.map((x) => x.slice(0, 4)))];
   return largo(calor({
-    titulo: `Como a projeção de cada mês mudou, ${NOMES[dim]}`, sub: 'PLD esperado, em R$/MWh. Linhas: edição do PMO. Colunas: mês do preço. A última linha é o PLD que ocorreu.', ref: [...REFS, 'pld.diario'], fonte: `${FONTE}; PLD da CCEE`,
+    titulo: `Como a projeção de cada mês mudou, ${NOMES[dim]}`, sub: `PLD esperado, em R$/MWh. Linhas: edição do PMO. Colunas: mês do preço.${temReal ? ' A última linha é o PLD que ocorreu.' : ''}`, ref: temReal ? [...REFS, 'pld.diario'] : REFS, fonte: temReal ? `${FONTE}; PLD da CCEE` : FONTE,
     unidade: 'R$/MWh', casas: 0, escala: sequencial(piso, teto), nomeLinhas: 'Edição', linhas: [...r.edicoes.map((e) => ({ nome: edicao(e) })), ...(temReal ? [{ nome: 'PLD médio', secao: 'O que ocorreu' }] : [])],
     colunas: m.meses.map((x) => ({ nome: mesAno(`${x}-01`).slice(0, 3), completo: mesAno(`${x}-01`) })), faixas: anos.map((a) => ({ nome: a, n: m.meses.filter((x) => x.startsWith(a)).length })),
     celula: (i, j) => {
@@ -97,7 +97,7 @@ export default async function pmo(params) {
     fatos(r.fatos),
     h('div', { class: 'filtros', style: { 'margin-top': '0' } }, segmentos({ rotulo: 'Submercado', valor: dim, opcoes: SUBS.map((q) => [q, CURTOS[q]]), aoMudar: (v) => { dim = v; gravar({ sub: v }); desenhar(); } })),
     alvo,
-    secao('O que mudou nas premissas', `Médias do SIN para ${r.seguinte}, o próximo ano inteiro da simulação.`, premissas(r)),
+    secao('O que mudou nas premissas', `Médias do SIN para ${r.seguinte}, o primeiro ano inteiro da simulação.`, premissas(r)),
     h('div', { class: 'grade', style: { 'margin-top': '16px' } }, largo(armazenamento(r))),
     r.erro.length ? secao('Quanto a simulação costuma errar', `Projeções das últimas edições contra o PLD médio que ocorreu em SE/CO. Preço acima da faixa: passou do que nove em cada dez cenários previam.`, acerto(r)) : null,
     secao('Mês a mês', null, porMes),

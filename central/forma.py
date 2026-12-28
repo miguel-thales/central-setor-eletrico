@@ -19,6 +19,7 @@ MESES_DO_MAPA = 24
 FAIXAS = tuple(range(15, 60, 5))  # % da carga atendida por eólica e solar: onde começa cada faixa
 DESCOLOU = 1                      # R$/MWh: diferença mínima para dizer que o submercado se separou do SE/CO
 LIQUIDA_DESDE = "2022-01-01"
+POUCOS_DIAS = 90                  # do ano que começa: antes disso o preço que cada fonte recebeu ainda é o do ano anterior
 
 
 def _de(id: str) -> str:
@@ -48,7 +49,7 @@ def _mapa(c, meses: list[str]) -> dict:
 def _captura(c, por: str) -> pd.DataFrame:
     """Preço médio simples e, por fonte, o preço ponderado pela geração dela, em % do simples. Usa só as horas que têm os dois."""
     pesos = ", ".join(f"100 * (sum(pld * {f}) / nullif(sum({f}), 0)) / avg(pld) {f}, avg({f}) {f}_mw" for f in FONTES)
-    return c.execute(f"select {por} quando, dim, avg(pld) simples, {pesos} from p join b using (data, dim) group by all order by quando").df()
+    return c.execute(f"select {por} quando, dim, count(distinct dia) dias, avg(pld) simples, {pesos} from p join b using (data, dim) group by all order by quando").df()
 
 
 def _por_dia(c) -> pd.DataFrame:
@@ -86,13 +87,15 @@ def resumo() -> dict:
         dia, sub, parte = _por_dia(c), _submercados(c), _pela_participacao(c)
     col = lambda t, s, campo, eixo, chave="mes", casas=0: [_num(v, casas) for v in t[t["dim"] == s].set_index(chave)[campo].reindex(eixo)]
     eixo_anos = [str(a) for a in range(DESDE, fim.year + 1)]
-    # Fonte que quase não existe no submercado não tem preço que diga algo.
-    tem = {s: [f for f in FONTES if (anos[(anos["dim"] == s) & (anos["quando"] == eixo_anos[-1])][f"{f}_mw"] >= 100).any()] for s in SUBSISTEMAS}
+    # Fonte que quase não existe no submercado não tem preço que diga algo. Nos primeiros dias de janeiro só há geração do ano anterior.
+    recentes = anos[anos["quando"].isin(eixo_anos[-2:])]
+    tem = {s: [f for f in FONTES if (recentes[recentes["dim"] == s][f"{f}_mw"] >= 100).any()] for s in SUBSISTEMAS}
+    dias = anos[anos["dim"] == "SE"].set_index("quando")["dias"]
     saida = {
         "ate": fim.isoformat(), "meses": todos, "mapa": {"meses": todos[-MESES_DO_MAPA:], "valores": mapa},
         "captura": {s: {"mes": {"simples": col(meses, s, "simples", todos, "quando"), **{f: col(meses, s, f, todos, "quando") for f in tem[s]}},
                         "ano": {"simples": col(anos, s, "simples", eixo_anos, "quando"), **{f: col(anos, s, f, eixo_anos, "quando") for f in tem[s]}}} for s in SUBSISTEMAS},
-        "anos": eixo_anos, "dia": {s: {k: col(dia, s, k, todos) for k in ("barato", "caro", "no_piso")} for s in SUBSISTEMAS},
+        "anos": eixo_anos, "ano": next((a for a in reversed(eixo_anos) if dias.get(a, 0) >= POUCOS_DIAS), eixo_anos[-1]), "dia": {s: {k: col(dia, s, k, todos) for k in ("barato", "caro", "no_piso")} for s in SUBSISTEMAS},
         "submercados": {s: {"dif": col(sub, s, "dif", todos, casas=1), "horas": col(sub, s, "horas", todos, casas=1)} for s in SUBSISTEMAS[1:]}, "participacao": parte,
     }
     return saida | {"fatos": _fatos(saida)}
@@ -111,15 +114,20 @@ def _fatos(r: dict) -> list[dict]:
     dif = [None if a is None or b is None else a - b for a, b in zip(d["caro"], d["barato"])]
     janela = range(max(0, len(dif) - 13), len(dif) - 1)
     pico = max((i for i in janela if dif[i] is not None), key=lambda i: dif[i], default=None)
-    texto = f"Em {_nome(mes, r['ate'])} a hora mais cara em SE/CO foi a das {cara}h, com R$ {pt(horas[cara])} na média" + (f"; em {iguais} das 24 horas a média não passou de R$ {pt(horas[barata])}." if iguais >= 3 else f", e a mais barata a das {barata}h, com R$ {pt(horas[barata])}.")
-    if dif[-1] is not None:
-        texto += f" As 4 horas mais caras do dia custaram em média R$ {pt(dif[-1])} a mais que as 4 mais baratas"
-        texto += f"; o maior valor em 12 meses foi R$ {pt(dif[pico])}, em {_nome(r['meses'][pico])}." if pico is not None else "."
+    if horas[cara] == horas[barata]:  # acontece no começo do mês, com tudo no piso
+        texto = f"Em {_nome(mes, r['ate'])} o PLD de SE/CO {'ficou no piso em todas as horas' if d['no_piso'][-1] == 100 else 'teve quase a mesma média em todas as horas do dia'}, R$ {pt(horas[cara])}/MWh."
+        texto += f" Em 12 meses, a maior diferença entre as 4 horas mais caras e as 4 mais baratas do dia foi de R$ {pt(dif[pico])}, em {_nome(r['meses'][pico])}." if pico is not None else ""
+    else:
+        texto = f"Em {_nome(mes, r['ate'])} a hora mais cara em SE/CO foi a das {cara}h, com R$ {pt(horas[cara])} na média" + (f"; em {iguais} das 24 horas a média não passou de R$ {pt(horas[barata])}." if iguais >= 3 else f", e a mais barata a das {barata}h, com R$ {pt(horas[barata])}.")
+        if dif[-1] is not None:
+            texto += f" As 4 horas mais caras do dia custaram em média R$ {pt(dif[-1])} a mais que as 4 mais baratas"
+            texto += f"; o maior valor em 12 meses foi R$ {pt(dif[pico])}, em {_nome(r['meses'][pico])}." if pico is not None else "."
     fatos = [{"tema": "Dentro do dia", "texto": texto}]
-    ano, antes = r["anos"][-1], r["anos"][-2] if len(r["anos"]) > 1 else None
+    k = r["anos"].index(r["ano"])
+    ano, antes = r["ano"], r["anos"][k - 1] if k else None
     c = {s: r["captura"][s]["ano"] for s in SUBSISTEMAS}
-    partes = [f"{nome} em {CURTO[s]}, {pt(c[s][f][-1])}%" + (f" ({pt(c[s][f][-2])}% em {antes})" if antes and c[s][f][-2] is not None else "")
-              for s, f, nome in (("SE", "solar", "a solar"), ("NE", "solar", "a solar"), ("NE", "eolica", "a eólica")) if f in c[s] and c[s][f][-1] is not None]
+    partes = [f"{nome} em {CURTO[s]}, {pt(c[s][f][k])}%" + (f" ({pt(c[s][f][k - 1])}% em {antes})" if antes and c[s][f][k - 1] is not None else "")
+              for s, f, nome in (("SE", "solar", "a solar"), ("NE", "solar", "a solar"), ("NE", "eolica", "a eólica")) if f in c[s] and c[s][f][k] is not None]
     if partes:
         fatos.append({"tema": "Quanto cada fonte recebe", "texto": f"Preço médio que a geração encontrou em {ano}, em relação ao preço médio do ano: {_lista(partes)}."})
     p = [x for x in r["participacao"] if x["horas"] >= 24 and x["no_piso"] is not None]
@@ -132,7 +140,8 @@ def _fatos(r: dict) -> list[dict]:
     pior = max(((s, m, a, b) for s, l in s12.items() for m, a, b in l if a is not None), key=lambda x: abs(x[2]), default=None)
     if pior:
         ultimos = max(b or 0 for l in s12.values() for _, _, b in l[-3:])
-        agora = f"Nos últimos três meses eles andaram juntos em {pt(100 - ultimos)}% das horas ou mais." if ultimos <= 10 else \
+        juntos = "todas as horas" if not ultimos else "quase todas as horas" if ultimos <= 0.5 else f"{pt(100 - ultimos)}% das horas ou mais"
+        agora = f"Nos últimos três meses eles andaram juntos em {juntos}." if ultimos <= 10 else \
             f"Nos últimos três meses, houve preço diferente do SE/CO em até {pt(ultimos)}% das horas."
         fatos.append({"tema": "Entre submercados", "texto": f"{agora} A maior diferença média dos últimos 12 meses foi a do {CURTO[pior[0]]} em {_nome(pior[1])}: {pt(pior[2], 0, True)} R$/MWh contra o SE/CO, com {pt(pior[3])}% das horas em preço diferente."})
     return fatos

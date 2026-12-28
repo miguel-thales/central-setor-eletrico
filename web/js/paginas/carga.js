@@ -1,5 +1,5 @@
 // Carga e geração: ano contra ano, pilha por fonte, dia médio e intercâmbio.
-import { h, dados, serie, num, data, dia, mes, ms, MESES_LONGOS, NOMES, SUBS, segmentos, cabeca, trocar, gravar, secao } from '../nucleo.js';
+import { h, dados, serie, num, data, dia, mes, ms, NOMES, SUBS, segmentos, cabeca, trocar, gravar, secao } from '../nucleo.js';
 import { porAnoGrafico, geracao, largo, FONTES_GERACAO } from '../partes.js';
 import { grafico, pequenos, porMes } from '../graficos.js';
 import { fatos, opcional } from '../clima/comum.js';
@@ -37,7 +37,7 @@ async function liquida(dim, nome) {
   if (!l) return [];
   const anos = Object.keys(l.perfis), atual = anos.at(-1), antes = anos.at(-2), comum = { ref: 'balanco.horario', fonte: 'ONS, balanço de energia; cálculo da central' };
   return secao('Carga líquida', 'A carga menos eólica e solar: o que hidrelétricas, térmicas e intercâmbio precisam atender. É ela que faz a forma do preço no dia.', fatos(l.fatos), h('div', { class: 'grade' },
-    grafico({ ...comum, titulo: `Dia médio de ${MESES_LONGOS[+l.ate.slice(5, 7) - 1]}, ano a ano, ${nome}`, sub: `MWmed em cada hora. ${atual} vai até ${data(l.ate)}.`, unidade: 'MWmed', x: l.perfis[atual].map((_, i) => i), tipoX: 'hora', formatoX: (k) => `das ${k}h às ${k + 1}h`,
+    grafico({ ...comum, titulo: `Dia médio dos últimos 30 dias, ano a ano, ${nome}`, sub: `MWmed em cada hora, média de ${dia(ms(l.ate) - 29 * 864e5)} a ${dia(l.ate)} em cada ano`, unidade: 'MWmed', x: l.perfis[atual].map((_, i) => i), tipoX: 'hora', formatoX: (k) => `das ${k}h às ${k + 1}h`,
       series: [{ nome: atual, v: l.perfis[atual], cor: 'var(--tinta)', largura: 2.5 }, ...(antes ? [{ nome: antes, v: l.perfis[antes], cor: 'var(--contexto)' }] : [])], fundo: anos.slice(0, -2).map((a) => ({ nome: a, v: l.perfis[a] })), nomeFundo: anos.length > 3 ? `${anos[0]} a ${anos.at(-3)}` : anos[0] }),
     grafico({ ...comum, titulo: `Maior subida em três horas, ${nome}`, sub: 'MW, por mês: a rampa do fim da tarde, quando o sol se põe e o consumo cresce', unidade: 'MW', x: l.meses.map((m) => ms(`${m}-01`)), nomeX: 'Mês', formatoX: mes, zero: true,
       series: [{ nome: 'Média dos dias', v: l.rampa, cor: 'var(--tinta)', largura: 2.5 }, { nome: 'Pior dia do mês', v: l.rampa_maxima, cor: 'var(--contexto)' }], extra: (i) => [[`${num(l.minimo[i])} a ${num(l.maximo[i])}`, 'do mínimo ao máximo do dia médio']] })));

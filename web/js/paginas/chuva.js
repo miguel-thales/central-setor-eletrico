@@ -184,7 +184,7 @@ export default async function chuva() {
   const [q, p] = await Promise.all([opcional('quinzena'), previsao()]);
   if (!q && !p?.curto) return [cabeca('Chuva nos próximos 15 dias'), aviso('atencao', h('strong', {}, 'Ainda sem a previsão de 15 dias. '), 'Atualize a central para baixar.')];
   return [
-    cabeca('Chuva nos próximos 15 dias', 'Por bacia e semana operativa, sempre contra a média de cada modelo. Só rodadas das 00Z.', ['chuva.ecmwf', 'chuva.gefs', 'chuva.observada']),
+    cabeca('Chuva nos próximos 15 dias', 'Por bacia e semana operativa, sempre contra a média de cada modelo. Só rodadas das 00Z.', ['chuva.gefs', 'chuva.ecmwf', 'chuva.observada']),
     q ? await tela(q) : aviso('atencao', h('strong', {}, 'Ainda sem a chuva por bacia. '), 'Atualize a central para baixar.'),
     p?.curto ? secao('O que costuma mexer com a chuva', 'Dois índices que mudam em dias.', h('div', { class: 'grade', style: { 'margin-top': '8px' } }, antartica(p.curto.aao), madden(p.curto.mjo))) : null,
     q ? secao('Como ler', null, notas(COMO_LER), h('p', { class: 'fino' }, 'Chuva de referência: ', creditoChirps(),

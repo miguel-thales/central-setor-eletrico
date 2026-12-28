@@ -6,7 +6,7 @@ import { porAnoGrafico } from '../partes.js';
 const FIXAS = { SIN: 'var(--tinta)', SE: 'var(--c1)', S: 'var(--c2)', NE: 'var(--c3)', N: 'var(--c4)' };
 const SLOTS = Array.from({ length: 8 }, (_, i) => `var(--c${i + 1})`);
 // Série que junta previsões: a referência é a rodada de cada modelo.
-const RODADAS = { 'temperatura.prevista': ['temperatura.ecmwf', 'temperatura.gefs'], 'chuva.prevista': ['nmme', 'europeus'], 'clima.nino_previsto': ['nmme', 'europeus'] };
+const RODADAS = { 'temperatura.prevista': ['temperatura.gefs', 'temperatura.ecmwf'], 'chuva.prevista': ['nmme', 'europeus'], 'clima.nino_previsto': ['nmme', 'europeus'] };
 const FREQ = { D: 'diária', S: 'semanal', M: 'mensal', H: 'horária', T: 'a cada 30 minutos' };
 
 /** Resume em semana operativa, mês ou ano. ENA em % sai da razão das somas, nunca da média de percentuais. */

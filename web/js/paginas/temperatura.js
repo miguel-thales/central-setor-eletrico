@@ -1,21 +1,21 @@
 // Temperatura nos próximos 15 dias: por semana, por dia em cada subsistema e cidade, em mapa e contra a carga. Só rodadas das 00Z.
-import { h, dados, serie, num, sinal, dia, data, ms, iso, NOMES, SUBS, segmentos, cabeca, tabela, trocar, gravar, secao } from '../nucleo.js';
+import { h, dados, serie, num, sinal, dia, data, ms, iso, NOMES, SUBS, segmentos, cabeca, tabela, trocar, gravar, secao, aviso } from '../nucleo.js';
 import { grafico, dispersao } from '../graficos.js';
 import { calor, divergente } from '../calor.js';
 import { mapas, abrir, AMERICA, TEMPERATURA, DESVIO_DIAS } from '../mapas.js';
 import { CC_BY, fatos, fora, notas } from '../clima/comum.js';
 
-const MODELOS = { ecmwf: 'ECMWF', gefs: 'GEFS' }, SEMANA = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
+const MODELOS = { gefs: 'GEFS', ecmwf: 'ECMWF' }, SEMANA = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
 const MEDIDAS = [['media', 'Média do dia'], ['max', 'Máxima'], ['min', 'Mínima']], MOSTRA = [['valor', 'Temperatura'], ['dif', 'Diferença da média'], ['mudou', 'Mudança desde a véspera']];
 const LOCAIS = [['SIN', 'SIN'], ['SE', 'SE/CO'], ['S', 'Sul'], ['NE', 'Nordeste'], ['N', 'Norte'], ['USO', 'SE/CO, pesos em uso']];
 const ESCALAS = { media: divergente(14, 23, 33), max: divergente(18, 28, 40), min: divergente(8, 19, 28), dif: divergente(-6, 0, 6), mudou: divergente(-3, 0, 3) };
-const REF = ['temperatura.ecmwf', 'temperatura.gefs'], REF_MEDIDO = [...REF, 'temperatura.aeroportos'];
-const FONTE = 'ECMWF e NOAA (GEFS), com o viés de cada cidade corrigido; aeroportos (METAR); cálculo da central';
+const REF = ['temperatura.gefs', 'temperatura.ecmwf'], REF_MEDIDO = [...REF, 'temperatura.aeroportos'];
+const FONTE = 'NOAA (GEFS) e ECMWF, com o viés de cada cidade corrigido; aeroportos (METAR); cálculo da central';
 const semana = (d) => SEMANA[new Date(ms(d)).getUTCDay()], periodo = (s) => `${dia(s.inicio)} a ${dia(s.fim)}`, media = (v) => v.reduce((a, b) => a + b, 0) / v.length;
 
 /** Leitura comum: em cada dia, o que os aeroportos mediram ou, dali em diante, o que o modelo prevê. */
 function leitor(t) {
-  const divisa = t.medido_ate ? t.dias.findIndex((d) => d > t.medido_ate) : t.dias.indexOf(t.rodada);
+  const divisa = t.medido_ate >= t.dias[0] ? t.dias.findIndex((d) => d > t.medido_ate) : t.dias.indexOf(t.rodada); // sem boletins recentes, o medido fica vazio
   const modelos = Object.keys(MODELOS).filter((m) => t.previsto[m]);
   const bruto = (id, m, medida, j) => (j < divisa ? t.medido[id][medida][j] : t.previsto[m][id][medida][j]);
   const valor = (id, m, medida, mostra, j) => {
@@ -95,7 +95,7 @@ async function painelDeMapas(t) {
     }).filter(Boolean);
     const que = MEDIDA.find(([k]) => k === medida)[1];
     return mapas({ titulo: `${dif ? 'Diferença da média da época' : `Temperatura ${que.toLowerCase()}`}, ${unico ? `${semana(dias[n])}, ${data(dias[n])}` : `média de ${periodo(s)}`}`,
-      sub: dif ? `Média do dia de cada modelo contra a média dele mesmo para a época, ${t.base}, em °C.` : 'Em °C, como cada modelo publica, em células de 0,5°. Linha fina: estados.', cores: dif ? DESVIO_DIAS : TEMPERATURA, area: AMERICA, contornos, estados: true, unidade: '°C', casas: 1, sinal: dif, medida: que, itens, colunas: 2, ref: REF, fonte: 'ECMWF e NOAA (GEFS); contornos do IBGE; cálculo da central' });
+      sub: dif ? `Média do dia de cada modelo contra a média dele mesmo para a época, ${t.base}, em °C.` : 'Em °C, como cada modelo publica, em células de 0,5°. Linha fina: estados.', cores: dif ? DESVIO_DIAS : TEMPERATURA, area: AMERICA, contornos, estados: true, unidade: '°C', casas: 1, sinal: dif, medida: que, itens, colunas: 2, ref: REF, fonte: 'NOAA (GEFS) e ECMWF; contornos do IBGE; cálculo da central' });
   });
   await desenhar();
   return h('div', {}, h('div', { class: 'filtros', style: { margin: '8px 0 12px' } }, segmentos({ rotulo: 'Medida', valor: medida, opcoes: MEDIDA, aoMudar: (v) => { medida = v; desenhar(); } }),
@@ -104,20 +104,26 @@ async function painelDeMapas(t) {
 
 const mediana = (v) => { const o = [...v].sort((a, b) => a - b), m = o.length >> 1; return o.length % 2 ? o[m] : (o[m - 1] + o[m]) / 2; };
 
+/** A semana medida e os 15 dias previstos, com a faixa dos cenários. */
+function linhaDoTempo(t, l, dim, nome) {
+  const ini = Math.max(0, l.divisa - 7), eixo = t.dias.slice(ini), linha = (f) => eixo.map((_, i) => f(i + ini) ?? null), p = t.previsto, cor = { ecmwf: 'var(--c1)', gefs: 'var(--c2)' };
+  return grafico({ titulo: `Temperatura média do dia, ${nome}`, sub: 'Em °C: medida, prevista por cada modelo e a média da época', unidade: '°C', casas: 1, altura: 300, x: eixo.map(ms), ref: REF_MEDIDO, fonte: FONTE,
+    series: [{ nome: 'Medida', v: linha((j) => (j < l.divisa ? t.medido[dim].media[j] : null)), cor: 'var(--tinta)' }, ...l.modelos.map((q) => ({ nome: MODELOS[q], v: linha((j) => (j >= l.divisa - 1 ? (j < l.divisa ? t.medido[dim].media[j] : p[q][dim].media[j]) : null)), cor: cor[q] })),
+      { nome: `Média de ${t.base}`, v: linha((j) => t.normal[dim].media[j]), cor: 'var(--tinta2)', traco: true, largura: 1.5 }],
+    faixa: p.ecmwf && { nome: 'Oito em cada dez cenários do ECMWF', min: linha((j) => (j >= l.divisa ? p.ecmwf[dim].p10[j] : null)), max: linha((j) => (j >= l.divisa ? p.ecmwf[dim].p90[j] : null)), cor: 'var(--c1)' }, marcas: [{ x: ms(t.dias[l.divisa - 1]), nome: 'previsão', lado: 'dir' }] });
+}
+
 /** A temperatura e a carga do mesmo dia, nos dias úteis. A inclinação é a mediana entre pares de dias, para feriado não puxar a reta. */
 async function comCarga(t, l, dim) {
   const [c, m] = await Promise.all([serie('carga.diaria', dim), serie('temperatura.medida', dim)]), nome = NOMES[dim], temp = new Map(m.datas.map((d, i) => [d, m.campos.media[i]]));
   const desde = iso(ms(c.datas.at(-1)) - 364 * 864e5), corte = iso(ms(c.datas.at(-1)) - 13 * 864e5);
   const pontos = c.datas.flatMap((d, i) => { const w = new Date(ms(d)).getUTCDay(), x = temp.get(d); return d < desde || w === 0 || w === 6 || x == null || c.campos.mwmed[i] == null ? [] : [{ d, x, y: c.campos.mwmed[i], titulo: `${semana(d)}, ${data(d)}` }]; });
+  const temporal = () => linhaDoTempo(t, l, dim, nome);
+  if (pontos.length < 60) return temporal(); // sem um ano de dado, a relação não diz nada
   const quentes = pontos.filter((p) => p.x >= mediana(pontos.map((q) => q.x))), inclinacoes = [];
   for (let a = 0; a < quentes.length; a++) for (let b = a + 1; b < quentes.length; b++) if (Math.abs(quentes[a].x - quentes[b].x) >= 0.5) inclinacoes.push((quentes[b].y - quentes[a].y) / (quentes[b].x - quentes[a].x));
   const k = mediana(inclinacoes), corta = mediana(quentes.map((p) => p.y - k * p.x)), xs = quentes.map((p) => p.x), pct = (100 * k) / mediana(quentes.map((p) => p.y));
-  const ini = Math.max(0, l.divisa - 7), eixo = t.dias.slice(ini), linha = (f) => eixo.map((_, i) => f(i + ini) ?? null), p = t.previsto, cor = { ecmwf: 'var(--c1)', gefs: 'var(--c2)' };
-  return h('div', { class: 'grade' },
-    grafico({ titulo: `Temperatura média do dia, ${nome}`, sub: 'Em °C: medida, prevista por cada modelo e a média da época', unidade: '°C', casas: 1, altura: 300, x: eixo.map(ms), ref: REF_MEDIDO, fonte: FONTE,
-      series: [{ nome: 'Medida', v: linha((j) => (j < l.divisa ? t.medido[dim].media[j] : null)), cor: 'var(--tinta)' }, ...l.modelos.map((q) => ({ nome: MODELOS[q], v: linha((j) => (j >= l.divisa - 1 ? (j < l.divisa ? t.medido[dim].media[j] : p[q][dim].media[j]) : null)), cor: cor[q] })),
-        { nome: `Média de ${t.base}`, v: linha((j) => t.normal[dim].media[j]), cor: 'var(--tinta2)', traco: true, largura: 1.5 }],
-      faixa: p.ecmwf && { nome: 'Oito em cada dez cenários do ECMWF', min: linha((j) => (j >= l.divisa ? p.ecmwf[dim].p10[j] : null)), max: linha((j) => (j >= l.divisa ? p.ecmwf[dim].p90[j] : null)), cor: 'var(--c1)' }, marcas: [{ x: ms(t.dias[l.divisa - 1]), nome: 'previsão', lado: 'dir' }] }),
+  return h('div', { class: 'grade' }, temporal(),
     dispersao({ titulo: `Temperatura e carga nos dias úteis, ${nome}`, sub: `Cada ponto é um dia dos últimos 12 meses. Na metade mais quente, 1 °C a mais veio com cerca de ${num(Math.round(k / 10) * 10)} MWmed a mais (${num(pct, 1)}% da carga).`, nomeX: 'Temperatura média do dia', unidadeX: '°C', nomeY: 'Carga', unidadeY: 'MWmed',
       grupos: [{ nome: 'Últimos 12 meses', cor: 'var(--neutro)', pontos: pontos.filter((q) => q.d < corte) }, { nome: 'Últimos 14 dias com carga', cor: 'var(--c1)', pontos: pontos.filter((q) => q.d >= corte) }], reta: { x0: Math.min(...xs), x1: Math.max(...xs), y0: corta + k * Math.min(...xs), y1: corta + k * Math.max(...xs), nome: 'Metade mais quente' },
       ref: ['carga.diaria', 'temperatura.aeroportos'], fonte: 'ONS, carga de energia; aeroportos (METAR); cálculo da central', nota: 'Mostra o que andou junto, não o efeito isolado: feriado, crescimento do mercado e geração distribuída também mexem na carga.' }));
@@ -147,9 +153,9 @@ function metodo(t) {
 
 export default async function temperatura(params) {
   const t = await dados('temperatura'), l = leitor(t);
-  let medida = MEDIDAS.some(([k]) => k === params.medida) ? params.medida : 'media', mostra = MOSTRA.some(([k]) => k === params.mostra) ? params.mostra : 'valor', modelo = l.modelos.includes(params.modelo) ? params.modelo : l.modelos[0], dim = NOMES[params.sub] ? params.sub : 'SE';
+  let medida = MEDIDAS.some(([k]) => k === params.medida) ? params.medida : 'media', mostra = MOSTRA.some(([k]) => k === params.mostra) ? params.mostra : 'valor', modelo = l.modelos.includes(params.modelo) ? params.modelo : l.modelos.at(-1), dim = NOMES[params.sub] ? params.sub : 'SE';
   const alvoSub = h('div'), alvoCidades = h('div', { class: 'pilha' }), alvoCarga = h('div');
-  const guardar = () => gravar({ medida: medida === 'media' ? '' : medida, mostra: mostra === 'valor' ? '' : mostra, modelo: modelo === l.modelos[0] ? '' : modelo, sub: dim === 'SE' ? '' : dim });
+  const guardar = () => gravar({ medida: medida === 'media' ? '' : medida, mostra: mostra === 'valor' ? '' : mostra, modelo: modelo === l.modelos.at(-1) ? '' : modelo, sub: dim === 'SE' ? '' : dim });
   const doMetodo = t.locais.filter((c) => c.area).sort((a, b) => SUBS.indexOf(a.subsistema) - SUBS.indexOf(b.subsistema) || b.peso - a.peso), populosas = t.locais.filter((c) => c.posicao).sort((a, b) => a.posicao - b.posicao);
   const cidades = () => trocar(alvoCidades, async () => [
     porCidade(t, l, modelo, medida, mostra, doMetodo, { titulo: 'Cidades da previsão de carga do DESSEM', nomePeso: 'Peso', linha: (c) => ({ nome: h('span', { title: `${c.uf}, estação ${c.estacao || 'do INMET'}` }, c.nome), peso: `${num(c.peso, 1)}%`, secao: NOMES[c.subsistema] }), nota: 'Peso: parte da cidade na média do subsistema.' }),
@@ -158,7 +164,9 @@ export default async function temperatura(params) {
   const desenhar = () => { alvoSub.replaceChildren(porSubsistema(t, l, medida, mostra)); return cidades(); };
   const [mapa] = await Promise.all([painelDeMapas(t), desenhar(), trocar(alvoCarga, () => comCarga(t, l, dim))]);
   return [
-    cabeca('Temperatura nos próximos 15 dias', 'Para acompanhar a carga: as cidades que a previsão do DESSEM usa, as mais populosas e o mapa do país. Só rodadas das 00Z.', REF_MEDIDO), fatos(t.fatos), porSemana(t, l),
+    cabeca('Temperatura nos próximos 15 dias', 'Para acompanhar a carga: as cidades que a previsão do DESSEM usa, as mais populosas e o mapa do país. Só rodadas das 00Z.', REF_MEDIDO),
+    !t.medido_ate || ms(t.rodada) - ms(t.medido_ate) > 3 * 864e5 ? aviso('atencao', h('strong', {}, 'Sem temperatura medida recente. '), t.medido_ate ? `Os boletins dos aeroportos vão até ${data(t.medido_ate)}. ` : 'Os boletins dos aeroportos ainda não chegaram. ', 'A previsão não depende deles.') : null,
+    fatos(t.fatos), porSemana(t, l),
     h('div', { class: 'filtros' }, segmentos({ rotulo: 'Medida', valor: medida, opcoes: MEDIDAS, aoMudar: (v) => { medida = v; guardar(); desenhar(); } }), segmentos({ rotulo: 'Mostrar', valor: mostra, opcoes: MOSTRA, aoMudar: (v) => { mostra = v; guardar(); desenhar(); } }),
       l.modelos.length > 1 ? segmentos({ rotulo: 'Modelo nas cidades', valor: modelo, opcoes: l.modelos.map((m) => [m, MODELOS[m]]), aoMudar: (v) => { modelo = v; guardar(); cidades(); } }) : null),
     h('div', { class: 'pilha' }, alvoSub, alvoCidades), secao('No mapa', null, mapa),

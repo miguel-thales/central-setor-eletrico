@@ -10,7 +10,7 @@ RAIZ = Path(__file__).resolve().parent.parent
 _PADRAO = {
     "servidor": {"porta": 8055, "rede_local": False},
     "atualizacao": {"intervalo_horas": 3, "revisar_historico_dias": 7},
-    "ccee": {"ativa": True, "intervalo_segundos": 5, "pausa_apos_bloqueio_horas": 12},
+    "ccee": {"ativa": True, "deck": True, "intervalo_segundos": 5, "pausa_apos_bloqueio_horas": 12},
     "monitor": {"endereco": "https://ta7alo.github.io/monitor-teleconexoes/data"},
     "previsao": {"ecmwf": True, "site": "https://ta7alo.github.io/central-setor-eletrico"},
     "dados": {"pasta": "dados", "cache_max_gb": 2, "arquivo_max_mb": 400},

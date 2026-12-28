@@ -10,23 +10,25 @@ from datetime import date, datetime, timedelta
 
 from . import catalogo, chuva_mensal, config, externos, pld_estimado, pmo, previsao, quinzena, regulatorio, series
 from .deposito import Relatorio, ler_json, manifesto, salvar_json
-from .fontes import aneel, carga, ccee, chuva, clima, monitor, ons, temperatura, vento
+from .fontes import acervo, aneel, carga, ccee, chuva, clima, monitor, ons, temperatura, vento
 from .rede import FalhaRede, esquecer, pausa
 from .temperatura import derivar as derivar_temperatura
 
-# De quem é cada arquivo, pelo endereço. Vale o primeiro que casar: as chuvas da NOAA vêm antes do endereço geral dela.
-_ENDERECO = {"ons": ("ons-aws-prod", "apicarga.ons"), "ccee": ("ccee.org.br",), "aneel": ("aneel.gov.br",), "gefs": ("noaa-gefs-pds",), "cpc": ("CPC_UNI_PRCP",), "metar": ("aviationweather.gov",),
+# De quem é cada arquivo, pelo endereço. Vale o primeiro que casar: as chuvas da NOAA vêm antes do endereço geral dela, e o Acervo, antes do da CCEE.
+_ENDERECO = {"ons": ("ons-aws-prod", "apicarga.ons"), "acervo": ("www.ccee.org.br",), "ccee": ("ccee.org.br",), "aneel": ("aneel.gov.br",), "gefs": ("noaa-gefs-pds",), "cpc": ("CPC_UNI_PRCP",), "metar": ("aviationweather.gov",),
              "ecmwf": ("ecmwf-open-data", "data.ecmwf.int"), "chirps": ("data.chc.ucsb.edu",), "noaa": ("noaa.gov",), "monitor": (monitor.endereco(), "unifei.edu.br")}
-NOMES = {"ons": "ONS", "ccee": "CCEE", "aneel": "ANEEL", "noaa": "NOAA, índices", "gefs": "NOAA, previsão GEFS", "cpc": "NOAA, chuva por dia", "metar": "NOAA, aeroportos", "ecmwf": "ECMWF",
+NOMES = {"ons": "ONS", "ccee": "CCEE", "acervo": "CCEE, deck do DESSEM", "aneel": "ANEEL", "noaa": "NOAA, índices", "gefs": "NOAA, previsão GEFS", "cpc": "NOAA, chuva por dia", "metar": "NOAA, aeroportos", "ecmwf": "ECMWF",
          "chirps": "CHIRPS, chuva por mês", "monitor": "Monitor de teleconexões"}
 _PORTAL = {"gefs": "https://registry.opendata.aws/noaa-gefs", "metar": "https://aviationweather.gov", "cpc": "https://psl.noaa.gov/data/gridded/data.cpc.globalprecip.html",
-           "ecmwf": "https://www.ecmwf.int/en/forecasts/datasets/open-data", "chirps": "https://www.chc.ucsb.edu/data/chirps3"}
+           "ecmwf": "https://www.ecmwf.int/en/forecasts/datasets/open-data", "chirps": "https://www.chc.ucsb.edu/data/chirps3", "acervo": acervo.PAGINA}
+OPCIONAIS = ("acervo",)  # sem elas a central faz a conta sozinha: a vigia do site não cobra a que nunca respondeu
 
 # As demoradas ficam por último, para não atrasar o resto: a CCEE atende uma chamada por vez, com espera, e a rodada do ECMWF leva uns três minutos.
 ETAPAS = (
     {"ons": lambda aviso: carga.atualizar(aviso).juntar(ons.atualizar(aviso)), "aneel": aneel.atualizar, "noaa": clima.atualizar, "monitor": monitor.atualizar,
      "gefs": lambda aviso: chuva.gefs(aviso).juntar(temperatura.gefs(aviso)).juntar(vento.atualizar("gefs", aviso)), "cpc": chuva.observada, "metar": temperatura.observada, "chirps": chuva.mensal},
     {"ccee": ccee.atualizar, "ecmwf": lambda aviso: chuva.ecmwf(aviso).juntar(temperatura.ecmwf(aviso)).juntar(vento.atualizar("ecmwf", aviso))},
+    {"acervo": acervo.atualizar},  # sozinho: o site da CCEE e o portal de dados abertos dela não recebem chamada ao mesmo tempo
 )
 
 # Dias até a série ser considerada atrasada, pela frequência. Os índices mensais trazem a data do dia 1º do mês e saem
@@ -68,7 +70,7 @@ def _exclusivo():
 
 
 def _desligada(fonte: str) -> bool:
-    return fonte == "ecmwf" and not config.CFG["previsao"]["ecmwf"]
+    return fonte == "ecmwf" and not config.CFG["previsao"]["ecmwf"] or fonte == "acervo" and not acervo.ligado()
 
 
 def _guarda():
@@ -155,7 +157,7 @@ def situacao() -> dict:
     for id, nome in NOMES.items():
         if _desligada(id):
             continue
-        f = {"id": id, "nome": nome, "portal": _PORTAL.get(id), **s.get("fontes", {}).get(id, {}), "pausa": pausa(id)}
+        f = {"id": id, "nome": nome, "opcional": id in OPCIONAIS, "portal": _PORTAL.get(id), **s.get("fontes", {}).get(id, {}), "pausa": pausa(id)}
         f["novidade"] = baixados.get(id)
         if id in catalogo.PORTAIS:
             c = catalogo.carregar(id)

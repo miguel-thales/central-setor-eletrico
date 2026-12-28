@@ -35,6 +35,10 @@ pronto/vento_* usam a posição e a potência dos parques eólicos do cadastro d
 temperatura, carga-prevista, carga-liquida-prevista, pld-estimado, pronto/temperatura_ecmwf e serie/temperatura.* usam as áreas de carga, a carga e a temperatura do PrevCarga (https://github.com/ONSBR/prevcarga),
 Copyright 2026 Operador Nacional do Sistema Elétrico - ONS, Apache License 2.0 (https://www.apache.org/licenses/LICENSE-2.0), modificadas pela central.
 
+carga-liquida-prevista e pld-estimado usam também o deck do DESSEM, do Acervo da CCEE (https://www.ccee.org.br/web/guest/acervo-ccee), quando o campo "deck" deles está preenchido:
+ele traz a data do deck, a hora em que o modelo rodou e a hora da leitura. O deck não é dado aberto. O que vem dele segue o termo de uso do site da CCEE
+(https://www.ccee.org.br/web/guest/termos-de-uso), que só permite reproduzir sem fim lucrativo e com a fonte, a data e a hora.
+
 Os demais vêm de ONS e CCEE (Creative Commons Atribuição), NOAA (domínio público), ECMWF, Copernicus, CHIRPS e UNIFEI.
 Os créditos completos estão na página Fontes.
 """
@@ -56,7 +60,7 @@ def _situacao() -> dict:
     s["series"] = [i for i in s["series"] if not i["id"].startswith("ext.")]
     s["erros"] = {k: v if v.startswith("sem dados") else "ficou com os dados anteriores" for k, v in s["erros"].items() if not k.startswith("externos/")}
     s["progresso"], s["copia"] = {"rodando": False, "mensagem": "", "desde": None}, True
-    s["fontes"] = [{**{k: f.get(k) for k in ("id", "nome", "conferido", "novidade", "portal", "conjuntos")},
+    s["fontes"] = [{**{k: f.get(k) for k in ("id", "nome", "opcional", "conferido", "novidade", "portal", "conjuntos")},
                     "falhas": [nome for nome, _ in f.get("falhas") or []], "bloqueio": "Acesso recusado pelo portal" if f["pausa"] or f.get("bloqueio") else None}
                    for f in s["fontes"]]
     return s | {"segundos": int(time.time()), "codigo": _codigo(), "tela": _tela()}

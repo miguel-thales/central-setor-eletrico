@@ -1,5 +1,6 @@
 // Fontes: o que foi conferido, o que falhou, o bloqueio da CCEE e até quando vai cada série.
 import { h, dados, num, data, quando, icone, cabeca, tabela, secao, aviso, estatico } from '../nucleo.js';
+import { acervo } from '../partes.js';
 
 function mensagemCCEE(p) {
   return [
@@ -37,11 +38,12 @@ function doSite(st) {
 const link = (href, texto) => h('a', { href, target: '_blank', rel: 'noopener' }, texto);
 const CCBY = () => link('https://creativecommons.org/licenses/by/4.0/', 'CC BY 4.0');
 /** De quem é cada dado e o que a licença pede que se diga. */
-const creditos = () => secao('Créditos e licenças', 'A central transforma os dados: soma, calcula médias por bacia e período, compara com referências.', h('dl', { class: 'ficha' }, [
+const creditos = (deck) => secao('Créditos e licenças', 'A central transforma os dados: soma, calcula médias por bacia e período, compara com referências.', h('dl', { class: 'ficha' }, [
   ['ONS e CCEE', ['Dados abertos em Creative Commons Atribuição, modificados. A carga dos últimos dias e a programada vêm da ', link('https://dados.ons.org.br/dataset/carga-energia-verificada', 'API de carga do ONS'), '. A licença de cada conjunto aparece no ', h('a', { href: '#catalogo' }, 'Catálogo'), '.']],
   ['ANEEL', ['Decisões, expansão, leilões, tarifas e bandeiras; e o lugar e a potência dos parques eólicos, do cadastro de geração (SIGA), que pesam o vento na estimativa de carga líquida. Contém informação dos ', link('https://dadosabertos.aneel.gov.br', 'dados abertos da ANEEL'), ', disponíveis sob a ', link('https://opendatacommons.org/licenses/odbl/1-0/', 'Open Database License (ODbL)'), '. Os arquivos deste site feitos com eles seguem a mesma licença.']],
   ['NOAA', 'Índices climáticos, previsão GEFS de chuva, temperatura e vento, chuva por dia e boletins dos aeroportos. Domínio público.'],
   ['Previsão de carga, carga líquida e PLD estimado', ['As contas são da central. As áreas, a carga de cada uma e parte da temperatura vêm do deck do PrevCargaDESSEM 3.0, publicado pelo ONS no ', link('https://github.com/ONSBR/prevcarga', 'GitHub'), ' em licença Apache 2.0. A identificação das estações é da central.']],
+  ...(deck ? [['CCEE, deck do DESSEM', ['Entra na carga líquida prevista e no PLD estimado, com a data e a hora em cada gráfico. Vem do ', acervo(), ' e não é dado aberto: vale o ', link('https://www.ccee.org.br/web/guest/termos-de-uso', 'termo de uso'), ' do site dela, que só permite reproduzir sem fim lucrativo e com a fonte, a data e a hora.']]] : []),
   ['ECMWF', ['Previsão de chuva, temperatura e vento para 15 dias. Copyright © European Centre for Medium-Range Weather Forecasts, ', link('https://www.ecmwf.int', 'www.ecmwf.int'), ', ', CCBY(), ', modificada. O ECMWF não responde por erro ou omissão nos dados.']],
   ['Copernicus', 'Previsão sazonal dos modelos europeus. Contém informação modificada do Copernicus Climate Change Service; nem a Comissão Europeia nem o ECMWF respondem pelo uso feito aqui.'],
   ['CHIRPS v3', ['Chuva por mês. ', link('https://doi.org/10.15780/G2JQ0P', 'Climate Hazards Center, UC Santa Barbara'), ', ', CCBY(), ', modificada.']],
@@ -68,7 +70,7 @@ export default async function fontes() {
       { id: 'conjuntos', nome: 'Conjuntos no catálogo', tipo: 'numero' }, { id: 'portal', nome: 'Portal', tipo: 'texto', ver: (f) => (f.portal ? [h('a', { href: f.portal, target: '_blank', rel: 'noopener' }, f.portal.replace('https://', '')), f.id === 'monitor' ? ' e unifei.edu.br' : null] : f.id === 'monitor' ? 'cópia local do monitor' : 'noaa.gov (CPC, NCEI e PSL)') }] }),
     falhas.length ? secao('Falhas na última atualização', 'O arquivo anterior continua valendo até o novo chegar inteiro.', tabela({ linhas: falhas, colunas: [{ id: 'fonte', nome: 'Fonte', tipo: 'texto' }, { id: 'nome', nome: 'Arquivo', tipo: 'texto' }, { id: 'erro', nome: 'Erro', tipo: 'texto' }] })) : null,
     erros.length ? secao('Séries que não montaram', null, erros.map(([k, v]) => aviso('atencao', h('strong', {}, k), `: ${v}`))) : null,
-    series(st), creditos(),
+    series(st), creditos(st.fontes.some((f) => f.id === 'acervo')),
   ];
 }
 

@@ -9,6 +9,8 @@ carga    a previsão diária da central (carga_prevista.py), levada ao nível do
 eólica   a conta do vento (vento.py);
 solar    a média dos últimos dias que o ONS informou: ela muda pouco de um dia para o outro perto das outras duas.
 
+Até a sexta-feira da semana operativa, as três se misturam com a previsão oficial que vem no deck do DESSEM, quando ele é recente (dessem.py).
+
 Desde 29/04/2023 o ONS soma a geração distribuída à carga e à solar. Na carga líquida ela entra dos dois lados e se cancela.
 """
 from __future__ import annotations
@@ -19,8 +21,9 @@ from datetime import date
 import numpy as np
 import pandas as pd
 
-from . import carga_prevista, vento
+from . import carga_prevista, dessem, vento
 from .deposito import brutos, con, guardado, ler_parquet
+from .fontes import acervo
 from .fontes import carga as api
 from .fontes import vento as fonte
 from .painel import CURTO, MESES, _dia, _lista, _maiuscula, _num, pt
@@ -28,7 +31,7 @@ from .series import SUBSISTEMAS, arquivo, ler
 
 DESDE = "2022-01-01"             # das curvas do dia médio e das rampas
 DIMS = ("SIN", *SUBSISTEMAS)
-PARTES = ("carga", "eolica", "solar")
+PARTES = dessem.PARTES
 NOMES = {"carga": "a carga", "eolica": "a eólica", "solar": "a solar"}
 NA_TELA, HORAS = 120, 35         # dias medidos no gráfico diário, e quantos deles também hora a hora
 PASSADOS = 30                    # dias do programa antes dos estimados
@@ -172,20 +175,24 @@ def _sol(solar: pd.DataFrame, k: int) -> np.ndarray:
     return solar.iloc[-(1 if k <= 1 else 2 if k == 2 else 5 if k <= 5 else 7) :].mean().to_numpy()
 
 
-def estimar(p: Mapping[str, pd.DataFrame], carga_do_dia: pd.Series, rodadas: Mapping[str, Mapping[date, np.ndarray]], dias: pd.DatetimeIndex, z: Mapping | None = None) -> dict:
+def estimar(p: Mapping[str, pd.DataFrame], carga_do_dia: pd.Series, rodadas: Mapping[str, Mapping[date, np.ndarray]], dias: pd.DatetimeIndex, z: Mapping | None = None, deck: dessem.Deck | None = None) -> dict:
     """carga, eolica, solar e liquida de cada dia pedido, [dia x hora] em MW, e o que cada modelo de vento deu.
 
-    p: o programa já publicado. carga_do_dia: MWmed, na régua do programa. A parte que o programa já traz fica como ele traz. Um dia que falte em
-    qualquer das partes sai em NaN. prova.py chama esta mesma conta com o que se sabia em cada dia passado.
+    p: o programa já publicado. carga_do_dia: MWmed, na régua do programa. deck: a previsão oficial, que se mistura à da central; `sem_deck` é a carga
+    líquida só com a da central. A parte que o programa já traz fica como ele traz. Um dia que falte em qualquer das partes sai em NaN. prova.py chama
+    esta mesma conta com o que se sabia em cada dia passado.
     """
     eolica, cada = vento.previsto(p["eolica"], rodadas, dias, z)
     fim = p["solar"].index[-1]
     t = {"carga": pd.DataFrame(np.stack([forma(p["carga"], d) for d in dias]) * carga_do_dia.reindex(dias).to_numpy()[:, None], index=dias, columns=range(24)), "eolica": eolica,
          "solar": pd.DataFrame(np.stack([_sol(p["solar"], (d - fim).days) for d in dias]), index=dias, columns=range(24))}
-    for c, x in t.items():
-        tem = dias.intersection(p[c].index)
-        x.loc[tem] = p[c].loc[tem].to_numpy()
-    return t | {"liquida": t["carga"] - t["eolica"] - t["solar"], "vento": cada}
+    misturadas = t if deck is None else {c: deck.misturar(c, x, p[c].index[-1]) for c, x in t.items()}
+    for quais in (t, misturadas):
+        for c, x in quais.items():
+            tem = dias.intersection(p[c].index)
+            x.loc[tem] = p[c].loc[tem].to_numpy()
+    liquida = lambda q: q["carga"] - q["eolica"] - q["solar"]
+    return misturadas | {"liquida": liquida(misturadas), "sem_deck": liquida(t), "vento": cada}
 
 
 def _carga_do_dia() -> pd.Series:
@@ -196,10 +203,15 @@ def _carga_do_dia() -> pd.Series:
 @guardado
 def prever() -> dict:
     """Os dias depois do último programa completo, até onde o vento e a carga alcançam."""
-    p, rodadas = programado(), {m: fonte.rodadas(m) for m in vento.MODELOS}
+    p, rodadas, deck = programado(), {m: fonte.rodadas(m) for m in vento.MODELOS}, dessem.abrir()
+    do_ons = conhecida(p).index[-1]
+    if deck:  # o primeiro dia do deck é o programa do ONS, que nos dados abertos sai umas horas depois
+        p = {c: pd.concat([t, deck.partes[c].loc[[deck.dia]]]) if t.index[-1] + _DIA == deck.dia else t for c, t in p.items()}
     ja = conhecida(p)
+    if deck and not deck.frescor(ja.index[-1]):
+        deck = None
     dias, carga = pd.date_range(ja.index[-1] + _DIA, periods=vento.DIAS + 1), _carga_do_dia()
-    e = estimar(p, carga, rodadas, dias)
+    e = estimar(p, carga, rodadas, dias, deck=deck)
     bons = dias[np.isfinite(e["liquida"]).all(axis=1)]
     if not len(bons):
         raise FileNotFoundError("Ainda sem dados do vento e da carga previstos para os próximos dias. Atualize a central para baixar.")
@@ -208,22 +220,33 @@ def prever() -> dict:
     ate = next((d for d in fins if d > hoje), fins[-1])
     de = max(d for d in bons if d <= ate and d - _DIA not in bons)
     e = {k: {m: {**x, "mw": x["mw"][dias.slice_indexer(de, ate)]} for m, x in v.items()} if k == "vento" else v.loc[de:ate] for k, v in e.items()}
-    antes = {m: {r: x for r, x in t.items() if r != max(t)} for m, t in rodadas.items() if len(t) > 1}
-    return e | {"programa": p, "conhecida": ja, "dias": e["liquida"].index, "rodadas": {m: max(t) for m, t in rodadas.items() if t},
-                "eolica_antes": vento.previsto(p["eolica"], antes, e["liquida"].index)[0] if antes else None}
+    antes, dias = {m: {r: x for r, x in t.items() if r != max(t)} for m, t in rodadas.items() if len(t) > 1}, e["liquida"].index
+    do_vento_antes = vento.previsto(p["eolica"], antes, dias)[0] if antes else None
+    if deck and antes:
+        do_vento_antes = deck.misturar("eolica", do_vento_antes, p["eolica"].index[-1])
+    return e | {"programa": p, "conhecida": ja, "dias": dias, "rodadas": {m: max(t) for m, t in rodadas.items() if t}, "eolica_antes": do_vento_antes,
+                "deck": deck, "com_deck": dias.intersection(deck.dias) if deck else dias[:0], "programa_do_deck": bool(ja.index[-1] > do_ons)}
 
 
-def desvio(k: int, qual: str) -> float:
-    """MW: o quanto a conta costuma se afastar, `k` dias depois do último programa, na média do dia ou em cada hora. Não diminui com a distância."""
+def desvio(k: int, qual: str, vale: float = 0.0, j: int = 1) -> float:
+    """MW: o quanto a conta costuma se afastar, `k` dias depois do último programa, na média do dia ou em cada hora. Não diminui com a distância.
+
+    No dia que o deck do DESSEM cobre, `j` dias depois do primeiro dele, o desvio encolhe na proporção em que o teste o viu encolher. vale: de 0 a 1,
+    quanto o deck ainda conta.
+    """
     z = vento.abrir()
-    return float(np.interp(k, z["antecedencias"], np.maximum.accumulate(z["erro_liquida"][:, z["colunas_liquida"].tolist().index(f"desvio_{qual}")])))
+    i = z["colunas_liquida"].tolist().index(f"desvio_{qual}")
+    geral = float(np.interp(k, z["antecedencias"], np.maximum.accumulate(z["erro_liquida"][:, i])))
+    if not vale or "erro_liquida_deck" not in z:
+        return geral
+    return geral * (1 - vale * max(1 - float(np.interp(j, z["antecedencias_deck"], z["erro_liquida_deck"][:, i] / z["erro_liquida_sem_deck"][:, i])), 0))
 
 
 @guardado
 def prevista() -> dict:
     """O que a página mostra dos próximos dias. Só o SIN: o ONS não abre por subsistema a previsão de eólica e solar."""
     e = prever()
-    p, ja, dias = e["programa"], e["conhecida"], e["dias"]
+    p, ja, dias, deck = e["programa"], e["conhecida"], e["dias"], e["deck"]
     antes = ja.iloc[-PASSADOS:]
     tudo = pd.concat([ja, e["liquida"]])
     media = lambda t: [_num(v, 0) for v in t.mean(axis=1)]
@@ -231,14 +254,16 @@ def prevista() -> dict:
     for d in dias:
         k, l = (d - ja.index[-1]).days, e["liquida"].loc[d]
         ha7 = tudo.mean(axis=1).get(d - 7 * _DIA)
-        linhas.append({"dia": d.date().isoformat(), "a_frente": k, "feriado": d.date() in carga_prevista.feriados(d.year), **{c: _num(e[c].loc[d].mean(), 0) for c in (*PARTES, "liquida")}, "folga": _num(1.28 * desvio(k, "dia"), 0), "folga_hora": _num(1.28 * desvio(k, "hora"), 0),
+        com = (deck.frescor(ja.index[-1]), (d - deck.dia).days) if d in e["com_deck"] else ()
+        linhas.append({"dia": d.date().isoformat(), "a_frente": k, "feriado": d.date() in carga_prevista.feriados(d.year), **{c: _num(e[c].loc[d].mean(), 0) for c in (*PARTES, "liquida")}, "folga": _num(1.28 * desvio(k, "dia", *com), 0), "folga_hora": _num(1.28 * desvio(k, "hora", *com), 0),
                        "minimo": _num(l.min(), 0), "hora_minimo": int(l.idxmin()), "maximo": _num(l.max(), 0), "hora_maximo": int(l.idxmax()), "rampa": _num((l.shift(-3) - l).max(), 0),
-                       "semana": None if ha7 is None else _num(l.mean() - ha7, 0), "do_ons": [c for c in PARTES if d in p[c].index], "vento_antes": None if e["eolica_antes"] is None else _num(e["eolica_antes"].loc[d].mean(), 0)})
+                       "semana": None if ha7 is None else _num(l.mean() - ha7, 0), "do_ons": [c for c in PARTES if d in p[c].index], "sem_deck": _num(e["sem_deck"].loc[d].mean(), 0) if com else None, "vento_antes": None if e["eolica_antes"] is None else _num(e["eolica_antes"].loc[d].mean(), 0)})
     horas = [d for d in ja.index[-7:]]
     saida = {"rodadas": {m: r.isoformat() for m, r in e["rodadas"].items()}, "programa": ja.index[-1].date().isoformat(), "dias": linhas,
              "antes": {"dias": [d.date().isoformat() for d in antes.index], **{c: media(p[c].loc[antes.index]) for c in PARTES}, "liquida": media(antes)},
              "horas": {"dias": [d.date().isoformat() for d in [*horas, *dias]], **{c: [[_num(v, 0) for v in (p[c] if d in ja.index else e[c]).loc[d]] for d in [*horas, *dias]] for c in PARTES}},
-             "modelos": {m: {"nivel": _num(v["nivel"], 0), "mw": [_num(x, 0) for x in v["mw"].mean(axis=1)]} for m, v in e["vento"].items()}, "erro": _erros()}
+             "modelos": {m: {"nivel": _num(v["nivel"], 0), "mw": [_num(x, 0) for x in v["mw"].mean(axis=1)]} for m, v in e["vento"].items()}, "erro": _erros(),
+             "deck": deck.carimbo() | {"no_programa": e["programa_do_deck"]} if len(e["com_deck"]) or e["programa_do_deck"] else None, "usa_deck": acervo.ligado(), "erro_deck": _erros_do_deck()}
     return saida | {"fatos": _fatos_previstos(saida)}
 
 
@@ -247,6 +272,14 @@ def _erros() -> dict:
     z = vento.abrir()
     return {"antecedencias": z["antecedencias"].tolist(), "casos": z["casos"].tolist(), "de": str(z["periodo"][0]), "ate": str(z["periodo"][1]),
             **{c: [_num(v, 0) for v in z["erro_liquida"][:, i]] for i, c in enumerate(z["colunas_liquida"].tolist())}}
+
+
+def _erros_do_deck() -> dict | None:
+    """O mesmo teste nos dias em que há deck guardado, com ele e sem ele."""
+    if not (t := dessem.teste()):
+        return None
+    z, colunas = vento.abrir(), ("hora", "dia")
+    return t | {quem: {c: [_num(v, 0) for v in z[f"erro_liquida_{nome}"][:, z["colunas_liquida"].tolist().index(c)]] for c in colunas} for quem, nome in (("com", "deck"), ("sem", "sem_deck"))}
 
 
 # ---------------------------------------------------------------- os textos
@@ -295,7 +328,7 @@ def _fatos_previstos(r: dict) -> list[dict]:
     l = [x for x in r["dias"] if x["dia"] > max(r["rodadas"].values())] or r["dias"]  # com o programa do ONS atrasado, a conta começa em dias que já passaram
     a, semana = l[0], l[:7]
     alto, baixo = max(semana, key=lambda x: x["liquida"]), min(semana, key=lambda x: x["liquida"])
-    com = "já com o programa do ONS" if len(a["do_ons"]) == 3 else f"estimada pela central, com folga de {_gw(a['folga'])} GWmed para cada lado"
+    com = "já com o programa do ONS" if len(a["do_ons"]) == 3 else f"estimada pela central{' com o deck do DESSEM' if a['sem_deck'] is not None else ''}, com folga de {_gw(a['folga'])} GWmed para cada lado"
     texto = f"Carga líquida do SIN em {_dia(a['dia'])}: {_gw(a['liquida'])} GWmed, {com}, contra {_gw(r['antes']['liquida'][-1])} GWmed no programa de {_dia(r['programa'])}. Vai de {_gw(a['minimo'])} GW às {a['hora_minimo']}h a {_gw(a['maximo'])} GW às {a['hora_maximo']}h."
     fatos = [{"tema": "Próximo dia", "texto": texto}]
     if len(semana) > 2:
@@ -305,20 +338,40 @@ def _fatos_previstos(r: dict) -> list[dict]:
     if len(depois := l[7:]) > 2:
         media, c = lambda q: _gw(np.mean([x["liquida"] for x in q])), max(depois, key=lambda x: x["liquida"])
         fatos.append({"tema": "Segunda semana", "texto": f"De {_dia(depois[0]['dia'])} a {_dia(depois[-1]['dia'])} a média estimada é de {media(depois)} GWmed, contra {media(semana)} nos sete dias antes. O dia mais pesado deve ser {_dia(c['dia'])}, com {_gw(c['liquida'])} GWmed e folga de {_gw(c['folga'])} para cada lado."})
+    if com_deck := [x for x in r["dias"] if x["sem_deck"] is not None]:
+        ate, mudou = _dia(r["deck"]["ate"]), lambda x: x["liquida"] - x["sem_deck"]
+        texto = f"O deck de {_dia(r['deck']['dia'])} traz a carga, a eólica e a solar que o ONS previu até {ate}, e a conta da central se mistura com elas. "
+        if abs(mudou(m := max(com_deck, key=lambda x: abs(mudou(x))))) < 300:
+            texto += "As duas previsões dão quase a mesma carga líquida."
+        else:
+            texto += f"A maior diferença é a de {_dia(m['dia'])}: a central sozinha daria {_gw(m['sem_deck'])} GWmed de carga líquida, e a mistura dá {_gw(m['liquida'])}."
+        fatos.append({"tema": "O que o DESSEM traz", "texto": texto})
     muda = [(x["dia"], x["eolica"] - x["vento_antes"]) for x in semana if x["vento_antes"] is not None and "eolica" not in x["do_ons"]]
     if muda and abs((m := max(muda, key=lambda x: abs(x[1])))[1]) >= 1000:
         fatos.append({"tema": "O que mudou desde a rodada anterior", "texto": f"A maior revisão do vento foi a de {_dia(m[0])}: {_gw(abs(m[1]))} GWmed de eólica a {'mais' if m[1] > 0 else 'menos'}, o que {'tira' if m[1] > 0 else 'põe'} a mesma quantidade na carga líquida."})
     e = r["erro"]
     fatos.append({"tema": "Quanto a conta erra", "texto": f"Em dias passados, a carga líquida do dia seguinte errou em média {_gw(e['dia'][0])} GWmed, contra {_gw(e['repetir_dia'][0])} de repetir a do dia; a de seis dias à frente, {_gw(np.interp(6, e['antecedencias'], e['dia']))}, "
-                                                               f"contra {_gw(np.interp(6, e['antecedencias'], e['semana_dia']))} de repetir a da semana anterior."})
+                                                               f"contra {_gw(np.interp(6, e['antecedencias'], e['semana_dia']))} de repetir a da semana anterior." + _com_o_deck(r)})
     return fatos
+
+
+def _com_o_deck(r: dict) -> str:
+    """O quanto o erro caiu com o deck, nos dias do teste. Vazio quando ele não entrou na conta."""
+    e = r["erro_deck"]
+    if not e or not r["deck"]:
+        return ""
+    media = lambda quem, quais: np.average([e[quem]["hora"][i] for i in quais], weights=[e["casos"][i] for i in quais])
+    perto, longe = ([i for i, k in enumerate(e["antecedencias"]) if (k <= 3) == p] for p in (True, False))
+    caiu = lambda quais: pt(100 * (1 - media("com", quais) / media("sem", quais)))
+    return f" Com o deck do dia, em {e['testados']} de teste, o erro de cada hora caiu {caiu(perto)}% até o terceiro dia e {caiu(longe)}% do quarto ao sexto."
 
 
 def destaque() -> dict | None:
     """A linha da Mesa: o próximo dia e para onde vai a segunda semana. Sem a previsão, a última semana medida."""
     try:
-        f = {x["tema"]: x["texto"] for x in prevista()["fatos"]}
-        return {"tema": "Carga líquida", "texto": " ".join(f[k] for k in ("Próximo dia", "Segunda semana" if "Segunda semana" in f else "Próximos sete dias") if k in f)}
+        r = prevista()
+        f = {x["tema"]: x["texto"] for x in r["fatos"]}
+        return {"tema": "Carga líquida", "texto": " ".join(f[k] for k in ("Próximo dia", "Segunda semana" if "Segunda semana" in f else "Próximos sete dias") if k in f), "deck": r["deck"]}
     except FileNotFoundError:
         try:
             return {"tema": "Carga líquida", "texto": medida("SIN")["fatos"][0]["texto"]}

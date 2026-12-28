@@ -30,9 +30,14 @@ def problemas(s: dict, agora: float) -> list[tuple[bool, str]]:
         dias = (feito.date() - datetime.fromisoformat(f["conferido"]).date()).days if f.get("conferido") else None
         if dias is not None and dias < FONTE:
             continue
-        paradas.append(f["nome"])
+        opcional = f.get("opcional")  # nenhuma série depende dela, e a central faz a conta sem ela
+        if opcional and dias is None:
+            continue  # nunca respondeu à rede do GitHub: não há o que consertar aqui
+        if not opcional:
+            paradas.append(f["nome"])
         motivo = f.get("bloqueio") or (f"falha em {', '.join(f['falhas'][:3])}" if f.get("falhas") else "sem resposta")
-        saida.append((dias is None or cobrar(dias, FONTE), f"{f['nome']}: {'nunca foi lida' if dias is None else f'sem conferência há {dias} dias'} ({motivo}). O site segue com o último dado bom."))
+        segue = "O site segue com a conta da própria central." if opcional else "O site segue com o último dado bom."
+        saida.append((dias is None or cobrar(dias, FONTE), f"{f['nome']}: {'nunca foi lida' if dias is None else f'sem conferência há {dias} dias'} ({motivo}). {segue}"))
     if s.get("erros"):
         saida.append((True, f"Séries que não montaram: {', '.join(sorted(s['erros']))}. A fonte pode ter mudado o formato do arquivo."))
     if s.get("fora"):

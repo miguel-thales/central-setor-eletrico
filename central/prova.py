@@ -8,10 +8,12 @@ O teste chama as mesmas funções da página. Em cada dia passado elas só receb
 próprio dia, a rodada das 00Z e a conta do vento ajustada até o mês anterior. A temperatura prevista é simulada, como em carga_prevista.py. Três
 coisas vêm do período todo, e por isso o erro de verdade pode ser um pouco maior: a mistura do vento, os parâmetros da curva do preço e o lugar
 dos parques de hoje.
+
+Nos dias em que há deck do DESSEM guardado, o teste se faz duas vezes, com ele e sem ele: a diferença é o que o deck vale.
 """
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
 from pathlib import Path
@@ -19,8 +21,9 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from . import ajuste, carga_prevista, catalogo, grades, liquida, pld_estimado, vento
+from . import ajuste, carga_prevista, catalogo, dessem, grades, liquida, pld_estimado, vento
 from .deposito import gravar, ler_parquet
+from .fontes import acervo
 from .fontes import carga as api
 from .fontes import ons
 from .fontes import vento as fonte
@@ -34,6 +37,7 @@ ANTECEDENCIAS = {"gefs": (1, 3, 6, 10, 14), "ecmwf": (1, 3, 6, 9)}
 GRADE = {"gefs": grades.DIARIA, "ecmwf": ajuste.FINA}
 MISTURA = np.array([[1, 0.72, 0.23], [3, 0.8, 0.02], [6, 0.85, 0], [9, 0.6, 0], [10, 0.6, 0], [14, 0.5, 0]])  # dias depois do programa, peso do modelo e do último dia
 BASTA = 40                                     # rodadas para ajustar a conta do vento
+CADA_DECK, DO_DECK = 5, range(1, 7)            # dias entre os decks do teste, para o dia da semana variar, e as antecedências dele
 CADASTRO = "siga-sistema-de-informacoes-de-geracao-da-aneel"
 REGIAO = {"RN": "RN", "PB": "RN", "BA": "BA", "CE": "CE", "PI": "PI", "PE": "PE", "MA": "MA", "RS": "RS", "SC": "RS"}
 CHANCES = (0, 0.05, 0.25, 0.5, 0.75, 0.95, 1.01)
@@ -67,14 +71,23 @@ def _datas(ate: date) -> list[date]:
     return [DESDE + timedelta(days=i) for i in range(0, (ate - DESDE).days, CADA)]
 
 
-def _baixar_rodada(cliente: Cliente, modelo: str, rodada: date, destino: Path) -> str:
+def _com_deck() -> list[date]:
+    """Os dias de deck em que o teste se refaz."""
+    dias = []
+    for d in acervo.guardados():
+        if not dias or (d - dias[-1]).days >= CADA_DECK:
+            dias.append(d)
+    return dias
+
+
+def _baixar_rodada(cliente: Cliente, modelo: str, rodada: date, destino: Path, tem_deck: bool = False) -> str:
     """Guarda o vento de cada antecedência, [passo, componente, célula], na grade do modelo sobre o Brasil. Devolve por que a rodada não veio, ou nada."""
     tem = {}
     if (a := destino / f"{rodada}.npz").exists():
         with np.load(a) as z:
             tem = {k: z[k] for k in z.files}
-    quais = ANTECEDENCIAS[modelo] if (rodada - DESDE).days % LONGE == 0 else (1,)
-    falta = [k for k in quais if f"vento_{k}" not in tem]
+    quais = {*(ANTECEDENCIAS[modelo] if (rodada - DESDE).days % LONGE == 0 else (1,)), *(DO_DECK if tem_deck else ())}
+    falta = [k for k in sorted(quais) if f"vento_{k}" not in tem]
     g = GRADE[modelo]
 
     def passo(hora: int) -> np.ndarray:
@@ -180,17 +193,19 @@ def ajustar(rodadas: Mapping[str, Mapping[date, np.ndarray]], do_ons: pd.DataFra
 
 # ---------------------------------------------------------------- o teste
 
-def testar(p: Mapping[str, pd.DataFrame], precos: Mapping[str, pd.DataFrame], rodadas: Mapping[str, Mapping[date, np.ndarray]], parques_: pd.DataFrame, carga: pd.DataFrame) -> dict[int, dict]:
+def testar(p: Mapping[str, pd.DataFrame], precos: Mapping[str, pd.DataFrame], rodadas: Mapping[str, Mapping[date, np.ndarray]], parques_: pd.DataFrame, carga: pd.DataFrame,
+           origens: Iterable[date] | None = None, quais: Iterable[int] = (1, 3, 6, 9, 10, 14), decks: Mapping[date, dessem.Deck] | None = None) -> dict[int, dict]:
     """antecedência -> dias (origem e alvo), o previsto e o real de cada parte [caso, hora] em MW, e do PLD por submercado.
 
-    p: o programa do ONS, como liquida.programado(). carga: [origem x dias à frente], como carga_prevista.simulada().
+    p: o programa do ONS, como liquida.programado(). carga: [origem x dias à frente], como carga_prevista.simulada(). origens: os dias em que a conta é
+    feita, ou todos os que têm rodada. decks: o do DESSEM de cada origem, para a conta usá-lo.
     """
     ja, contas, saida = liquida.conhecida(p), {}, {}
     passado = pld_estimado.Passado(ja / 1000, precos)
     onde = {d: i for i, d in enumerate(passado.dias)}
-    for k in sorted({k for v in ANTECEDENCIAS.values() for k in v}):
+    for k in quais:
         r = {"origem": [], "alvo": [], **{f"{q}_{c}": [] for q in ("previsto", "real") for c in (*liquida.PARTES, "liquida")}, "pld": {s: [] for s in SUBSISTEMAS}, "chance": {s: [] for s in SUBSISTEMAS}}
-        for origem in sorted(set().union(*rodadas.values())):
+        for origem in sorted(set().union(*rodadas.values()) if origens is None else origens):
             d = pd.Timestamp(origem)
             alvo, mes = d + k * _DIA, d.to_period("M")
             if d not in onde or alvo not in onde or d not in carga.index or onde[d] < pld_estimado.MINIMO or not any(origem in v and np.isfinite(v[origem][4 * k : 4 * k + 5]).all() for v in rodadas.values()):
@@ -199,8 +214,8 @@ def testar(p: Mapping[str, pd.DataFrame], precos: Mapping[str, pd.DataFrame], ro
                 contas[mes] = ajustar(rodadas, p["eolica"], parques_, mes.start_time - _DIA)
             if contas[mes] is None:
                 continue
-            sabido = {c: t[t.index <= d] for c, t in p.items()}
-            e = liquida.estimar(sabido, pd.Series({alvo: carga.loc[d].iloc[k]}), {m: {x: v for x, v in t.items() if x <= origem} for m, t in rodadas.items()}, pd.DatetimeIndex([alvo]), contas[mes])
+            sabido, deck = {c: t[t.index <= d] for c, t in p.items()}, decks[origem] if decks else None
+            e = liquida.estimar(sabido, pd.Series({alvo: carga.loc[d].iloc[k]}), {m: {x: v for x, v in t.items() if x <= origem} for m, t in rodadas.items()}, pd.DatetimeIndex([alvo]), contas[mes], deck)
             if not np.isfinite(e["liquida"].to_numpy()).all():
                 continue
             r["origem"].append(d)
@@ -210,7 +225,7 @@ def testar(p: Mapping[str, pd.DataFrame], precos: Mapping[str, pd.DataFrame], ro
                 r[f"real_{c}"].append((ja if c == "liquida" else p[c]).loc[alvo].to_numpy())
             (piso,), (teto,) = pld_estimado._limites([alvo])
             for s in SUBSISTEMAS:
-                q, chance = pld_estimado.estimar(e["liquida"].to_numpy()[0] / 1000, piso, teto, *passado.ate(onde[d], s), k)
+                q, chance = pld_estimado.estimar(e["liquida"].to_numpy()[0] / 1000, piso, teto, *passado.ate(onde[d], s), k, pld_estimado.do_deck(deck, s, d, alvo))
                 r["pld"][s].append(q)
                 r["chance"][s].append(chance)
         saida[k] = {c: {s: np.array(v) for s, v in x.items()} if isinstance(x, dict) else pd.DatetimeIndex(x) if c in ("origem", "alvo") else np.array(x) for c, x in r.items()}
@@ -245,18 +260,30 @@ def resumir(t: Mapping[int, dict], ja: pd.DataFrame, precos: Mapping[str, pd.Dat
             "chances": np.array(chances)}  # [antecedência, submercado, faixa, (horas, chance dada, saíram do piso)]
 
 
+def tabelas_do_deck(com: Mapping[int, dict], sem: Mapping[int, dict], ja: pd.DataFrame, precos: Mapping[str, pd.DataFrame]) -> dict[str, np.ndarray]:
+    """O teste nos dias com deck: os erros com ele, `_deck`, e nos mesmos dias sem ele, `_sem_deck`."""
+    a, b = resumir(com, ja, precos), resumir(sem, ja, precos)
+    return {**{f"{k}_deck": a[k] for k in ("antecedencias", "casos", "periodo", "erro_liquida", "erro_pld")}, **{f"{k}_sem_deck": b[k] for k in ("erro_liquida", "erro_pld")},
+            "origens_deck": np.array(sorted({str(d.date()) for r in com.values() for d in r["origem"]}))}
+
+
 # ---------------------------------------------------------------- tudo junto
 
-def calcular(p: Mapping[str, pd.DataFrame], precos: Mapping[str, pd.DataFrame], pasta: Path, parques_: pd.DataFrame, carga: pd.DataFrame, aviso: Callable = print) -> dict[str, np.ndarray]:
+def calcular(p: Mapping[str, pd.DataFrame], precos: Mapping[str, pd.DataFrame], pasta: Path, parques_: pd.DataFrame, carga: pd.DataFrame, aviso: Callable = print, com_deck: Iterable[date] = ()) -> dict[str, np.ndarray]:
     """O conteúdo de carga_liquida.npz, a partir do que já está na pasta de trabalho."""
     saida, rodadas = {}, {}
     for m in vento.MODELOS:
         saida[f"celula_{m}"], saida[f"peso_{m}"], onde = celulas(parques_, GRADE[m])
         rodadas[m] = abrir_rodadas(pasta, m, saida[f"peso_{m}"], onde)
         aviso(f"{m.upper()}: {len(rodadas[m])} rodadas, {len(onde)} células com parque")
-    t = testar(p, precos, rodadas, parques_, carga)
+    ja, teste = liquida.conhecida(p), lambda *quais: testar(p, precos, rodadas, parques_, carga, *quais)
+    t = teste(sorted(r for r in set().union(*rodadas.values()) if (r - DESDE).days % CADA == 0))
     conta = ajustar(rodadas, p["eolica"], parques_, p["eolica"].index[-1])
-    return saida | {k: np.asarray(v) for k, v in conta.items()} | resumir(t, liquida.conhecida(p), precos)
+    if com_deck:
+        decks = {d: dessem.ler(d) for d in com_deck}
+        aviso(f"DESSEM: {len(decks)} decks")
+        saida |= tabelas_do_deck(teste(decks, DO_DECK, decks), teste(decks, DO_DECK), ja, precos)
+    return saida | {k: np.asarray(v) for k, v in conta.items()} | resumir(t, ja, precos)
 
 
 def refazer(trabalho: str | Path, aviso: Callable = print, destino: Path = vento.ARQUIVO) -> dict[str, np.ndarray]:
@@ -266,18 +293,24 @@ def refazer(trabalho: str | Path, aviso: Callable = print, destino: Path = vento
     parques_ = _parques(pasta)
     carga = _baixar_carga(pasta, hoje)
     programa, previsto = _baixar_programa(pasta, aviso)
-    datas = _datas(hoje - timedelta(days=1))
+    com_deck, antes = _com_deck(), {}
+    if destino.exists():
+        with np.load(destino) as z:
+            antes = {k: z[k] for k in z.files if k.endswith("_deck")}
+    if antes and len(com_deck) < antes["origens_deck"].size:
+        com_deck = []  # esta máquina tem menos decks do que os do teste já feito: ele continua valendo
+    datas = sorted({*_datas(hoje - timedelta(days=1)), *com_deck})
     for m in vento.MODELOS:
         cliente = Cliente(fonte._CLIENTE[m])
         with ThreadPoolExecutor(cliente.politica.paralelo) as ex:
             motivos = []
-            for i, motivo in enumerate(ex.map(lambda r: _baixar_rodada(cliente, m, r, pasta / m), datas), 1):
+            for i, motivo in enumerate(ex.map(lambda r: _baixar_rodada(cliente, m, r, pasta / m, r in com_deck), datas), 1):
                 motivos.append(motivo)
                 if i % 25 == 0:
                     aviso(f"{m.upper()}: {i} de {len(datas)} rodadas")
         if faltam := [(r, x) for r, x in zip(datas, motivos) if x]:
             aviso(f"{m.upper()}: {len(faltam)} de {len(datas)} rodadas não vieram e ficam fora da conta. A primeira, de {faltam[0][0]:%d/%m/%Y}: {faltam[0][1]}")
     p = liquida.programado(carga, programa, previsto)
-    r = calcular(p, pld_estimado.precos(p["carga"].index[0]), pasta, parques_, carga_prevista.simulada(pd.DatetimeIndex(datas)), aviso)
+    r = antes | calcular(p, pld_estimado.precos(p["carga"].index[0]), pasta, parques_, carga_prevista.simulada(pd.DatetimeIndex(datas)), aviso, com_deck)
     np.savez_compressed(destino, **{k: v.astype(np.float32) if v.dtype == np.float64 else v for k, v in r.items()})
     return r

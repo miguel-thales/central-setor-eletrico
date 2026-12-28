@@ -212,8 +212,12 @@ export function grafico(op) {
     const nomeRef = (r) => `${r.nome} ${num(r.valor, r.casas ?? casas)}`;
     const naMargem = [...rotuladas.map((r) => largura(r.texto, '12px system-ui, "Segoe UI", sans-serif') + 18), ...refs.map((r) => largura(nomeRef(r)) + 18)];
     const dir = naMargem.length ? Math.min(larg * 0.3, Math.ceil(Math.max(...naMargem))) : 8;
-    const topo = marcas.length ? 20 : 8, base = 22, lp = Math.max(40, larg - esq - dir), ap = altura - topo - base;
-    const px = (v) => esq + ((v - x0) / (x1 - x0 || 1)) * lp, py = (v) => topo + (1 - (v - y0) / (y1 - y0)) * ap;
+    const lp = Math.max(40, larg - esq - dir), px = (v) => esq + ((v - x0) / (x1 - x0 || 1)) * lp;
+    // As marcas verticais têm o nome no alto. O que cobriria o de outra desce uma linha.
+    const nomes = marcas.map((m) => { const xm = px(m.x), fim = m.lado ? m.lado === 'esq' : xm > esq + lp * 0.6, l = largura(m.nome) + 5; return { nome: m.nome, xm, fim, de: fim ? xm - l : xm, ate: fim ? xm : xm + l, linha: 0 }; }).sort((a, b) => a.xm - b.xm);
+    nomes.forEach((m, i) => { while (nomes.slice(0, i).some((n) => n.linha === m.linha && n.ate + 6 > m.de && n.de < m.ate + 6)) m.linha++; });
+    const topo = marcas.length ? 20 + 13 * Math.max(...nomes.map((m) => m.linha)) : 8, base = 22, ap = altura - topo - base;
+    const py = (v) => topo + (1 - (v - y0) / (y1 - y0)) * ap;
     const svg = s('svg', { viewBox: `0 0 ${larg} ${altura}`, height: altura, tabindex: 0, role: 'img', 'aria-label': `${op.titulo}. ${typeof op.sub === 'string' ? op.sub : ''} Use as setas para ler os valores.` });
     const realce = colunas.length ? s('rect', { y: topo, height: ap, fill: 'var(--marca)', visibility: 'hidden' }) : null;
     if (realce) svg.append(realce);
@@ -268,11 +272,8 @@ export function grafico(op) {
     for (const r of refs) {
       svg.append(s('line', { x1: esq, x2: esq + lp, y1: py(r.valor), y2: py(r.valor), stroke: 'var(--tinta2)', 'stroke-width': 1.5, 'stroke-dasharray': '6 4' }));
     }
-    for (const m of marcas) {
-      const xm = px(m.x), fim = m.lado ? m.lado === 'esq' : xm > esq + lp * 0.6;
-      svg.append(s('line', { x1: xm, x2: xm, y1: topo - 4, y2: topo + ap, stroke: 'var(--eixo)' }),
-        s('text', { x: xm + (fim ? -5 : 5), y: 11, 'text-anchor': fim ? 'end' : 'start' }, m.nome));
-    }
+    for (const { xm, linha } of nomes) svg.append(s('line', { x1: xm, x2: xm, y1: 16 + 13 * linha, y2: topo + ap, stroke: 'var(--eixo)' }));
+    for (const { nome, xm, fim, linha } of nomes) svg.append(s('text', { x: xm + (fim ? -5 : 5), y: 11 + 13 * linha, 'text-anchor': fim ? 'end' : 'start', stroke: 'var(--quadro)', 'stroke-width': 3, 'paint-order': 'stroke' }, nome));
     for (const c of linhas) {
       svg.append(s('path', { d: caminho(posicoes, c.v, px, py, { degrau: c.degrau, emenda }), fill: 'none', stroke: c.cor, 'stroke-width': c.largura || 2, 'stroke-linejoin': 'round', 'stroke-linecap': c.traco ? 'butt' : 'round', 'stroke-dasharray': c.traco ? '6 4' : null }));
     }

@@ -60,16 +60,13 @@ class Politica:
     pausa_horas: float = 1
 
 
+_CCEE = Politica(paralelo=1, intervalo=float(config.CFG["ccee"]["intervalo_segundos"]), tentativas=1, pausa_horas=float(config.CFG["ccee"]["pausa_apos_bloqueio_horas"]))
 POLITICAS = {
     "ons": Politica(paralelo=6, intervalo=0),
     "ons_api": Politica(paralelo=2, intervalo=0.3),
     "aneel": Politica(paralelo=2, intervalo=0.5),
-    "ccee": Politica(
-        paralelo=1,
-        intervalo=float(config.CFG["ccee"]["intervalo_segundos"]),
-        tentativas=1,
-        pausa_horas=float(config.CFG["ccee"]["pausa_apos_bloqueio_horas"]),
-    ),
+    "ccee": _CCEE,
+    "acervo": _CCEE,  # o site da CCEE, não o portal de dados abertos: a recusa de um não prova a do outro, e cada um tem a sua pausa
     "noaa": Politica(paralelo=3, intervalo=0.3),
     "monitor": Politica(paralelo=3, intervalo=0),
     "unifei": Politica(paralelo=2, intervalo=0.5),
@@ -229,16 +226,16 @@ class Cliente:
             return True
         if r.status_code != 403:
             return False
-        return self.fonte == "ccee" or bool(re.search(r"bloquead|blocked", _pagina(r)[:3000], re.I))
+        return self.fonte in ("ccee", "acervo") or bool(re.search(r"bloquead|blocked", _pagina(r)[:3000], re.I))
 
-    def pedir(self, url: str, **opcoes):
-        """GET com novas tentativas só para queda de rede e erro 5xx."""
+    def pedir(self, url: str, dados: dict | None = None, **opcoes):
+        """GET, ou POST quando há `dados`, com novas tentativas só para queda de rede e erro 5xx."""
         erro = "sem resposta"
         for tentativa in range(self.politica.tentativas):
             self._checar_pausa()
             self._aguardar_vez()
             try:
-                r = self.sessao.get(url, timeout=TEMPO_LIMITE, **opcoes)
+                r = self.sessao.get(url, timeout=TEMPO_LIMITE, **opcoes) if dados is None else self.sessao.post(url, data=dados, timeout=TEMPO_LIMITE, **opcoes)
             except requests.RequestException as e:
                 erro = _motivo(e)
             else:
@@ -270,20 +267,32 @@ class Cliente:
             raise FalhaRede(f"{self.fonte.upper()}: {corpo.get('error')}")
         return corpo
 
-    def trecho(self, url: str, inicio: int, tamanho: int) -> bytes:
-        """Só um pedaço do arquivo: numa previsão, o campo da chuva entre dezenas de outros."""
-        r = self.pedir(url, headers={"Range": f"bytes={inicio}-{inicio + tamanho - 1}"}, stream=True)
+    def _pedaco(self, url: str, faixa: str) -> tuple[bytes, str]:
+        """O pedaço e o que o servidor disse dele: “bytes 0-9/100”."""
+        r = self.pedir(url, headers={"Range": f"bytes={faixa}"}, stream=True)
         try:
             if r.status_code != 206:  # sem isso, um servidor que ignora o pedido mandaria o arquivo inteiro
                 raise FalhaRede(f"{self.fonte.upper()}: o servidor não entrega só um pedaço de {url}")
-            dado = r.content
+            return r.content, r.headers.get("Content-Range") or ""
         except requests.RequestException as e:
             raise FalhaRede(f"{self.fonte.upper()}: transferência interrompida em {url}") from e
         finally:
             r.close()
+
+    def trecho(self, url: str, inicio: int, tamanho: int) -> bytes:
+        """Só um pedaço do arquivo: numa previsão, o campo da chuva entre dezenas de outros."""
+        dado, _ = self._pedaco(url, f"{inicio}-{inicio + tamanho - 1}")
         if len(dado) != tamanho:
             raise FalhaRede(f"{self.fonte.upper()}: pedaço incompleto ({len(dado)} de {tamanho} bytes)")
         return dado
+
+    def fim(self, url: str, tamanho: int) -> tuple[bytes, int]:
+        """Os últimos bytes do arquivo, onde fica o índice de um zip, e o tamanho dele inteiro."""
+        dado, faixa = self._pedaco(url, f"-{tamanho}")
+        m = re.fullmatch(r"bytes (\d+)-(\d+)/(\d+)", faixa)
+        if not m or int(m[2]) + 1 != int(m[3]) or int(m[3]) - int(m[1]) != len(dado):
+            raise FalhaRede(f"{self.fonte.upper()}: o fim do arquivo não veio inteiro")
+        return dado, int(m[3])
 
     def baixar(self, url: str, destino: Path, etag: str | None = None, limite: float = float("inf")) -> Baixado:
         """Baixa para `destino`. Com etag, só transfere se o arquivo mudou na fonte."""

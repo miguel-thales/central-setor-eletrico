@@ -26,7 +26,11 @@ def gravar_conta(**troca) -> None:
     erro = np.outer(1 + np.arange(6) / 2, np.where([n.startswith(("repetir", "semana")) for n in prova.COLUNAS_LIQUIDA], 4000, 1000))
     z = {**{f"{n}_{m}": v for m in vento.MODELOS for n, v in (("celula", onde), ("peso", peso), ("conta", c))}, "potencia": 10000.0, "mistura": np.array([[1, 1, 0], [14, 1, 0]], float),
          "antecedencias": k, "casos": np.array([200, 70, 70, 70, 70, 70]), "periodo": np.array(["2025-02-01", "2026-12-20"]), "colunas_liquida": np.array(prova.COLUNAS_LIQUIDA), "erro_liquida": erro,
-         "submercados": np.array(subs), "colunas_pld": np.array(prova.COLUNAS_PLD), "erro_pld": np.tile(20.0 + np.arange(6)[:, None, None], (1, 4, len(prova.COLUNAS_PLD))), "chances": np.tile([100.0, 40, 45], (6, 4, 6, 1))}
+         "submercados": np.array(subs), "colunas_pld": np.array(prova.COLUNAS_PLD), "erro_pld": np.tile(20.0 + np.arange(6)[:, None, None], (1, 4, len(prova.COLUNAS_PLD))), "chances": np.tile([100.0, 40, 45], (6, 4, 6, 1)),
+         # Nos sábados com deck do DESSEM, ele corta o erro pela metade até o terceiro dia e em um quarto do quarto em diante.
+         "antecedencias_deck": np.arange(1, 7), "casos_deck": np.full(6, 45), "periodo_deck": np.array(["2026-01-03", "2026-12-18"]), "origens_deck": pd.date_range("2026-01-03", periods=47, freq="7D").strftime("%Y-%m-%d").to_numpy(str),
+         "erro_liquida_sem_deck": np.full((6, len(prova.COLUNAS_LIQUIDA)), 2000.0), "erro_liquida_deck": np.repeat([1000.0, 1500.0], 3)[:, None] * np.ones(len(prova.COLUNAS_LIQUIDA)),
+         "erro_pld_sem_deck": np.full((6, 4, len(prova.COLUNAS_PLD)), 40.0), "erro_pld_deck": np.full((6, 4, len(prova.COLUNAS_PLD)), 30.0)}
     np.savez(vento.ARQUIVO, **z | troca)
 
 

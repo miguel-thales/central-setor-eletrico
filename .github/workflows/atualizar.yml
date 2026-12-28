@@ -54,7 +54,7 @@ jobs:
           saida=$(python -m central arquivar); echo "$saida"
           echo "$saida" | sed -n 's/^Rodadas novas: /novas=/p' >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v7
-        if: steps.rodadas.outputs.novas
+        if: steps.rodadas.outputs.novas && github.ref == 'refs/heads/main'
         with: {name: previsoes, path: 'referencias/*/*.csv', retention-days: 7}
       - name: Gerar o site
         run: python -m central exportar site
@@ -62,11 +62,12 @@ jobs:
         run: |
           { echo '```'; python -m central situacao; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-pages-artifact@v5
+        if: github.ref == 'refs/heads/main'  # em repositório público, qualquer um baixa este pacote: o ensaio de outro ramo não o deixa
         with: {path: site}
 
   publicar:
     needs: site
-    # Só a main publica: chamada em outro ramo, a rotina ensaia a atualização inteira e para aqui. No plano gratuito, o GitHub Pages só publica repositório público.
+    # Só a main publica: chamada em outro ramo, a rotina ensaia a atualização inteira e para antes daqui. No plano gratuito, o GitHub Pages só publica repositório público.
     if: ${{ !cancelled() && github.ref == 'refs/heads/main' && needs.site.result == 'success' && !github.event.repository.private }}
     runs-on: ubuntu-latest
     timeout-minutes: 15

@@ -12,7 +12,7 @@ export const episodio = (ano) => `${ano}–${String(ano + 1).slice(2)}`;
 export const de = (dim) => (dim === 'SIN' ? 'do SIN' : `do ${NOMES[dim]}`);
 export const mesAno = (t) => `${MESES[+t.slice(5, 7) - 1]}/${t.slice(0, 4)}`;
 export const fatos = (lista) => h('ul', { class: 'fatos' }, lista.map((f) => h('li', {}, h('span', { class: 'tema' }, f.tema), h('span', {}, colar(f.texto)))));
-export const notas = (lista) => h('ul', { class: 'notas' }, lista.map((t) => h('li', {}, t)));
+export const notas = (lista) => h('ul', { class: 'notas' }, lista.filter(Boolean).map((t) => h('li', {}, t)));
 export const comSubsistema = (b) => `${b.nome} (${CURTOS[b.subsistema]})`;
 /** Uma rota, ou null se a fonte dela ainda não foi baixada: quem chama segue com o que tem. */
 export const opcional = (rota) => dados(rota).catch((e) => { if (e instanceof ErroDados && e.status === 404) return null; throw e; });

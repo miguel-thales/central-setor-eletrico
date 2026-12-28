@@ -46,6 +46,9 @@ class Sessao:
             raise r
         return r
 
+    def post(self, url, data, **k):
+        return self.get(url, data=data, **k)
+
 
 def cliente(*fila, fonte="ons", tentativas=3):
     s = Sessao(*fila)
@@ -80,6 +83,13 @@ def test_429_tambem_e_bloqueio():
 def test_queda_e_erro_do_servidor_tentam_de_novo():
     c, s = cliente(requests.ConnectionError(), Resposta(503), Resposta(200, b"ok"))
     assert c.pedir("https://exemplo").text == "ok" and len(s.chamadas) == 3
+
+
+def test_formulario_vai_por_post_com_o_mesmo_cuidado():
+    c, s = cliente(Resposta(503), Resposta(200, b"ok"), Resposta(403, PAGINA.encode()))
+    assert c.pedir("https://exemplo", {"mes": "01"}).text == "ok" and [k["data"] for _, k in s.chamadas] == [{"mes": "01"}] * 2
+    with pytest.raises(AcessoBloqueado):
+        c.pedir("https://exemplo", {"mes": "01"})
 
 
 def test_404_nao_insiste():

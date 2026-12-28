@@ -1,5 +1,5 @@
 // Mesa: os números do dia, o que mudou, a situação por subsistema e os gráficos.
-import { h, s as svg, dados, num, sinal, dia, MESES_LONGOS, NOMES, SUBS, segmentos, cabeca, carimbo, carimboCurto, colar, tabela, nivel, trocar, gravar } from '../nucleo.js';
+import { h, s as svg, dados, num, sinal, dia, MESES_LONGOS, NOMES, SUBS, segmentos, cabeca, carimbo, carimboCurto, doDeck, colar, tabela, nivel, trocar, gravar } from '../nucleo.js';
 import { ear, enaMensal, geracao, porSubsistema, avisoPLD } from '../partes.js';
 import { opcional } from '../clima/comum.js';
 
@@ -16,7 +16,7 @@ const RARO = { 'Afluência': ['radar', 'ena.bacia'], Armazenamento: ['radar', 'e
 function assuntos(destaques, radar) {
   const quadro = (nome, lista, onde, classe) => h('section', { class: `quadro assunto ${classe || ''}` }, h('h2', {}, nome), h('ul', {}, lista.map((d) => {
     const [pagina, ...chaves] = onde[d.tema] || ['mesa'];
-    return h('li', {}, h('div', { class: 'titulo' }, h('a', { class: 'tema', href: `#${pagina}` }, d.tema), h('span', { class: 'datas' }, carimboCurto(chaves))), h('span', {}, colar(d.texto)));
+    return h('li', {}, h('div', { class: 'titulo' }, h('a', { class: 'tema', href: `#${pagina}` }, d.tema), h('span', { class: 'datas' }, carimboCurto([...chaves, doDeck(d.deck)]))), h('span', {}, colar(d.texto)));
   })));
   const grupos = [...new Set(destaques.map((d) => d.grupo))].map((g) => quadro(g, destaques.filter((d) => d.grupo === g), TEMAS)), meio = Math.ceil(grupos.length / 2);
   return h('div', { class: 'grade assuntos' }, h('div', { class: 'pilha' }, grupos.slice(0, meio)), h('div', { class: 'pilha' }, grupos.slice(meio)), radar?.fatos.length ? quadro('Fora do comum', radar.fatos, RARO, 'largo duplo') : null);

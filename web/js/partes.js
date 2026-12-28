@@ -3,11 +3,18 @@ import { h, serie, dados, num, data, dia, mes, ms, aviso, faltantes, secao, NOME
 import { grafico, pequenos, porAno, porMes, razaoMLT } from './graficos.js';
 
 const DIAS = Array.from({ length: 366 }, (_, i) => i);
-/** Quadro que ocupa a linha inteira da grade. */
 /** Os outros lugares onde o assunto continua: veja(['forma', 'Forma do preço'], …). */
 export const veja = (...paginas) => secao('Veja também', null, h('p', {}, paginas.flatMap(([rota, nome], i) => [i ? ' · ' : null, h('a', { href: `#${rota}` }, nome)])));
+/** Quadro que ocupa a linha inteira da grade. */
 export const largo = (el) => { el.classList.add('largo'); return el; };
 const media = (v) => { const n = v.filter((x) => x != null); return n.length ? n.reduce((a, b) => a + b, 0) / n.length : null; };
+
+/** O endereço do Acervo da CCEE, onde sai o deck do DESSEM. */
+export const acervo = () => h('a', { href: 'https://www.ccee.org.br/web/guest/acervo-ccee', target: '_blank', rel: 'noopener' }, 'Acervo da CCEE');
+/** Uma tabela com título próprio, quando ela vem logo depois de outra. */
+export const comTitulo = (titulo, tab) => h('div', {}, h('h3', { style: { 'margin-bottom': '8px' } }, titulo), tab);
+/** A coluna da antecedência no teste com o deck. Quando ele só tem sábados, cada antecedência é sempre o mesmo dia da semana. */
+export const antecedencia = (e, nome = 'Antecedência') => ({ id: 'k', nome, tipo: 'texto', valor: (l) => `${l.k === 1 ? '1 dia' : `${l.k} dias`}${e.so_sabado ? `, ${['sáb', 'dom', 'seg', 'ter', 'qua', 'qui', 'sex'][l.k % 7]}` : ''}` });
 
 /** Ano corrente contra o passado, por dia do ano, com média e extremos. */
 export function porAnoGrafico({ d, ref = d.id, campo, titulo, sub, unidade, casas = 1, cor = 'var(--agua)', fonte, desde, zero = true, nota, suavizar }) {

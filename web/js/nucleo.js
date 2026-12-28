@@ -77,10 +77,13 @@ let refs = {};
 export async function carregarRefs() { refs = await dados('referencias').catch(() => ({})); }
 const lidoEm = (x) => `${data(x)} às ${x.slice(11, 13)}h${x.slice(14, 16)}`;
 const ateQuando = (x) => (x.length === 7 ? mes(`${x}-01`) : x.length > 10 && x.slice(11, 16) !== '23:00' && x.slice(11, 16) !== '23:30' ? `${data(x)} ${x.slice(11, 13)}h${x.slice(14, 16)}` : data(x));
-/** [nome, texto, explicação] de uma chave ou de um objeto { nome, rodada, edicao, ate, lido }. */
+/** O deck do DESSEM que entrou na conta de uma página, como ela o recebe: { dia, ate, rodou, lido }. */
+export const doDeck = (d) => (d ? { nome: 'Deck do DESSEM, CCEE', deck: d } : null);
+/** [nome, texto, explicação] de uma chave ou de um objeto { nome, rodada, edicao, ate, lido } ou { nome, deck }. */
 function referencia(chave) {
   const r = typeof chave === 'string' ? refs[chave] : chave;
   if (!r) return null;
+  if (r.deck) return [r.nome, `de ${data(r.deck.dia)}, rodado em ${lidoEm(r.deck.rodou)}`, `Deck que forma o PLD de ${data(r.deck.dia)} e vai até ${data(r.deck.ate)}: rodado em ${lidoEm(r.deck.rodou)}, lido em ${lidoEm(r.deck.lido)}.`];
   const lido = r.lido ? `lido em ${lidoEm(r.lido)}` : null;
   if (r.edicao) return [r.nome, `edição de ${mes(`${r.edicao}-01`)}`, `Edição mensal de ${mes(`${r.edicao}-01`)}${lido ? `; ${lido}` : ''}.`];
   if (r.rodada?.length === 10) return [r.nome, `rodada ${data(r.rodada)}`, `Rodada de ${data(r.rodada)}; a fonte não informa a hora${lido ? `; ${lido}` : ''}.`];

@@ -40,6 +40,17 @@ def test_fonte_sem_resposta_traz_o_motivo_e_cobra_uma_vez_por_semana(dias, email
     assert avisar is email and p.startswith("CCEE") and texto in p and "Acesso recusado pelo portal" in p
 
 
+def test_fonte_opcional_so_cobra_se_ja_respondeu():
+    """A CCEE pode recusar a rede do GitHub desde o começo: aí o site faz a conta sozinho e não há o que consertar."""
+    s = situacao(ons=0, deck=None)
+    s["fontes"][1]["opcional"] = True
+    assert vigia.problemas(s, AGORA) == []
+    s = situacao(ons=0, ccee=0, **{"ccee, deck": 3}, atrasos=[("CCEE", 7)])
+    s["fontes"][2]["opcional"] = True
+    (avisar, p), (_, series) = vigia.problemas(s, AGORA)
+    assert avisar and p.startswith("CCEE, DECK: sem conferência há 3 dias") and "conta da própria central" in p and "Série CCEE" in series  # a parada do deck não esconde o atraso das séries
+
+
 @pytest.mark.parametrize("s, trecho", [(situacao(erros={"chuva.bacia": "x"}, ons=0), "chuva.bacia"), (situacao(fora=["merito"], ons=0), "merito")])
 def test_o_que_pede_conserto_avisa_todo_dia(s, trecho):
     ((avisar, p),) = vigia.problemas(s, AGORA)

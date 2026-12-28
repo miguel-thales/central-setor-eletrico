@@ -5,7 +5,7 @@ import argparse
 import sys
 
 
-FONTES = ["ons", "aneel", "noaa", "gefs", "ecmwf", "cpc", "metar", "chirps", "monitor", "ccee"]
+FONTES = ["ons", "aneel", "noaa", "gefs", "ecmwf", "cpc", "metar", "chirps", "monitor", "ccee", "acervo"]
 
 
 def main() -> int:

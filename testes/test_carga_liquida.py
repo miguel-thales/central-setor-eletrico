@@ -136,7 +136,8 @@ def test_dias_a_frente_seguem_a_conta(sistema):
     assert f["Próximo dia"].startswith("Carga líquida do SIN em 29/12: 65,2 GWmed, estimada pela central, com folga de 1,3 GWmed para cada lado, contra 64,2 GWmed no programa de 28/12. Vai de 51,0 GW às 7h a 87,0 GW às 19h.")
     assert f["Próximos sete dias"].startswith("O dia mais pesado deve ser 01/01") and f["Segunda semana"].startswith("De 05/01 a 11/01 a média estimada é de ") and "O que mudou desde a rodada anterior" not in f
     assert f["Quanto a conta erra"] == "Em dias passados, a carga líquida do dia seguinte errou em média 1,0 GWmed, contra 4,0 de repetir a do dia; a de seis dias à frente, 2,0, contra 8,0 de repetir a da semana anterior."
-    assert liquida.destaque() == {"tema": "Carga líquida", "texto": f"{f['Próximo dia']} {f['Segunda semana']}"}
+    assert liquida.destaque() == {"tema": "Carga líquida", "texto": f"{f['Próximo dia']} {f['Segunda semana']}", "deck": None}
+    assert r["deck"] is None and r["usa_deck"] and "O que o DESSEM traz" not in f and all(x["sem_deck"] is None for x in r["dias"])  # sem deck no disco, a conta é a de sempre
 
 
 def test_parte_que_o_programa_ja_traz_fica_como_esta(sistema):
@@ -242,7 +243,7 @@ def test_pld_estimado_dos_proximos_dias(sistema):
     sistema()
     r = pld.resumo()
     f = fatos(r)
-    assert (r["ultimo"], r["dias"][0], r["dias"][3]["piso"], len(r["dias"])) == ("2026-12-28", {"dia": "2026-12-29", "piso": 57.31, "teto": 1611.04, "do_ons": False}, 46.32, 14)
+    assert (r["ultimo"], r["dias"][0], r["dias"][3]["piso"], len(r["dias"])) == ("2026-12-28", {"dia": "2026-12-29", "piso": 57.31, "teto": 1611.04, "do_ons": False, "do_deck": False}, 46.32, 14) and r["deck"] is None
     t = {x["dia"]: x for x in r["submercados"]["SE"]["tabela"]}
     # Terça: 87 GW às 19h e às 20h, 85 às 18h e 83 às 21h. O preço de terças assim foi de R$ 337 no pico.
     assert t["2026-12-29"]["hora_maximo"] in (19, 20) and t["2026-12-29"]["maximo"] == pytest.approx(PISO + 40 * 7, rel=.15) and t["2026-12-29"]["pico"] == 87000
@@ -340,7 +341,7 @@ def test_estimativas_vao_para_o_repositorio_de_sete_em_sete(sistema):
     assert pld.arquivar(date(2027, 1, 2)) == []  # só seis dias já passaram
     assert pld.arquivar(date(2027, 1, 3)) == ["PLD estimado de 2026-12", "PLD estimado de 2027-01"] and pld.arquivar(date(2027, 1, 4)) == []
     dezembro = (pld.ARQUIVO / "2026-12.csv").read_text("utf-8")
-    assert dezembro.startswith("dia;hora;feita;liquida;SE_p10;SE_p50;SE_p90;SE_esperado;S_p10") and dezembro.count("\n") == 1 + 5 * 24 and dezembro.splitlines()[1].startswith("2026-12-27;0;2026-12-26T07:00;")
+    assert dezembro.startswith("dia;hora;feita;deck;liquida;SE_p10;SE_p50;SE_p90;SE_esperado;S_p10") and dezembro.count("\n") == 1 + 5 * 24 and dezembro.splitlines()[1].startswith("2026-12-27;0;2026-12-26T07:00;;")
     pld._aberto().unlink()
     assert pld.estimado()["dia"].nunique() == 7  # sem o disco, vale o que foi para o repositório
 
@@ -364,6 +365,7 @@ def test_rotas_e_mesa(sistema, balanco, monkeypatch):
     assert {liquida.destaque()["tema"], pld.destaque()["tema"]} <= set(temas)
     da_aneel = estatico.LICENCAS.split("Estes arquivos")[0].split("Todos estes arquivos")[0]
     assert all(nome in da_aneel for nome in ("carga-liquida-prevista", "pld-estimado", "pronto/vento_"))  # levam o lugar e a potência dos parques do cadastro dela
+    assert "carga-liquida-prevista e pld-estimado usam também o deck do DESSEM" in estatico.LICENCAS and "ccee.org.br/web/guest/termos-de-uso" in estatico.LICENCAS  # que não é dado aberto
 
 
 # ---------------------------------------------------------------- o teste em dias passados

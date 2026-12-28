@@ -14,6 +14,9 @@ revisar_historico_dias = 7
 
 [ccee]
 ativa = true
+# O deck do DESSEM de cada dia, do Acervo da CCEE: uns 11 MB por dia. Entra na carga líquida prevista e no PLD estimado.
+# Não é dado aberto: vale o termo de uso do site da CCEE. false: a central não busca o deck nem usa o que já baixou.
+deck = true
 # O portal da CCEE bloqueia rajadas: uma chamada por vez, com este intervalo entre elas.
 intervalo_segundos = 5
 # Se vier "acesso bloqueado", a central para de chamar a CCEE por este período.

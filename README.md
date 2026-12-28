@@ -17,12 +17,12 @@ Página independente, sem vínculo com ONS, CCEE ou ANEEL. Confira na fonte ante
 | [Vigia](.github/workflows/vigia.yml) | Religa o relógio se ele parou. Uma vez por dia confere o site e falha se algo estiver errado | Cinco vezes por dia |
 
 - **Por que um relógio próprio:** o agendador do GitHub atrasa horas. Em dezembro de 2026, os horários marcados do monitor de teleconexões rodaram de 5 a 9 horas depois. O relógio usa a espera do ambiente `relogio` (Settings > Environments > relogio > Wait timer, 120 minutos), que não atrasa nem ocupa máquina. O agendador fica só para a vigia.
-- **Aviso por e-mail:** quando a vigia falha, o GitHub avisa quem mantém o repositório. Ela falha se o site ficar 12 horas parado, se uma fonte passar três dias sem resposta ou se uma série não montar, o que costuma ser mudança no formato do arquivo. O que só a fonte resolve ela repete uma vez por semana.
+- **Aviso por e-mail:** quando a vigia falha, o GitHub avisa quem mantém o repositório. Ela falha se o site ficar 12 horas parado, se uma fonte passar três dias sem resposta ou se uma série não montar, o que costuma ser mudança no formato do arquivo. O que só a fonte resolve ela repete uma vez por semana. O deck do DESSEM é exceção, porque a central faz a conta sem ele: se o site da CCEE nunca aceitar a rede do GitHub, a vigia não reclama; se aceitar e parar, ela avisa uma vez por semana.
 - **Uma vez por ano, à mão:** no fim de dezembro, acrescente a `referencias/limites_pld.csv` o piso e os tetos do PLD do ano seguinte, que a ANEEL publica em despacho. A vigia avisa a partir do dia 26 se a linha faltar. O resto não pede nada.
 - **Atualizar na hora:** em Actions, abra Atualizar o site e clique em Run workflow. Leva uns dois minutos, ou cinco quando há rodada nova do ECMWF.
-- **Mudar o código:** abra uma PR. Os testes rodam nela e de novo na `main`, antes de o site sair. Para ensaiar a atualização inteira sem publicar, rode Atualizar o site escolhendo o ramo da PR.
+- **Mudar o código:** abra uma PR. Os testes rodam nela e de novo na `main`, antes de o site sair. Para ensaiar a atualização inteira sem publicar, rode Atualizar o site escolhendo o ramo da PR. O ensaio não deixa cópia do site para baixar: o que o GitHub guarda de um repositório público, qualquer um baixa.
 - **Pausar:** em Actions, desligue Relógio e Vigia. Para voltar, religue os dois e rode a Vigia.
-- **Onde ficam os dados:** os arquivos baixados ficam no cache do GitHub, entre uma atualização e outra. Se ele se perder, a seguinte baixa tudo de novo, cerca de 1,2 GB. O que nenhuma fonte guarda vai para o repositório: as rodadas antigas da previsão sazonal, em `referencias/previsoes/`; a temperatura medida de cada mês, em `referencias/temperatura/`; e o PLD que a central estimou para cada dia antes de o preço sair, em `referencias/pld_estimado/`.
+- **Onde ficam os dados:** os arquivos baixados ficam no cache do GitHub, entre uma atualização e outra. Se ele se perder, a seguinte baixa tudo de novo, cerca de 1,2 GB. O que nenhuma fonte guarda vai para o repositório: as rodadas antigas da previsão sazonal, em `referencias/previsoes/`; a temperatura medida de cada mês, em `referencias/temperatura/`; e o PLD que a central estimou para cada dia antes de o preço sair, em `referencias/pld_estimado/`. O deck do DESSEM fica só no cache, resumido em 8 kB por dia.
 
 ### O que só existe na versão local
 
@@ -50,12 +50,12 @@ Não há senha: quem estiver na mesma rede vê tudo, inclusive o que estiver na 
 | Fora do comum | Varredura de bacias, reservatórios e séries: o que está nos extremos já vistos nesta época do ano e os recordes dos últimos 30 dias |
 | Hidrologia | EAR e ENA por subsistema, REE e bacia; matriz de ENA desde 2000; reservatórios com volume e vazão |
 | Carga e geração | Ano contra ano, geração por fonte, dia médio hora a hora e intercâmbio |
-| Carga líquida | A carga global menos eólica e solar: estimativa por dia e por hora até o 14º dia, com a folga; o que já se mediu por subsistema, por que mudou e a rampa do fim da tarde |
+| Carga líquida | A carga global menos eólica e solar: estimativa por dia e por hora até o 14º dia, com a folga e, até a sexta-feira, com a previsão do deck do DESSEM; o que já se mediu por subsistema, por que mudou e a rampa do fim da tarde |
 | Programa do dia | O que o ONS programou na véspera, por fonte e meia hora; por que cada térmica entra; o corte já programado; a carga medida contra a programada |
 | Térmicas | Ordem de mérito, motivo do despacho e CVU por usina |
 | Sobra de energia | Água vertida com máquina disponível e corte de eólicas e solares: quanto, em que hora, por quê, onde e o efeito no PLD |
 | PLD e CMO | PLD por dia e por hora, CMO semi-horário (DESSEM) e semanal (DECOMP), contra o piso e o teto |
-| PLD estimado | O PLD de cada hora dos próximos dias em cada submercado, tirado da carga líquida: mediana, valor esperado, faixa e chance de sair do piso; e o quanto a conta costuma errar |
+| PLD estimado | O PLD de cada hora dos próximos dias em cada submercado, tirado da carga líquida e do custo marginal do DESSEM: mediana, valor esperado, faixa e chance de sair do piso; e o quanto a conta costuma errar |
 | Forma do preço | PLD por hora e mês, horas caras e baratas, horas no piso, o preço que cada fonte recebe e a diferença entre submercados |
 | Projeção do PMO | PLD esperado nos cenários do NEWAVE até 2030, o que mudou de uma edição para outra, as premissas e quanto a projeção errou |
 | GSF | GSF do MRE por mês, inclusive o corrente, e quanto custa a quem vendeu toda a garantia física |
@@ -84,8 +84,8 @@ Não há senha: quem estiver na mesma rede vê tudo, inclusive o que estiver na 
 | Projeção do PMO | ONS: simulação final do NEWAVE, em média e percentis dos cenários, desde a edição de dezembro de 2025. ANEEL: limites do PLD | O PLD esperado |
 | GSF | ONS: geração hidráulica. CCEE: garantia física sazonalizada do MRE | O GSF e o custo da diferença |
 | Carga, 15 dias | ONS: carga por dia e API de carga. GEFS e ECMWF: temperatura | A previsão inteira |
-| Carga líquida | ONS: balanço de energia por hora, carga programada, eólica e solar previstas para o programa. GEFS e ECMWF: vento. ANEEL: lugar e potência dos parques | A subtração e tudo o que vem depois do último programa do ONS |
-| PLD estimado | CCEE: PLD horário. ANEEL: limites do PLD | A estimativa inteira |
+| Carga líquida | ONS: balanço de energia por hora, carga programada, eólica e solar previstas para o programa. GEFS e ECMWF: vento. ANEEL: lugar e potência dos parques. CCEE: deck do DESSEM | A subtração e tudo o que vem depois do último programa do ONS |
+| PLD estimado | CCEE: PLD horário e CMO do DESSEM. ANEEL: limites do PLD | A estimativa inteira |
 | Fora do comum | As séries da própria central | A posição entre os anos e os recordes |
 
 ### Projeção do PMO
@@ -125,7 +125,8 @@ A central divide a geração hidráulica do SIN, que o ONS publica todo dia, pel
 | Repetir o último dia | 4,6 | 7,5 | 5,7 | 6,7 | 4,3 |
 | Repetir o mesmo dia da semana anterior | 4,3 | 3,7 | 4,6 | 4,3 | 4,3 |
 
-- **Só o SIN.** O ONS não abre por subsistema a previsão de eólica e solar.
+- **Até a sexta-feira,** a previsão que vem no deck do DESSEM se mistura com a da central e baixa esse erro: ver [Deck do DESSEM](#deck-do-dessem).
+- **Só o SIN.** O programa do ONS não abre por subsistema a previsão de eólica e solar.
 
 ### PLD estimado
 
@@ -141,9 +142,28 @@ A central divide a geração hidráulica do SIN, que o ONS publica todo dia, pel
 | Acertou se a hora ficava no piso, % das horas | 93 | 90 | 90 | 87 | 87 |
 
 - **Quando o preço está parado no piso,** repetir a véspera erra quase o mesmo. O ganho da conta aparece quando a carga líquida muda.
-- **O que ela não vê:** restrição de transmissão, manutenção de usinas e o valor da água que uma revisão do PMO ainda vai trazer. Quando ele muda, a curva só acompanha depois que o preço novo aparece. Não é o DESSEM nem o preço oficial, que a CCEE publica por volta das 16h30 da véspera.
+- **Até a sexta-feira,** o custo marginal que o DESSEM já calculou entra na conta e baixa esse erro: ver [Deck do DESSEM](#deck-do-dessem).
+- **O que ela não vê,** depois da sexta-feira ou sem o deck: restrição de transmissão, manutenção de usinas e o valor da água que uma revisão do PMO ainda vai trazer. Quando ele muda, a curva só acompanha depois que o preço novo aparece. Não é o preço oficial, que a CCEE publica por volta das 16h30 da véspera.
 - **O placar** guarda o que a central estimou para cada dia antes das 16h da véspera e compara com o que saiu.
 - **Limite do teste:** três coisas vêm do período inteiro, e por isso o erro de verdade pode ser um pouco maior: o peso de cada modelo de vento, os parâmetros da curva do preço e o cadastro de parques, que é o de hoje. Tudo fica em `referencias/carga_liquida.npz`; refaça com `central.bat prova <pasta>` se o GEFS ou o ECMWF trocar de versão ou se houver muito parque novo.
+
+### Deck do DESSEM
+
+- **O que é.** Toda tarde a CCEE põe no [Acervo](https://www.ccee.org.br/web/guest/acervo-ccee) os arquivos com que o DESSEM formou o PLD do dia seguinte: a entrada, com a carga, a eólica e a solar que o ONS previu, e o resultado, com o custo marginal (CMO) de cada hora até a sexta-feira. A central lê os dois uma vez por dia, a partir das 16h: uns 11 MB. Se o deck não vier, as duas páginas seguem com a conta da central e dizem isso.
+- **Na carga líquida,** a previsão do deck se mistura com a da central. No segundo dia, o deck pesa 60% na carga, 70% na eólica e tudo na solar; dali em diante, menos. O primeiro dia dele é, na prática, o programa do ONS: a diferença não chega a 0,1 GW.
+- **No PLD,** as horas do deck entram na mesma procura das horas passadas, cada uma com a carga líquida que o modelo atendeu e o CMO entre o piso e o teto. As do próprio dia estimado valem quatro vezes uma hora de hoje; as dos outros dias, metade. O PLD do primeiro dia vem pronto no resultado, antes de sair no portal de dados abertos.
+- **A idade conta.** Conforme o ONS publica programas mais novos do que o deck, ele pesa menos; com mais de três dias, sai da conta.
+- **Quanto ajuda.** Erro médio por hora em 47 sábados, de 3 de janeiro a 18 de dezembro de 2026, sem o deck e com ele:
+
+| | 1 dia | 2 dias | 3 dias | 4 dias | 5 dias | 6 dias |
+|---|---|---|---|---|---|---|
+| Carga líquida do SIN, GW | 1,8 → 1,3 | 2,2 → 1,7 | 2,2 → 1,7 | 2,5 → 2,3 | 2,6 → 2,6 | 2,7 → 2,5 |
+| PLD do SE/CO, R$/MWh | 15 → 12 | 44 → 38 | 40 → 34 | 45 → 39 | 40 → 36 | 28 → 23 |
+| PLD do NE, R$/MWh | 19 → 13 | 50 → 41 | 45 → 38 | 46 → 42 | 44 → 38 | 39 → 31 |
+
+- **Limites do teste.** São só sábados, em que o deck cobre a semana inteira: cada coluna é sempre o mesmo dia da semana, de domingo a sexta, e os outros dias de partida não foram testados. Os pesos saíram dos mesmos sábados. E o valor esperado do PLD, que já ficava abaixo do preço que saiu, fica mais: no SE/CO, de R$ 4 para R$ 11/MWh em média.
+- **Na virada da semana** ele ajuda pouco: o deck de sexta-feira só tem a própria sexta, e o de sábado, que cobre a semana seguinte, sai na sexta à noite.
+- **Não é dado aberto.** Vale o [termo de uso do site da CCEE](https://www.ccee.org.br/web/guest/termos-de-uso), que só permite reproduzir sem fim lucrativo e com a fonte, a data e a hora. A carga, a geração e o CMO do deck não vão para o site nem para o repositório: lá só está o que a central calcula com eles e, enquanto o portal de dados abertos não o traz, o PLD do primeiro dia. Quem publicar uma cópia deste site precisa conferir se o seu uso cabe no termo; `deck = false`, em `config.toml`, desliga a coleta e a conta.
 
 ### Sobra de energia e forma do preço
 

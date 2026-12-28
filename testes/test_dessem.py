@@ -16,7 +16,7 @@ from test_analises import fatos, serie  # noqa: F401
 from test_carga_liquida import MANHA, PERFIL, SOL, historia, sistema  # noqa: F401
 from test_vento import gravar_conta
 
-VENTO_E_SOL = lambda eolica: [("PARQUE_UEE", "NE", lambda h: eolica), ("PAINEL_UFV", "NE", lambda h: SOL[int(h % 24)])]
+VENTO_E_SOL = lambda eolica, sol=1: [("PARQUE_UEE", "NE", lambda h: eolica), ("PAINEL_UFV", "NE", lambda h: sol * SOL[int(h % 24)])]
 CARGA = 71000 + PERFIL  # o que a central prevê para a terça, 29/12, na base de test_carga_liquida: com 4 GW de eólica e o mesmo sol de todo dia
 
 
@@ -26,10 +26,10 @@ def reler() -> None:
         f.cache_clear()
 
 
-def chegar(dia: str, dias: int, eolica: float = 8000, carga=lambda s, h: 20000, **op) -> dessem.Deck:
+def chegar(dia: str, dias: int, eolica: float = 8000, carga=lambda s, h: 20000, sol: float = 1, **op) -> dessem.Deck:
     """Põe no disco o que a coleta teria trazido: 80 GW de carga no SIN o tempo todo, o sol de sempre e o dobro da eólica."""
     dia = date.fromisoformat(dia)
-    gravar_tabela(acervo.ler(*deck(dia, dias, carga, VENTO_E_SOL(eolica), **op), dia), acervo.arquivo(dia), dias=False)
+    gravar_tabela(acervo.ler(*deck(dia, dias, carga, VENTO_E_SOL(eolica, sol), **op), dia), acervo.arquivo(dia), dias=False)
     reler()
     return dessem.ler(dia)
 
@@ -229,13 +229,24 @@ def test_mesa_leva_a_data_do_deck(sistema):  # noqa: F811
     assert len(linhas) == 2 and all(d["deck"]["dia"] == "2026-12-28" and d["deck"]["rodou"] == "2026-12-27T17:40" for d in linhas)
 
 
-def test_numeros_do_deck_nao_vao_para_as_paginas(sistema):  # noqa: F811
-    """O deck não é dado aberto: a página leva a mistura, e não a carga nem a geração dele, por hora ou por dia."""
+def test_carga_e_eolica_do_deck_so_aparecem_misturadas(sistema):  # noqa: F811
+    """O deck não é dado aberto: com o programa do ONS em dia, a página leva a mistura, por hora ou por dia."""
     sistema()
     d = chegar("2026-12-28", 5, 8765, lambda s, h: 20321.5)
     assert d.partes["carga"].iloc[1, 3] == 81286 and d.liquida().iloc[1, 0] == 72521
     for r in (liquida.prevista(), pld.resumo()):
         assert not [n for n in ("8765", "81286", "72521", "72.5") if n in json.dumps(r)]
+
+
+@pytest.mark.parametrize("dia, sem_mistura", [
+    ("2026-12-28", {("solar", "2026-12-29"), ("solar", "2026-12-30"), ("solar", "2026-12-31")}),
+    ("2026-12-29", {("carga", "2026-12-29"), ("eolica", "2026-12-29"), ("solar", "2026-12-29"), ("solar", "2026-12-30"), ("solar", "2026-12-31"), ("solar", "2027-01-01")})])
+def test_o_que_do_deck_aparece_sem_mistura(sistema, dia, sem_mistura):  # noqa: F811
+    """A solar do segundo ao quarto dia e o primeiro dia que o ONS ainda não publicou: o README promete que é só isso."""
+    sistema()
+    d = chegar(dia, 5, 8765, lambda s, h: 20321.5, 1.1)
+    h = liquida.prevista()["horas"]
+    assert {(c, x) for c in dessem.PARTES for x, v in zip(h["dias"], h[c]) if pd.Timestamp(x) in d.dias and np.abs(np.array(v, float) - d.partes[c].loc[x]).max() < 1} == sem_mistura
 
 
 # ---------------------------------------------------------------- na prova

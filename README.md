@@ -150,7 +150,7 @@ A central divide a geração hidráulica do SIN, que o ONS publica todo dia, pel
 ### Deck do DESSEM
 
 - **O que é.** Toda tarde a CCEE põe no [Acervo](https://www.ccee.org.br/web/guest/acervo-ccee) os arquivos com que o DESSEM formou o PLD do dia seguinte: a entrada, com a carga, a eólica e a solar que o ONS previu, e o resultado, com o custo marginal (CMO) de cada hora até a sexta-feira. A central lê os dois uma vez por dia, a partir das 16h: uns 11 MB. Se o deck não vier, as duas páginas seguem com a conta da central e dizem isso.
-- **Na carga líquida,** a previsão do deck se mistura com a da central. No segundo dia, o deck pesa 60% na carga, 70% na eólica e tudo na solar; dali em diante, menos. O primeiro dia dele é, na prática, o programa do ONS: a diferença não chega a 0,1 GW.
+- **Na carga líquida,** a previsão do deck se mistura com a da central. No segundo dia, o deck pesa 60% na carga e 70% na eólica; dali em diante, menos. Na solar ele pesa tudo até o quarto dia, e 90% depois. O primeiro dia dele é, na prática, o programa do ONS: a diferença não chega a 0,1 GW.
 - **No PLD,** as horas do deck entram na mesma procura das horas passadas, cada uma com a carga líquida que o modelo atendeu e o CMO entre o piso e o teto. As do próprio dia estimado valem quatro vezes uma hora de hoje; as dos outros dias, metade. O PLD do primeiro dia vem pronto no resultado, antes de sair no portal de dados abertos.
 - **A idade conta.** Conforme o ONS publica programas mais novos do que o deck, ele pesa menos; com mais de três dias, sai da conta.
 - **Quanto ajuda.** Erro médio por hora em 47 sábados, de 3 de janeiro a 18 de dezembro de 2026, sem o deck e com ele:
@@ -163,7 +163,7 @@ A central divide a geração hidráulica do SIN, que o ONS publica todo dia, pel
 
 - **Limites do teste.** São só sábados, em que o deck cobre a semana inteira: cada coluna é sempre o mesmo dia da semana, de domingo a sexta, e os outros dias de partida não foram testados. Os pesos saíram dos mesmos sábados. E o valor esperado do PLD, que já ficava abaixo do preço que saiu, fica mais: no SE/CO, de R$ 4 para R$ 11/MWh em média.
 - **Na virada da semana** ele ajuda pouco: o deck de sexta-feira só tem a própria sexta, e o de sábado, que cobre a semana seguinte, sai na sexta à noite.
-- **Não é dado aberto.** Vale o [termo de uso do site da CCEE](https://www.ccee.org.br/web/guest/termos-de-uso), que só permite reproduzir sem fim lucrativo e com a fonte, a data e a hora. A carga, a geração e o CMO do deck não vão para o site nem para o repositório: lá só está o que a central calcula com eles e, enquanto o portal de dados abertos não o traz, o PLD do primeiro dia. Quem publicar uma cópia deste site precisa conferir se o seu uso cabe no termo; `deck = false`, em `config.toml`, desliga a coleta e a conta.
+- **Não é dado aberto.** Vale o [termo de uso do site da CCEE](https://www.ccee.org.br/web/guest/termos-de-uso), que só permite reproduzir sem fim lucrativo e com a fonte, a data e a hora. O deck não vai para o site nem para o repositório: o site mostra as contas da central feitas com ele. Só três coisas saem dele sem mistura, hora a hora: a solar do SIN do segundo ao quarto dia; a carga, a eólica e a solar do SIN no primeiro dia, enquanto o ONS não publica o programa nos dados abertos; e o PLD do primeiro dia, enquanto o portal da CCEE não o traz. Quem publicar uma cópia deste site precisa conferir se o seu uso cabe no termo; `deck = false`, em `config.toml`, desliga a coleta e a conta.
 
 ### Sobra de energia e forma do preço
 

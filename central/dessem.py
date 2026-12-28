@@ -7,7 +7,8 @@ valor da água.
 A central não troca a conta dela pela do deck: mistura as duas, porque juntas elas erram menos do que cada uma sozinha. Os pesos vieram dos sábados
 de 2026 (prova.py). Conforme o ONS publica programas mais novos do que o deck, ele pesa menos, e depois de três dias sai da conta.
 
-O deck não é dado aberto (ver fontes/acervo.py): a carga, a geração e o CMO dele não vão para o site; só o que a central calcula com eles.
+O deck não é dado aberto (ver fontes/acervo.py): o site mostra a conta feita com ele, não a tabela. Sem mistura só aparecem, hora a hora, a solar do SIN
+do segundo ao quarto dia e, enquanto os portais não os trazem, o programa do ONS e o PLD do primeiro dia.
 """
 from __future__ import annotations
 

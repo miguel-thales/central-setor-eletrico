@@ -5,8 +5,9 @@ A CCEE junta em um pacote por mês de operação a entrada (DS_CCEE_...) e o res
 dia. O pacote cresce toda tarde e passa de 200 MB no fim do mês. A central lê o índice dele, que fica nos últimos 64 kB, e pede só o pedaço dos dois
 arquivos do dia: uns 11 MB, uma vez por dia. Disso ficam no disco poucos kB.
 
-O Acervo não é dado aberto: vale o termo de uso do site da CCEE. Por isso a tabela lida aqui não vai para o site nem para o repositório; dali só sai a
-conta da central feita com ela. O acesso tem o mesmo cuidado do portal de dados abertos: uma chamada por vez, com espera, e parada na primeira recusa.
+O Acervo não é dado aberto: vale o termo de uso do site da CCEE. Por isso a tabela lida aqui não vai para o site nem para o repositório; dali sai a
+conta da central feita com ela (dessem.py diz o que aparece sem mistura). O acesso tem o mesmo cuidado do portal de dados abertos: uma chamada por
+vez, com espera, e parada na primeira recusa.
 """
 from __future__ import annotations
 

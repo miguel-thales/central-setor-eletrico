@@ -14,19 +14,23 @@ import shutil
 import time
 from pathlib import Path
 
-from . import catalogo, indices, mapas, painel, previsao, quinzena, regulatorio, series, similaridade
+from . import catalogo, indices, mapas, painel, previsao, quinzena, referencias, regulatorio, series, similaridade, temperatura
 from .atualizacao import situacao
+from .fontes import temperatura as fonte
 from .servidor import WEB, _conjunto, _lista_catalogo, texto_json
 
 MARCA = ".copia-da-central"
 DIAS_FINOS = 366    # séries horárias e semi-horárias: só o fim, para a cópia continuar leve
 JANELAS = (3, 6, 12, 24)  # meses comparados que a página de anos parecidos oferece
 FORA = {"reservatorio.diario"}  # fora do explorador, por ser grande demais; a página de hidrologia mostra cada reservatório
-ESSENCIAIS = ("resumo", "series")  # sem estas a cópia não sai: melhor o site de duas horas atrás do que um quebrado
+ESSENCIAIS = ("resumo", "series", "referencias")  # sem estas a cópia não sai: melhor o site de duas horas atrás do que um quebrado
 LICENCAS = """Os arquivos desta pasta foram calculados a partir de dados abertos.
 
 decisoes, tarifas, expansao, leiloes e serie/bandeira.mensal vêm dos dados abertos da ANEEL (https://dadosabertos.aneel.gov.br),
 disponíveis sob a Open Database License (ODbL): https://opendatacommons.org/licenses/odbl/1-0/. Estes arquivos seguem a mesma licença.
+
+temperatura, pronto/temperatura_ecmwf e serie/temperatura.* usam as áreas de carga, a carga e a temperatura do PrevCarga (https://github.com/ONSBR/prevcarga),
+Copyright 2026 Operador Nacional do Sistema Elétrico - ONS, Apache License 2.0 (https://www.apache.org/licenses/LICENSE-2.0), modificadas pela central.
 
 Os demais vêm de ONS e CCEE (Creative Commons Atribuição), NOAA (domínio público), ECMWF, Copernicus, CHIRPS e UNIFEI.
 Os créditos completos estão na página Fontes.
@@ -78,7 +82,7 @@ def rotas() -> dict[str, object]:
     saida: dict[str, object] = {
         "situacao": _situacao, "resumo": painel.resumo, "reservatorios": painel.reservatorios, "merito": painel.merito,
         "series": lambda: [s for s in publicas if s["id"] not in FORA],
-        "clima": indices.resumo, "previsao": previsao.resumo, "quinzena": quinzena.resumo, **{f"mapa/{k}": f for k, f in mapas.MAPAS.items()},
+        "clima": indices.resumo, "previsao": previsao.resumo, "quinzena": quinzena.resumo, "temperatura": temperatura.resumo, "temperatura-meses": temperatura.meses, "referencias": referencias.referencias, **{f"mapa/{k}": f for k, f in mapas.MAPAS.items()},
         "expansao": regulatorio.expansao, "leiloes": regulatorio.leiloes, "limites": regulatorio.limites_pld,
         "decisoes-filtros": regulatorio.filtros_decisoes, "tarifas-filtros": regulatorio.filtros_tarifas,
         "catalogo": _lista_catalogo, **rotas_aneel(),
@@ -146,6 +150,10 @@ def exportar(pasta: str, aviso=print) -> Path:
         if i % 50 == 0:
             aviso(f"{i} de {len(todas)} arquivos")
     (destino / "dados" / "LICENCAS.txt").write_text(LICENCAS, "utf-8", newline="\n")
+    for r in fonte.guardadas("ecmwf")[-fonte.GUARDAR:]:  # a versão local lê daqui o que custa 800 MB para calcular
+        pronta = destino / "dados" / "pronto" / "temperatura_ecmwf" / f"{r}.npz"
+        pronta.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(fonte.pasta("ecmwf") / pronta.name, pronta)
     aviso(f"Cópia pronta em {destino}: {len(todas) - len(fora)} arquivos de dados, {total / 1e6:.0f} MB.")
     aviso("Publique a pasta em um servidor de páginas. Aberto direto do disco, o navegador bloqueia a leitura dos dados.")
     return destino

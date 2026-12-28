@@ -13,7 +13,7 @@ web = TestClient(servidor.app)
 
 def test_sem_dados_a_tela_explica():
     r = web.get("/dados/situacao.json").json()
-    assert {f["id"] for f in r["fontes"]} == {"ons", "ccee", "aneel", "noaa", "gefs", "cpc", "ecmwf", "chirps", "monitor"} and r["series"] == []
+    assert {f["id"] for f in r["fontes"]} == {"ons", "ccee", "aneel", "noaa", "gefs", "cpc", "metar", "ecmwf", "chirps", "monitor"} and r["series"] == []
     r = web.get("/dados/resumo.json")
     assert r.status_code == 404 and "Ainda sem dados: EAR por subsistema (ONS)" in r.json()["erro"]
 

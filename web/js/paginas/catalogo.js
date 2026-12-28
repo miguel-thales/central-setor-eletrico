@@ -64,7 +64,7 @@ async function detalhe(fonte, id, recurso, aoAbrir) {
       c.licenca ? [' · licença ', c.licenca_url ? h('a', { href: c.licenca_url, target: '_blank', rel: 'noopener' }, c.licenca) : c.licenca] : null),
     c.descricao ? h('p', { style: { 'max-width': '90ch', 'margin-bottom': '12px' } }, c.descricao) : null,
     dic.length ? h('details', { style: { 'margin-bottom': '12px' } }, h('summary', {}, `Dicionário (${dic.length} colunas)`), h('dl', { class: 'ficha', style: { 'margin-top': '8px' } }, dic.flatMap(([k, v]) => [h('dt', {}, h('code', {}, k)), h('dd', {}, v)]))) : null,
-    tabela({ linhas, max: 120, altura: '360px', ordem: { id: 'modificado', desc: true }, vazio: 'O portal não lista arquivos para este conjunto.',
+    tabela({ linhas, max: 120, altura: '360px', ref: `catalogo.${fonte}`, ordem: { id: 'modificado', desc: true }, vazio: 'O portal não lista arquivos para este conjunto.',
       colunas: [{ id: 'nome', nome: 'Arquivo', tipo: 'texto', ver: (l) => (l.abre && !estatico ? h('button', { type: 'button', class: 'liga', onclick: () => abrir(l) }, l.nome) : l.nome) }, { id: 'modificado', nome: 'Modificado', tipo: 'data' },
         { id: 'formatos', nome: 'Baixar da fonte', tipo: 'texto', valor: (l) => l.rs.map((r) => r.formato).join(' '), ver: (l) => h('span', { class: 'opcoes' }, l.rs.map((r) => h('a', { href: r.url, target: '_blank', rel: 'noopener' }, r.formato || 'link'))) }] }),
     painel);
@@ -97,7 +97,7 @@ export default async function catalogo(params) {
   if (inicial) abrir(inicial, params.arquivo);
   let espera;
   return [
-    cabeca('Catálogo', `${num(lista.length)} conjuntos de dados abertos: ${Object.entries(FONTES).map(([f, n]) => `${num(lista.filter((c) => c.fonte === f).length)} ${n}`).join(', ')}`),
+    cabeca('Catálogo', `${num(lista.length)} conjuntos de dados abertos: ${Object.entries(FONTES).map(([f, n]) => `${num(lista.filter((c) => c.fonte === f).length)} ${n}`).join(', ')}.`, Object.keys(FONTES).map((f) => `catalogo.${f}`)),
     h('div', { class: 'filtros', style: { 'margin-top': '0' } },
       h('label', { class: 'campo', style: { flex: '1 1 260px', 'max-width': '420px' } }, 'Buscar por nome, assunto ou descrição', h('input', { type: 'search', value: texto, placeholder: 'garantia física, restrição, tarifa', oninput: (ev) => { clearTimeout(espera); espera = setTimeout(() => { texto = ev.target.value; guardar(); filtrar(); }, 180); } })),
       segmentos({ rotulo: 'Fonte', valor: fonte, opcoes: [['', 'Todas'], ...Object.entries(FONTES)], aoMudar: (v) => { fonte = v; guardar(); filtrar(); } })),

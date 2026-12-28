@@ -6,7 +6,7 @@ const DIAS = Array.from({ length: 366 }, (_, i) => i);
 const media = (v) => { const n = v.filter((x) => x != null); return n.length ? n.reduce((a, b) => a + b, 0) / n.length : null; };
 
 /** Ano corrente contra o passado, por dia do ano, com média e extremos. */
-export function porAnoGrafico({ d, campo, titulo, sub, unidade, casas = 1, cor = 'var(--agua)', fonte, desde, zero = true, nota, suavizar }) {
+export function porAnoGrafico({ d, ref = d.id, campo, titulo, sub, unidade, casas = 1, cor = 'var(--agua)', fonte, desde, zero = true, nota, suavizar }) {
   let v = d.campos[campo];
   if (suavizar) v = v.map((x, i) => (i >= suavizar - 1 && x != null ? media(v.slice(i - suavizar + 1, i + 1)) : null));
   const anos = porAno(d.datas, v);
@@ -18,7 +18,7 @@ export function porAnoGrafico({ d, campo, titulo, sub, unidade, casas = 1, cor =
   const antigos = passados.slice(0, -1);
   const pct = unidade.startsWith('%') ? '%' : '';
   return grafico({
-    titulo: titulo(atual), sub, unidade, casas, fonte, nota, zero, tipoX: 'ano', x: DIAS, series,
+    titulo: titulo(atual), sub, unidade, casas, fonte, ref, nota, zero, tipoX: 'ano', x: DIAS, series,
     fundo: antigos.map((a) => ({ nome: String(a), v: anos.get(a) })), nomeFundo: antigos.length > 1 ? `${antigos[0]} a ${antigos.at(-1)}` : String(antigos[0]),
     extra: passados.length > 4 ? (i) => {
       const p = passados.map((a) => [anos.get(a)[i], a]).filter(([x]) => x != null).sort((a, b) => a[0] - b[0]);
@@ -36,7 +36,7 @@ export async function enaMensal(id, dim, nome, { meses = 24, altura } = {}) {
   const m = [...porMes(d.datas, null, razaoMLT(d.campos))].filter(([, v]) => v != null).slice(-meses);
   const fim = d.datas.at(-1);
   return grafico({
-    titulo: `ENA ${nome} por mês`, sub: `% da MLT. O último mês vai até ${dia(fim)}.`, unidade: '% da MLT', casas: 0, altura, fonte: 'ONS, ENA diária', nomeX: 'Mês',
+    titulo: `ENA ${nome} por mês`, ref: id, sub: `% da MLT. O último mês vai até ${dia(fim)}.`, unidade: '% da MLT', casas: 0, altura, fonte: 'ONS, ENA diária', nomeX: 'Mês',
     x: m.map(([k]) => ms(`${k}-01`)), series: [{ nome: 'ENA bruta', v: m.map(([, v]) => v), cor: 'var(--agua)', tipo: 'coluna' }],
     refs: [{ nome: 'MLT', valor: 100 }], formatoX: (t) => (mes(t) === mes(fim) ? `${mes(t)}, até ${dia(fim)}` : mes(t)),
   });
@@ -61,7 +61,7 @@ export async function geracao(dim, nome, dias = 30) {
     x = Array.from({ length: n }, (_, i) => faixa(x, i)[0]);
   }
   return grafico({
-    titulo: `Geração por fonte e carga, ${nome}`, sub: `MWmed por ${semanal ? 'semana' : 'dia'}, até ${data(d.datas.at(-1))}. A diferença entre a pilha e a carga é o intercâmbio.`,
+    titulo: `Geração por fonte e carga, ${nome}`, ref: 'balanco.diario', sub: `MWmed por ${semanal ? 'semana' : 'dia'}, até ${data(d.datas.at(-1))}. A diferença entre a pilha e a carga é o intercâmbio.`,
     unidade: 'MWmed', fonte: 'ONS, balanço de energia', nota, x, empilhar: true, formatoX: semanal ? (t) => `Semana de ${data(t)}` : null,
     series: campos.map(([k, n, cor]) => ({ nome: n, v: v[k], cor, tipo: k === 'carga' ? 'linha' : 'coluna' })),
   });
@@ -72,7 +72,7 @@ export async function porSubsistema({ id, campo, medida, periodo, titulo, sub, f
   const ds = await Promise.all(SUBS.map((q) => serie(id, q, periodo)));
   const formato = (t) => (semanal ? `Semana até ${data(t)}` : t % 864e5 || id.includes('horario') ? `${dia(t)} ${new Date(t).toISOString().slice(11, 16)}` : data(t));
   return pequenos({
-    titulo, sub, fonte, nota, itens: SUBS.map((q, k) => {
+    titulo, sub, fonte, nota, ref: id, itens: SUBS.map((q, k) => {
       const n = corte ? Math.max(0, ds[k].datas.length - corte) : 0;
       return { titulo: NOMES[q], x: ds[k].datas.slice(n).map(ms), unidade, casas, refs, zero: true, formatoX: formato, series: [{ nome: medida, v: ds[k].campos[campo].slice(n), cor, degrau }] };
     }),

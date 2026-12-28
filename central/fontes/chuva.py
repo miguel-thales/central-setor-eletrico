@@ -12,8 +12,6 @@ CHIRPS v3 (Universidade da Califórnia em Santa Bárbara): os meses depois do hi
 from __future__ import annotations
 
 import io
-import json
-import os
 import tarfile
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timedelta, timezone
@@ -26,10 +24,9 @@ from PIL import Image
 from .. import chuva_mensal, config, grib
 from ..deposito import Relatorio, anotar, manifesto
 from ..grades import media_bacias, para_diaria
-from ..rede import AcessoBloqueado, Cliente, FalhaRede, NaoEncontrado, trocar
+from ..rede import AcessoBloqueado, Cliente, FalhaRede, NaoEncontrado
+from .modelos import ECMWF, GEFS, campo_ecmwf, cenarios_ecmwf, datas, janela_gefs, salvar
 
-GEFS = "https://noaa-gefs-pds.s3.amazonaws.com"
-ECMWF = ("https://storage.googleapis.com/ecmwf-open-data", "https://data.ecmwf.int/forecasts")  # o espelho responde mais rápido que a origem
 CPC = "https://ftp.cpc.ncep.noaa.gov/precip/CPC_UNI_PRCP/GAUGE_GLB/RT"
 CHIRPS = "https://data.chc.ucsb.edu/products/CHIRPS/v3.0"
 DEFINITIVO, PRELIMINAR = CHIRPS + "/monthly/latam/bils/chirps-v3.0.{:%Y%m}.tar.gz", CHIRPS + "/prelim/monthly/global/tifs/chirps-v3.0.{:%Y.%m}.tif"
@@ -47,18 +44,11 @@ def pasta(fonte: str) -> Path:
 
 
 def guardadas(fonte: str) -> list[date]:
-    """Datas já guardadas: das rodadas ou dos dias observados."""
-    return sorted(date.fromisoformat(a.stem) for a in pasta(fonte).glob("????-??-??.npz"))
+    return datas(pasta(fonte))
 
 
 def _salvar(fonte: str, dia: date | str, **campos) -> str:
-    destino = pasta(fonte) / f"{dia}.npz"
-    destino.parent.mkdir(parents=True, exist_ok=True)
-    parcial = destino.with_name(f"{destino.name}.{os.getpid()}.parte")
-    with parcial.open("wb") as f:
-        np.savez_compressed(f, **campos)
-    trocar(parcial, destino)
-    return f"{destino.parent.name}/{destino.name}"
+    return salvar(pasta(fonte), dia, **campos)
 
 
 def _hoje() -> date:
@@ -79,15 +69,7 @@ def fins_de_semana_operativa(rodada: date, dias: int = DIAS_ECMWF) -> list[int]:
 
 def _passo_gefs(cliente: Cliente, rodada: date, hora: int) -> np.ndarray:
     """Chuva das 6 horas que terminam em `hora`, em mm."""
-    base = f"{GEFS}/gefs.{rodada:%Y%m%d}/00/atmos/pgrb2ap5/geavg.t00z.pgrb2a.0p50.f{hora:03d}"
-    linhas = [l.split(":") for l in cliente.pedir(f"{base}.idx").text.splitlines()]
-    k = next((i for i, l in enumerate(linhas) if l[3:6] == ["APCP", "surface", f"{hora - 6}-{hora} hour acc fcst"]), None)
-    if k is None or k + 1 == len(linhas):
-        raise ValueError(f"o índice do GEFS não traz a chuva do passo {hora}")
-    ini = int(linhas[k][1])
-    c = grib.abrir(cliente.trecho(base, ini, int(linhas[k + 1][1]) - ini))
-    if (c.rodada, c.de, c.ate, c.unidade) != (f"{rodada:%Y%m%d}00", hora - 6, hora, "kg m**-2"):
-        raise ValueError(f"o GEFS mandou {c.nome} de {c.de} a {c.ate} h da rodada {c.rodada}, em {c.unidade}")
+    c = janela_gefs(cliente, rodada, hora, "APCP", "surface", "acc", "kg m**-2")
     return para_diaria(c.v, c.grade)
 
 
@@ -105,15 +87,9 @@ def rodada_gefs(cliente: Cliente, rodada: date) -> dict[str, np.ndarray]:
 
 def _acumulado_ecmwf(cliente: Cliente, base: str, rodada: date, hora: int, andou) -> np.ndarray:
     """[cenário, célula]: chuva desde o início da rodada até `hora`, em mm."""
-    nome = f"{base}/{rodada:%Y%m%d}/00z/ifs/0p25/enfo/{rodada:%Y%m%d}000000-{hora}h-enfo-ef"
-    itens = [i for l in cliente.pedir(f"{nome}.index").text.splitlines() if (i := json.loads(l))["param"] == "tp"]
-    if len({i.get("number") for i in itens}) < 40:
-        raise ValueError(f"o índice do ECMWF traz {len(itens)} cenários de chuva no passo {hora}")
     campos = []
-    for i in sorted(itens, key=lambda i: int(i.get("number", 0))):
-        c = grib.abrir(cliente.trecho(f"{nome}.grib2", i["_offset"], i["_length"]))
-        if (c.nome, c.rodada, c.de, c.ate, c.unidade) != ("tp", f"{rodada:%Y%m%d}00", 0, hora, "m"):
-            raise ValueError(f"o ECMWF mandou {c.nome} de {c.de} a {c.ate} h da rodada {c.rodada}, em {c.unidade}")
+    for onde in cenarios_ecmwf(cliente, base, rodada, hora, "tp"):
+        c = campo_ecmwf(cliente, onde, rodada, hora, "tp", 0, "m")
         campos.append(1000 * para_diaria(c.v, c.grade))
         andou()
     return np.array(campos)

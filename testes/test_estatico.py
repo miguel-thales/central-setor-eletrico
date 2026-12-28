@@ -1,10 +1,14 @@
 """Cópia de leitura e site: não apagam pasta alheia, não levam dado interno nem detalhe da rede, e trazem prontas as consultas da ANEEL."""
 import json
+from datetime import date
 
+import numpy as np
 import pytest
 
 from central import atualizacao, config, estatico, externos, regulatorio
 from central.deposito import salvar_json
+from central.fontes import temperatura
+from central.fontes.modelos import salvar
 from central.rede import registrar_pausa
 
 
@@ -26,6 +30,15 @@ def test_grava_e_regrava(tmp_path, poucas):
     assert not (alvo / "dados" / "sobra.json").exists()
     assert json.loads((alvo / "dados" / "serie" / "a" / "b.json").read_text()) == {"x": [1, None]}
     assert "opendatacommons.org/licenses/odbl" in (alvo / "dados" / "LICENCAS.txt").read_text("utf-8")
+
+
+def test_leva_pronta_a_temperatura_do_ecmwf(tmp_path, poucas):
+    """A versão local baixa daqui o que custa 800 MB para calcular."""
+    for dia in range(20, 27):
+        salvar(temperatura.pasta("ecmwf"), date(2026, 12, dia), max=np.zeros(1))
+    estatico.exportar(str(tmp_path / "copia"), lambda m: None)
+    prontas = sorted(a.name for a in (tmp_path / "copia/dados/pronto/temperatura_ecmwf").iterdir())
+    assert prontas == [f"2026-12-{d}.npz" for d in (23, 24, 25, 26)]
 
 
 def test_parte_sem_dados_fica_fora_sem_derrubar_a_copia(tmp_path, monkeypatch):

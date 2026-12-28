@@ -24,13 +24,13 @@ def pytest_sessionfinish():
 @pytest.fixture(autouse=True)
 def isolado(monkeypatch):
     """Pastas vazias, caches limpos e rede proibida a cada teste."""
-    from central import atualizacao, chuva_mensal, consulta, grades, historico, indices, medias, previsao, quinzena, series, servidor, similaridade
+    from central import ajuste, atualizacao, chuva_mensal, consulta, grades, historico, indices, medias, previsao, quinzena, series, servidor, similaridade, temperatura
 
     assert BASE in config.DADOS.parents
     shutil.rmtree(BASE, ignore_errors=True)
     config.preparar_pastas()
     config.EXTERNOS.mkdir(parents=True)
-    for modulo in (series, similaridade, consulta, servidor, chuva_mensal, grades, indices, medias, previsao, quinzena):
+    for modulo in (ajuste, series, similaridade, consulta, servidor, chuva_mensal, grades, indices, medias, previsao, quinzena, temperatura):
         for f in vars(modulo).values():
             if hasattr(f, "cache_clear"):
                 f.cache_clear()
@@ -38,7 +38,11 @@ def isolado(monkeypatch):
     monkeypatch.setattr(medias, "ARQUIVO", BASE / "chuva_modelos.npz")      # nem a média dos modelos de chuva: cada teste grava a sua
     monkeypatch.setattr(chuva_mensal, "ARQUIVO", BASE / "chuva_mensal.npz")  # nem o histórico da chuva mensal
     monkeypatch.setattr(previsao, "ARQUIVO", BASE / "previsoes")              # nem as rodadas guardadas no repositório
+    monkeypatch.setattr(ajuste, "ARQUIVO", BASE / "temperatura_modelos.npz")  # nem a conta das cidades e a temperatura medida
+    monkeypatch.setattr(temperatura, "HISTORIA", BASE / "temperatura_medida.parquet")
+    monkeypatch.setattr(temperatura, "MENSAL", BASE / "temperatura")
     monkeypatch.delenv("GITHUB_REPOSITORY", raising=False)
+    monkeypatch.delenv("GITHUB_ACTIONS", raising=False)
     atualizacao.progresso.update(rodando=False, mensagem="", desde=None)
 
     def proibido(*a, **k):

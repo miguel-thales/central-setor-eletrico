@@ -23,7 +23,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from . import __version__, atualizacao, catalogo, config, consulta, indices, mapas, painel, previsao, quinzena, regulatorio, series, similaridade
+from . import __version__, atualizacao, catalogo, config, consulta, indices, mapas, painel, previsao, quinzena, referencias, regulatorio, series, similaridade, temperatura
 from .deposito import manifesto
 from .rede import FalhaRede, liberar
 
@@ -106,6 +106,9 @@ ROTAS = {
     "clima": indices.resumo,
     "previsao": previsao.resumo,
     "quinzena": quinzena.resumo,
+    "temperatura": temperatura.resumo,
+    "temperatura-meses": temperatura.meses,
+    "referencias": referencias.referencias,
     "mapa": lambda qual: mapas.MAPAS[qual](),
     "expansao": regulatorio.expansao,
     "leiloes": regulatorio.leiloes,

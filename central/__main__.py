@@ -5,7 +5,7 @@ import argparse
 import sys
 
 
-FONTES = ["ons", "aneel", "noaa", "gefs", "ecmwf", "cpc", "chirps", "monitor", "ccee"]
+FONTES = ["ons", "aneel", "noaa", "gefs", "ecmwf", "cpc", "metar", "chirps", "monitor", "ccee"]
 
 
 def main() -> int:
@@ -24,8 +24,10 @@ def main() -> int:
     sub.add_parser("reconstruir", help="refaz a ENA estimada de 1970 a 1999 com a vazão natural do ONS (raramente preciso)")
     m = sub.add_parser("medias", help="refaz as referências de chuva (histórico do CHIRPS, média do GEFS e do ECMWF) quando uma das fontes trocar de versão (uma hora, uns 3 GB)")
     m.add_argument("pasta", help="pasta de trabalho: guarda o que já baixou e pode ser apagada no fim")
+    j = sub.add_parser("ajuste", help="refaz a conta que leva a temperatura do GEFS e do ECMWF para cada cidade, quando um deles trocar de versão ou mudar referencias/cidades.csv (uma hora, uns 5 GB)")
+    j.add_argument("pasta", help="pasta de trabalho: guarda o que já baixou e pode ser apagada no fim")
     sub.add_parser("situacao", help="mostra até quando vai cada série")
-    sub.add_parser("arquivar", help="copia para referencias/previsoes/ as rodadas novas da previsão sazonal (o robô do site usa)")
+    sub.add_parser("arquivar", help="copia para referencias/ as rodadas novas da previsão sazonal e a temperatura medida de cada mês (o robô do site usa)")
     e = sub.add_parser("exportar", help="grava uma cópia estática da central em uma pasta")
     e.add_argument("pasta")
     l = sub.add_parser("liberar", help="encerra a pausa de uma fonte depois que o portal liberar o acesso")
@@ -78,6 +80,15 @@ def main() -> int:
             print(f"{modelo.upper()}: média de {n} rodadas")
         print(f"Gravado em {ARQUIVO}")
         montar(print)
+    elif o.comando == "ajuste":
+        from .ajuste import ARQUIVO, refazer
+        from .atualizacao import montar
+        from .temperatura import por_estacao
+
+        for modelo, n in refazer(o.pasta, por_estacao().reset_index(), print).items():
+            print(f"{modelo.upper()}: {n} rodadas")
+        print(f"Gravado em {ARQUIVO}")
+        montar(print)
     elif o.comando == "situacao":
         from .atualizacao import situacao
 
@@ -89,9 +100,9 @@ def main() -> int:
         for k, v in s["erros"].items():
             print(f"{k}: {v}")
     elif o.comando == "arquivar":
-        from .previsao import arquivar
+        from . import previsao, temperatura
 
-        novas = arquivar()
+        novas = [*previsao.arquivar(), *temperatura.arquivar()]
         print(f"Rodadas novas: {', '.join(novas)}" if novas else "Nenhuma rodada nova")
     elif o.comando == "exportar":
         from .estatico import exportar

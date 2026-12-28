@@ -96,6 +96,7 @@ def _carga(dim: str) -> dict:
         "var_semana": _num(100 * (s.iloc[-1] / semana - 1), 1) if semana else None,
         "mwmed_mes": _num(atual.mean(), 0),
         "var_ano": _num(100 * (sum(v for v, _ in pares) / sum(p for _, p in pares) - 1), 1) if pares else None,
+        "tendencia": [_num(v, 0) for v in s.iloc[-60:]],
     }
 
 
@@ -112,7 +113,7 @@ def _cmo(dim: str) -> dict | None:
         "semanas_iguais": repetido,
         "data": d.index[-1].date().isoformat(), "dia": _num(d["medio"].iloc[-1]),
         "minimo": _num(d["minimo"].iloc[-1]), "maximo": _num(d["maximo"].iloc[-1]),
-        "media7": _num(d["medio"].iloc[-7:].mean()),
+        "media7": _num(d["medio"].iloc[-7:].mean()), "tendencia": [_num(v) for v in d["medio"].iloc[-60:]],
     }
 
 
@@ -127,6 +128,7 @@ def _pld(dim: str) -> dict | None:
         "data": fim.date().isoformat(), "dia": _num(d.iloc[-1]), "mes": _num(d[ini:].mean()),
         "mes_anterior": _num(d[vespera.replace(day=1) : vespera].mean()),
         "mes_ano": _num(d[pd.Timestamp(mesmo_dia(ini.date(), ano)) : pd.Timestamp(mesmo_dia(fim.date(), ano))].mean()),
+        "tendencia": [_num(v) for v in d.iloc[-60:]],
     }
 
 
@@ -279,12 +281,12 @@ def _destaques(l: dict[str, dict], bandeira, roni, limites, chuvas) -> list[dict
         extra = f", adicional de R$ {pt(bandeira['adicional'], 2)}/MWh" if bandeira["adicional"] else ", sem adicional"
         saida.append({"tema": "Bandeira", "texto": f"{MESES[int(bandeira['mes'][5:7]) - 1].capitalize()} com bandeira {bandeira['nome']}{extra}."})
     saida += [c for c in chuvas if c]
-    ordem = ["PLD", "CMO", "Limites do PLD", "ENA", "Chuva em 15 dias", "Reservatórios", "Carga", "Clima", "Chuva em 3 meses", "Bandeira"]
+    ordem = ["PLD", "CMO", "Limites do PLD", "ENA", "Chuva em 15 dias", "Reservatórios", "Carga", "Temperatura", "Clima", "Chuva em 3 meses", "Bandeira"]
     return sorted(saida, key=lambda d: ordem.index(d["tema"]))
 
 
 def resumo() -> dict:
-    from . import previsao, quinzena  # os dois usam os formatos daqui
+    from . import previsao, quinzena, temperatura  # os três usam os formatos daqui
 
     por_dim = {
         s: {"dim": s, "nome": NOMES_DIM[s], "curto": CURTO[s], "ear": _ear(s), "ena": _ena(s), "carga": _carga(s),
@@ -294,9 +296,9 @@ def resumo() -> dict:
     bandeira, roni, limites = _bandeira(), _roni(), limites_pld()
     mes_da_carga = por_dim["SIN"]["carga"]["data"][:7]
     return {
-        "linhas": list(por_dim.values()), "carga_fora": [d.isoformat() for d in dias_sem_mmgd() if d.isoformat()[:7] >= mes_da_carga], "bandeira": bandeira, "roni": roni, "limites_pld": limites,
+        "linhas": list(por_dim.values()), "carga_fora": [d.isoformat() for d in dias_sem_mmgd() if d.isoformat()[:7] >= mes_da_carga], "bandeira": bandeira, "roni": roni, "limites_pld": limites, "temperatura": temperatura.do_painel(),
         "destaques": _destaques(por_dim, bandeira, roni, limites,
-                                 [quinzena.destaque(), previsao.destaque(pd.Timestamp(por_dim["SE"]["ena"]["data"]))]),
+                                 [quinzena.destaque(), temperatura.destaque(), previsao.destaque(pd.Timestamp(por_dim["SE"]["ena"]["data"]))]),
     }
 
 

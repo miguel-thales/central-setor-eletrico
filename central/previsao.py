@@ -13,13 +13,13 @@ from functools import lru_cache
 import numpy as np
 import pandas as pd
 
-from . import chuva_mensal, config, grades
+from . import ajuste, chuva_mensal, config, grades
 from .deposito import brutos, con, gravar_tabela, ler_json, ler_parquet, salvar_json
 from .painel import CURTO, MESES, _dia, _lista, _maiuscula, _num, pt
 from .series import SUBSISTEMAS, arquivo, ler, registro
 from .similaridade import ANO0, ENA, PRIMEIRO_ANO, SEGUINTES, coluna, ena_seguinte, mensal, quadro
 
-VERSAO = "4"           # mude ao alterar o que derivar() grava
+VERSAO = "5"           # mude ao alterar o que derivar() grava
 ARQUIVO = config.RAIZ / "referencias" / "previsoes"
 CONJUNTOS = {"nmme": "NMME", "europeus": "europeus"}
 MODELOS = {"nmme": "NMME", "europeus": "Média dos europeus", "ecmwf": "ECMWF", "ukmo": "Met Office", "meteo_france": "Météo-France",
@@ -46,11 +46,15 @@ def _tabela_indices(g: grades.Grades) -> pd.DataFrame:
 
 
 def _tabela_previsao(g: grades.Grades, conjunto: str) -> pd.DataFrame:
-    """Uma rodada: chuva em cada bacia e Niño 3.4 em cada modelo, comum e relativo à média dos trópicos."""
+    """Uma rodada: chuva em cada bacia, temperatura em cada cidade e Niño 3.4 em cada modelo, comum e relativo à média dos trópicos."""
     partes, chuva = [], g.previstos[conjunto, "prate"]
     for b in grades.BACIAS:
         partes.append(pd.DataFrame({"variavel": "chuva", "modelo": conjunto, "dim": b, "data": chuva.meses.to_timestamp(),
                                     "valor": chuva.media(grades.pesos_bacia(chuva, b)) * grades.dias(chuva.meses)}))
+    if calor := g.previstos.get((conjunto, "tmp2m")):  # o Copernicus às vezes atrasa uma das variáveis
+        cidades = [c.id for c in ajuste.cidades()]
+        partes.append(pd.DataFrame({"variavel": "temperatura", "modelo": conjunto, "dim": np.tile(cidades, len(calor.meses)), "data": np.repeat(calor.meses.to_timestamp(), len(cidades)),
+                                    "valor": grades.nas_cidades(calor, [(c.lat, c.lon) for c in ajuste.cidades()]).ravel()}))
     if conjunto == "nmme":
         f = g.indices["idx"]["n34"]["fc"]
         curvas = {"nmme": (f["start"], f["v"])}

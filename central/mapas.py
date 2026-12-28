@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from . import chuva_mensal, grades, quinzena
+from . import chuva_mensal, grades, quinzena, temperatura
 from .indices import INDICES, LOCAIS, _valores
 from .previsao import CONJUNTOS
 from .series import ler
@@ -42,7 +42,7 @@ def chuva() -> dict:
 
 
 def meses() -> dict:
-    """Os últimos meses observados e os previstos, de chuva e de temperatura do mar."""
+    """Os últimos meses observados e os previstos, de chuva e de temperatura do mar, e a temperatura do ar prevista."""
     g, caiu = _grades(), chuva_mensal.abrir()
 
     def previsto(conjunto: str, variavel: str, caixa: tuple, so_mar: bool = False) -> dict | None:
@@ -55,6 +55,7 @@ def meses() -> dict:
     recente = lambda c: str(c.meses[-1] - RECENTES + 1)
     return {
         "chuva": {"observado": caiu.diferenca(recente(caiu)).tela(), **{c: previsto(c, "prate", grades.BRASIL) for c in CONJUNTOS}},
+        "temperatura": {c: previsto(c, "tmp2m", grades.BRASIL) for c in CONJUNTOS},
         "mar": {"observado": g.mar_recente.recorte(MUNDO, recente(g.mar_recente)).tela(), **{c: previsto(c, "tmpsfc", MUNDO, True) for c in CONJUNTOS}},
     }
 
@@ -71,4 +72,4 @@ def series() -> dict:
     return {"ano0": ANO0, "mes": ref.month, "ano": ref.year, "ena": {d: [limpo(l, 1) for l in ena_seguinte(d, ref.year, versao)] for d in LOCAIS}, "indices": indices}
 
 
-MAPAS = {"contornos": contornos, "mar": mar, "chuva": chuva, "meses": meses, "series": series, "quinzena": quinzena.mapa}
+MAPAS = {"contornos": contornos, "mar": mar, "chuva": chuva, "meses": meses, "series": series, "quinzena": quinzena.mapa, "temperatura": temperatura.mapa}

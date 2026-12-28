@@ -1,6 +1,30 @@
-// Mesa: o que mudou, situação por subsistema e os quatro gráficos do dia.
-import { h, dados, num, sinal, data, dia, MESES_LONGOS, NOMES, SUBS, segmentos, cabeca, tabela, nivel, trocar, gravar } from '../nucleo.js';
+// Mesa: os números do dia, o que mudou, a situação por subsistema e os gráficos.
+import { h, s as svg, dados, num, sinal, dia, MESES_LONGOS, NOMES, SUBS, segmentos, cabeca, carimbo, tabela, nivel, trocar, gravar } from '../nucleo.js';
 import { ear, enaMensal, geracao, porSubsistema, avisoPLD } from '../partes.js';
+
+/** Linha miúda da evolução recente, sem eixo: mostra só o jeito da curva. */
+function evolucao(v) {
+  const n = v.filter((x) => x != null);
+  if (n.length < 5) return null;
+  const a = Math.min(...n), b = Math.max(...n), y = (x) => 26 - ((x - a) / (b - a || 1)) * 22, x = (i) => 1 + (i / (v.length - 1)) * 154;
+  let d = '', pena = false;
+  v.forEach((q, i) => { if (q == null) { pena = false; return; } d += `${pena ? 'L' : 'M'}${x(i).toFixed(1)} ${y(q).toFixed(1)}`; pena = true; });
+  return h('div', { class: 'desenho' }, svg('svg', { viewBox: '0 0 160 30', height: 30, 'aria-hidden': 'true', preserveAspectRatio: 'none' }, svg('path', { d, fill: 'none', stroke: 'var(--contexto)', 'stroke-width': 1.5, 'vector-effect': 'non-scaling-stroke', 'stroke-linejoin': 'round' }),
+    svg('circle', { cx: x(v.length - 1), cy: y(n.at(-1)), r: 2.5, fill: 'var(--destaque)' })));
+}
+
+/** Os números que a mesa procura primeiro, cada um com a comparação e a data. */
+function placas(r) {
+  const sin = r.linhas[0], se = r.linhas.find((l) => l.dim === 'SE'), t = r.temperatura, itens = [], mesDe = (x) => MESES_LONGOS[+x.slice(5, 7) - 1];
+  const placa = (href, nome, valor, unidade, contra, tendencia, ref) => itens.push(h('a', { class: 'placa', href }, h('span', { class: 'nome' }, nome), h('span', { class: 'valor' }, valor, ' ', h('small', {}, unidade)), h('span', { class: 'contra' }, contra), evolucao(tendencia || []), carimbo(ref)));
+  if (se.pld) placa('#preco', 'PLD em SE/CO', num(se.pld.dia, 2), 'R$/MWh', `Média do mês: ${num(se.pld.mes, 2)}. Mês anterior: ${num(se.pld.mes_anterior, 2)}`, se.pld.tendencia, { nome: 'CCEE', ate: se.pld.data });
+  placa('#preco', 'CMO em SE/CO', num(se.cmo.dia, 2), 'R$/MWh', `De ${num(se.cmo.minimo, 2)} a ${num(se.cmo.maximo, 2)} no dia. Média de 7 dias: ${num(se.cmo.media7, 2)}`, se.cmo.tendencia, { nome: 'DESSEM', ate: se.cmo.data });
+  placa('#hidrologia', 'Reservatórios do SIN', num(sin.ear.pct, 1), '% da EAR', `${sinal(sin.ear.delta7, 1)} p.p. em 7 dias, ${sinal(sin.ear.delta_ano, 1)} contra o ano anterior`, sin.ear.tendencia, { nome: 'ONS', ate: sin.ear.data });
+  placa('#hidrologia', `ENA do SIN em ${mesDe(sin.ena.data)}`, num(sin.ena.pct_mes), '% da MLT', `${num(sin.ena.pct_7d)}% nos últimos 7 dias. ${sin.ena.posicao}ª maior em ${sin.ena.anos} anos`, sin.ena.tendencia, { nome: 'ONS', ate: sin.ena.data });
+  placa('#carga', 'Carga do SIN', num(sin.carga.mwmed), 'MWmed', `${sinal(sin.carga.var_semana, 1)}% em 7 dias. Mês: ${sinal(sin.carga.var_ano, 1)}% contra o ano anterior`, sin.carga.tendencia, { nome: 'ONS', ate: sin.carga.data });
+  if (t) placa('#temperatura', 'Temperatura em SE/CO', num(t.media, 1), '°C', `${sinal(t.media - t.normal, 1)} °C contra a média da época${t.semana ? `. De ${t.semana.periodo}: ${Object.entries(t.semana.desvio).map(([m, v]) => `${m} ${sinal(v, 1)}`).join(', ')}` : ''}`, t.tendencia, { nome: 'METAR', ate: t.data });
+  return h('div', { class: 'placas' }, itens);
+}
 
 const posicao = (p) => h('span', { title: `Posição entre ${p.anos} anos, desde ${p.desde}. 1º é o maior.` }, `${p.posicao}º de ${p.anos}`);
 
@@ -31,12 +55,12 @@ function situacao(r) {
     n(G, 'cs', 'contra 7 dias antes, %', (l) => l.carga.var_semana, { casas: 1, sinal: true }),
     n(G, 'ca', `${mesCarga} contra ${ano}, %`, (l) => l.carga.var_ano, { casas: 1, sinal: true }),
   );
-  return tabela({ colunas: cols, linhas: r.linhas, semOrdem: true, densa: true, nome: `Situação por subsistema ${s.ear.data}`,
+  return tabela({ colunas: cols, linhas: r.linhas, semOrdem: true, densa: true, nome: `Situação por subsistema ${s.ear.data}`, ref: ['ear.subsistema', 'carga.diaria', 'cmo.diario', 'cmo.semanal', 'pld.diario'],
     nota: `Fonte: ONS${r.linhas.some((l) => l.pld) ? '; PLD, CCEE' : ''}. ENA do mês pela razão das somas (MWmed sobre MLT). CMO da semana: DECOMP; do dia: DESSEM, média das 48 meias horas.${r.carga_fora.length ? ` Carga de ${r.carga_fora.map(dia).join(', ')} fora da conta: o ONS publicou sem a geração distribuída.` : ''}` });
 }
 
 export default async function mesa(params) {
-  const r = await dados('resumo'), s = r.linhas[0];
+  const r = await dados('resumo');
   let dim = NOMES[params.sub] ? params.sub : 'SIN';
   const graficos = h('div', { class: 'grade' });
   const desenhar = () => trocar(graficos, () => Promise.all([
@@ -46,7 +70,7 @@ export default async function mesa(params) {
     id: 'cmo.semihorario', campo: 'cmo', medida: 'CMO', periodo: '14d', titulo: 'CMO a cada meia hora, últimos 14 dias', sub: 'R$/MWh, modelo DESSEM, mesma escala nos quatro subsistemas', fonte: 'ONS, CMO semi-horário',
   }), desenhar()]);
   return [
-    cabeca('Mesa', `ONS até ${data(s.ear.data)}; carga até ${dia(s.carga.data)}`), semPLD,
+    cabeca('Mesa', 'O dia em uma página: preço, água, carga e tempo, sempre contra uma referência.'), semPLD, placas(r),
     h('ul', { class: 'fatos' }, r.destaques.map((d) => h('li', {}, h('span', { class: 'tema' }, d.tema), h('span', {}, d.texto)))),
     situacao(r),
     h('div', { class: 'filtros' }, segmentos({ rotulo: 'Subsistema dos três gráficos abaixo', valor: dim, opcoes: ['SIN', ...SUBS].map((q) => [q, q === 'SE' ? 'SE/CO' : q]), aoMudar: (v) => { dim = v; gravar({ sub: v }); desenhar(); } })),

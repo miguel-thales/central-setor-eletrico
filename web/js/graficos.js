@@ -1,6 +1,6 @@
 // Gráficos em SVG. Regras: um eixo por gráfico, linha de 2 px, coluna de até 24 px com 2 px de respiro,
 // dica única com todas as séries (mouse, toque ou setas do teclado) e tabela equivalente em cada gráfico.
-import { h, s, num, data, dia, hora, mes, ms, MESES, botoesExportar, tabela, estatico } from './nucleo.js';
+import { h, s, num, data, dia, hora, mes, ms, MESES, botoesExportar, carimboTexto, pe, tabela, estatico } from './nucleo.js';
 
 const DIA = 864e5;
 const fonteTexto = '11px system-ui, "Segoe UI", sans-serif';
@@ -105,8 +105,8 @@ export function area(desenhar) {
   return el;
 }
 
-/** Figura com título, legenda, desenho, fonte e a troca para tabela. */
-export function moldura({ titulo, sub, itens = [], desenho, fonte, nome, pegar, mini, nota, tag = 'h2', recentePrimeiro = true }) {
+/** Figura com título, legenda, desenho, a troca para tabela e, no pé, a referência de data e hora e a fonte. `antes`: o que vai entre o título e o desenho. */
+export function moldura({ titulo, sub, itens = [], antes, desenho, fonte, nome, pegar, mini, nota, ref, tag = 'h2', recentePrimeiro = true, semTabela }) {
   const alvo = h('div', {}, desenho);
   let tab = null;
   const troca = h('button', { type: 'button', class: 'liga', 'aria-pressed': 'false', onclick: () => {
@@ -119,10 +119,12 @@ export function moldura({ titulo, sub, itens = [], desenho, fonte, nome, pegar, 
     troca.setAttribute('aria-pressed', String(ver));
     troca.textContent = ver ? 'Gráfico' : 'Tabela';
   } }, 'Tabela');
-  return h('figure', { class: mini ? 'mini' : 'quadro' },
-    h('figcaption', { class: 'cab' }, h(mini ? 'h3' : tag, {}, titulo), sub ? h('p', { class: 'fino' }, sub) : null),
-    legenda(itens), alvo, nota ? h('p', { class: 'fino', style: { 'margin-top': '6px' } }, nota) : null,
-    h('div', { class: 'pe' }, h('span', { class: 'fonte' }, fonte && !mini ? `Fonte: ${fonte}` : ''), troca, mini ? null : botoesExportar(nome || titulo, pegar, [titulo, sub, nota, fonte && `Fonte: ${fonte}`].filter((t) => t && typeof t === 'string').join('\n'))));
+  const texto = [titulo, sub, nota, fonte && `Fonte: ${fonte}`, carimboTexto(ref || [])].filter((t) => t && typeof t === 'string').join('\n');
+  const cab = [h(mini ? 'h3' : tag, {}, titulo), sub ? h('p', { class: 'fino' }, sub) : null], depois = nota ? h('p', { class: 'fino', style: { 'margin-top': '6px' } }, nota) : null;
+  if (mini) return h('figure', { class: 'mini' }, h('figcaption', { class: 'cab' }, cab), legenda(itens), alvo, depois, h('div', { class: 'pe' }, h('span', { class: 'fonte' }), troca));
+  return h('figure', { class: 'quadro' },
+    h('div', { class: 'cab dividido' }, h('figcaption', {}, cab), h('div', { class: 'ferramentas' }, semTabela ? null : troca, botoesExportar(nome || titulo, pegar, texto))),
+    antes, legenda(itens), alvo, depois, pe(ref, fonte && `Fonte: ${fonte}`));
 }
 
 // ---------------------------------------------------------------- linhas e colunas
@@ -343,7 +345,7 @@ export function grafico(op) {
 }
 
 /** Vários gráficos pequenos na mesma escala. */
-export function pequenos({ titulo, sub, fonte, itens, series, mesmaEscala = true, nota }) {
+export function pequenos({ titulo, sub, fonte, itens, series, mesmaEscala = true, nota, ref }) {
   let limites;
   if (mesmaEscala) {
     const v = itens.flatMap((i) => i.series.flatMap((c) => c.v)).filter((n) => n != null);
@@ -352,14 +354,55 @@ export function pequenos({ titulo, sub, fonte, itens, series, mesmaEscala = true
     limites = [a, b];
   }
   return h('section', { class: 'quadro largo' }, h('div', { class: 'cab' }, h('h2', {}, titulo), sub ? h('p', { class: 'fino' }, sub) : null), series ? legenda(series) : null,
-    h('div', { class: 'minis' }, itens.map((i) => grafico({ ...i, mini: true, semLegenda: true, limites: i.limites || limites }))), nota ? h('p', { class: 'fino', style: { 'margin-top': '8px' } }, nota) : null,
-    fonte ? h('p', { class: 'pe' }, `Fonte: ${fonte}`) : null);
+    h('div', { class: 'minis' }, itens.map((i) => grafico({ ...i, mini: true, semLegenda: true, limites: i.limites || limites }))), nota ? h('p', { class: 'fino', style: { 'margin-top': '8px' } }, nota) : null, pe(ref, fonte && `Fonte: ${fonte}`));
+}
+
+// ---------------------------------------------------------------- dispersão
+
+/** Um ponto por dia. grupos: [{ nome, cor, pontos: [{ x, y, titulo }] }], o último por cima; reta: { x0, y0, x1, y1, nome }. */
+export function dispersao({ titulo, sub, fonte, nota, ref, grupos, reta, nomeX, nomeY, unidadeX = '', unidadeY = '', casasX = 1, casasY = 0, altura = 300 }) {
+  const todos = grupos.flatMap((g) => g.pontos), lim = (k) => [Math.min(...todos.map((p) => p[k])), Math.max(...todos.map((p) => p[k]))];
+  const ex = passos(...lim('x'), 6), ey = passos(...lim('y'), 5), x0 = ex.v[0], x1 = ex.v.at(-1), y0 = ey.v[0], y1 = ey.v.at(-1), rotY = formatoEixo(ey.v, ey.passo);
+  function desenhar(larg) {
+    const esq = Math.ceil(Math.max(...ey.v.map((v) => largura(rotY(v))))) + 10, topo = 8, base = 40, lp = larg - esq - 10, ap = altura - topo - base;
+    const px = (v) => esq + ((v - x0) / (x1 - x0)) * lp, py = (v) => topo + (1 - (v - y0) / (y1 - y0)) * ap;
+    const svg = s('svg', { viewBox: `0 0 ${larg} ${altura}`, height: altura, role: 'img', tabindex: 0, 'aria-label': `${titulo}. Use as setas para percorrer os dias.` });
+    for (const v of ey.v) svg.append(s('line', { x1: esq, x2: esq + lp, y1: py(v), y2: py(v), stroke: 'var(--grade)' }), s('text', { x: esq - 8, y: py(v) + 4, 'text-anchor': 'end', class: 'num' }, rotY(v)));
+    for (const v of ex.v) svg.append(s('text', { x: px(v), y: altura - 22, 'text-anchor': 'middle', class: 'num' }, num(v, ex.passo % 1 ? 1 : 0)));
+    svg.append(s('text', { x: esq + lp / 2, y: altura - 5, 'text-anchor': 'middle' }, `${nomeX}${unidadeX ? ` (${unidadeX})` : ''}`));
+    const lista = [];
+    for (const g of grupos) for (const p of g.pontos) { const c = s('circle', { cx: px(p.x), cy: py(p.y), r: 4, fill: g.cor, stroke: 'var(--quadro)', 'stroke-width': 1.5 }); svg.append(c); lista.push({ ...p, g, c }); }
+    if (reta) svg.append(s('line', { x1: px(reta.x0), y1: py(reta.y0), x2: px(reta.x1), y2: py(reta.y1), stroke: 'var(--tinta2)', 'stroke-width': 1.5, 'stroke-dasharray': '6 4' }));
+    let foco = -1;
+    const ordem = lista.map((_, i) => i).sort((a, b) => lista[a].x - lista[b].x);
+    const sair = () => { if (foco >= 0) lista[foco].c.setAttribute('r', 4); foco = -1; esconderDica(); };
+    const ler = (i, cx, cy) => {
+      if (foco >= 0) lista[foco].c.setAttribute('r', 4);
+      foco = i; const p = lista[i], r = svg.getBoundingClientRect(); p.c.setAttribute('r', 6);
+      mostrarDica(p.titulo, [[`${num(p.x, casasX)} ${unidadeX}`, nomeX.toLowerCase(), p.g.cor, 'cheia'], [`${num(p.y, casasY)} ${unidadeY}`, nomeY.toLowerCase()]], cx ?? r.left + px(p.x), cy ?? r.top + py(p.y));
+    };
+    const mover = (e) => {
+      const r = svg.getBoundingClientRect(), k = larg / r.width, mx = (e.clientX - r.left) * k, my = (e.clientY - r.top) * k;
+      let melhor = -1, d = 24;
+      lista.forEach((p, i) => { const q = Math.hypot(px(p.x) - mx, py(p.y) - my); if (q <= d) { d = q; melhor = i; } });
+      if (melhor < 0) sair(); else ler(melhor, e.clientX, e.clientY);
+    };
+    svg.addEventListener('pointermove', mover); svg.addEventListener('pointerdown', mover); svg.addEventListener('pointerleave', sair); svg.addEventListener('blur', sair);
+    svg.addEventListener('keydown', (e) => {
+      const q = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+      if (e.key === 'Escape') sair();
+      if (q) { e.preventDefault(); ler(ordem[Math.max(0, Math.min(ordem.length - 1, ordem.indexOf(foco) + q))]); }
+    });
+    return svg;
+  }
+  return moldura({ titulo, sub, fonte, nota, ref, desenho: area(desenhar), itens: [...grupos.map((g) => ({ nome: g.nome, cor: g.cor, tipo: 'coluna' })), ...(reta ? [{ nome: reta.nome, cor: 'var(--tinta2)', traco: true }] : [])],
+    pegar: () => [[['Dia', 'texto'], ['Grupo', 'texto'], [`${nomeX} (${unidadeX})`, 'numero', casasX], [`${nomeY} (${unidadeY})`, 'numero', casasY]], grupos.flatMap((g) => g.pontos.map((p) => [p.titulo, g.nome, p.x, p.y]))] });
 }
 
 // ---------------------------------------------------------------- pilha térmica
 
 /** Ordem de mérito: largura é a disponibilidade, altura é o CVU. */
-export function pilha({ titulo, sub, itens, fonte, refs = [] }) {
+export function pilha({ titulo, sub, itens, fonte, ref, refs = [] }) {
   const usinas = itens.filter((i) => i.disponivel > 0);
   let soma = 0;
   for (const u of usinas) { u.de = soma; soma += u.disponivel; u.ate = soma; }
@@ -400,7 +443,7 @@ export function pilha({ titulo, sub, itens, fonte, refs = [] }) {
     });
     return svg;
   }
-  return moldura({ titulo, sub, fonte, desenho: area(desenhar), itens: [{ nome: 'Gerou no dia', cor: 'var(--termica)', tipo: 'coluna' }, { nome: 'Disponível, sem gerar', cor: 'var(--neutro)', tipo: 'coluna' }],
+  return moldura({ titulo, sub, fonte, ref, desenho: area(desenhar), itens: [{ nome: 'Gerou no dia', cor: 'var(--termica)', tipo: 'coluna' }, { nome: 'Disponível, sem gerar', cor: 'var(--neutro)', tipo: 'coluna' }],
     pegar: () => [[['Usina', 'texto'], ['Subsistema', 'texto'], ['CVU (R$/MWh)', 'numero', 2], ['Disponível (MW)', 'numero'], ['Geração (MWmed)', 'numero']], usinas.map((u) => [u.nome, u.sub, u.cvu, u.disponivel, u.geracao])] });
 }
 
@@ -410,7 +453,7 @@ export function pilha({ titulo, sub, itens, fonte, refs = [] }) {
  * celula(i, j) devolve { cor, valor, dica: [[valor, nome]], texto } ou null. `divisa`: coluna a partir da qual é previsão. `curtas`: títulos para tela estreita.
  * `grupos`: [{ nome, sub, n }], título e linha para cada n colunas seguidas; `completas`: nome de cada coluna na tabela, quando o título se repete.
  */
-export function matriz({ titulo, sub, fonte, linhas, colunas, curtas = colunas.map((c) => c[0]), celula, classes, tipo = 'numero', casas = 0, nota, nomeLinhas = 'Ano', tituloCelula = (i, j) => `${colunas[j]}/${linhas[i]}`, destaque, divisa, grupos, completas = colunas, alt = linhas.length > 16 ? 15 : 20 }) {
+export function matriz({ titulo, sub, fonte, ref, linhas, colunas, curtas = colunas.map((c) => c[0]), celula, classes, tipo = 'numero', casas = 0, nota, nomeLinhas = 'Ano', tituloCelula = (i, j) => `${colunas[j]}/${linhas[i]}`, destaque, divisa, grupos, completas = colunas, alt = linhas.length > 16 ? 15 : 20 }) {
   const topo = grupos ? (grupos.some((g) => g.sub) ? 52 : 38) : divisa ? 36 : 20;
   function desenhar(larg) {
     const esq = Math.ceil(Math.max(...linhas.map((l) => largura(String(l))))) + 10, lc = (larg - esq) / colunas.length, altura = topo + linhas.length * alt;
@@ -464,7 +507,7 @@ export function matriz({ titulo, sub, fonte, linhas, colunas, curtas = colunas.m
     });
     return svg;
   }
-  return moldura({ titulo, sub, fonte, nota, itens: classes.map((c) => ({ ...c, tipo: 'coluna' })), desenho: area(desenhar), recentePrimeiro: nomeLinhas === 'Ano',
+  return moldura({ titulo, sub, fonte, nota, ref, itens: classes.map((c) => ({ ...c, tipo: 'coluna' })), desenho: area(desenhar), recentePrimeiro: nomeLinhas === 'Ano',
     pegar: () => [[[nomeLinhas, 'texto'], ...completas.map((c) => [c, tipo, casas])], linhas.map((l, i) => [String(l), ...colunas.map((_, j) => celula(i, j)?.valor ?? null)])] });
 }
 

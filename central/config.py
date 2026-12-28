@@ -12,7 +12,7 @@ _PADRAO = {
     "atualizacao": {"intervalo_horas": 3, "revisar_historico_dias": 7},
     "ccee": {"ativa": True, "intervalo_segundos": 5, "pausa_apos_bloqueio_horas": 12},
     "monitor": {"endereco": "https://ta7alo.github.io/monitor-teleconexoes/data"},
-    "previsao": {"ecmwf": True},
+    "previsao": {"ecmwf": True, "site": "https://ta7alo.github.io/central-setor-eletrico"},
     "dados": {"pasta": "dados", "cache_max_gb": 2, "arquivo_max_mb": 400},
 }
 

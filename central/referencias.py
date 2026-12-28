@@ -1,0 +1,93 @@
+"""De quando é cada produto: a rodada do modelo ou até onde vai o dado, e a hora em que a central leu o arquivo.
+
+A tela carimba todo gráfico, mapa e tabela com isto. Cada produto diz a chave; o texto se forma em web/js/nucleo.js.
+Rodada diária leva a data e a hora do modelo (00Z). A sazonal sai uma vez por mês e leva o mês.
+"""
+from __future__ import annotations
+
+from datetime import date, datetime, timedelta, timezone
+
+import pandas as pd
+
+from . import catalogo, config, grades, regulatorio, series, temperatura
+from .deposito import manifesto
+from .fontes import chuva
+from .fontes import temperatura as fonte
+
+BRASILIA = timezone(timedelta(hours=-3))
+# O que cada carimbo diz além da fonte: pela série ou, na falta, pelo começo do nome dela.
+PRODUTOS = {"cmo.semanal": "CMO do DECOMP", "cmo": "CMO do DESSEM", "pld": "PLD", "cvu": "CVU", "despacho": "despacho térmico", "ena": "ENA", "ear": "EAR", "reservatorio": "reservatórios", "carga": "carga",
+            "demanda": "demanda", "balanco": "balanço de energia", "intercambio": "intercâmbio", "bandeira": "bandeiras", "clima.roni": "RONI", "clima.oni": "ONI", "clima.nino_semanal": "Niño por semana", "chuva.observada": "pluviômetros"}
+_ANEEL = {"decisoes": "decisões", "expansao": "expansão", "liberacoes": "liberações", "leiloes_geracao": "leilões de geração", "leiloes_transmissao": "leilões de transmissão", "tarifas": "tarifas"}
+NOMES = {"Monitor": "Monitor de teleconexões", "CHC/UCSB": "CHIRPS v3"}
+
+
+def _lidos() -> dict[str, str]:
+    """pasta de bruto/ -> quando a central baixou o arquivo mais novo dela."""
+    saida: dict[str, str] = {}
+    for destino, r in manifesto().items():
+        pasta = destino.split("/")[0]
+        saida[pasta] = max(saida.get(pasta, ""), r.get("baixado", ""))
+    return saida
+
+
+def _do_disco(pasta: str) -> str | None:
+    """Para o que não passa pelo manifesto: a hora do arquivo mais novo."""
+    horas = [a.stat().st_mtime for a in (config.BRUTO / pasta).glob("*") if a.is_file()]
+    return datetime.fromtimestamp(max(horas)).isoformat(timespec="seconds") if horas else None
+
+
+def _das_series(lidos: dict[str, str]) -> dict[str, dict]:
+    quais, saida = series.registro(), {}
+    for d in series.descrever():
+        s = quais[d["id"]]
+        horas = [h for o in s.origem if (h := lidos.get(o) or _do_disco(o))]
+        produto = PRODUTOS.get(s.id) or PRODUTOS.get(s.id.split(".")[0])
+        saida[s.id] = {"nome": NOMES.get(s.fonte, s.fonte) + (f", {produto}" if produto else ""), "ate": d["fim"][:7] if s.frequencia == "M" else d["fim"], "lido": max(horas, default=None)}
+    return saida
+
+
+def _das_rodadas(lidos: dict[str, str]) -> dict[str, dict]:
+    """As previsões de 15 dias, sempre das 00Z."""
+    saida = {}
+    for produto, tem, pasta in (("chuva", chuva.guardadas, "chuva_"), ("temperatura", fonte.guardadas, "temperatura_")):
+        for m, nome in (("gefs", "GEFS"), ("ecmwf", "ECMWF")):
+            if r := tem(m):
+                saida[f"{produto}.{m}"] = {"nome": nome, "rodada": f"{r[-1]}T00:00Z", "lido": lidos.get(pasta + m) or _do_disco(pasta + m)}
+    return saida
+
+
+def _do_monitor(lidos: dict[str, str]) -> dict[str, dict]:
+    """As rodadas sazonais, e o que o monitor traz pronto. `lido`: quando ele se atualizou."""
+    if not (g := grades.abrir()):
+        return {}
+    pronto = datetime.strptime(g.indices["meta"]["generated"], "%Y-%m-%d %H:%M UTC").replace(tzinfo=timezone.utc).astimezone(BRASILIA).replace(tzinfo=None).isoformat(timespec="seconds")
+    saida = {c: {"nome": nome, "rodada": r, "lido": pronto} for c, nome in (("nmme", "NMME"), ("europeus", "Copernicus C3S")) if (r := g.rodada(c))}
+    saida["mar"] = {"nome": "ERSST v5", "ate": str(g.mar_recente.meses[-1]), "lido": pronto}
+    if a := (g.indices.get("gefs") or {}).get("aao"):
+        saida["aao"] = {"nome": "GEFS, índice da NOAA", "rodada": a["init"][:10], "lido": pronto}  # a NOAA publica só a data da rodada
+    if j := g.indices.get("mjo"):
+        saida["mjo"] = {"nome": "ROMI", "ate": j["dates"][-1], "lido": pronto}
+    return saida
+
+
+def _das_tabelas(lidos: dict[str, str]) -> dict[str, dict]:
+    saida = {f"aneel.{nome}": {"nome": f"ANEEL, {_ANEEL[nome]}", "lido": lidos.get(origem)} for nome, (origem, _) in regulatorio.TABELAS.items() if regulatorio.arquivo(nome).exists()}
+    for nome in ("cvu", "despacho", "hidro"):
+        if h := lidos.get(nome):
+            saida[f"ons.{nome}"] = {"nome": "ONS", "lido": h}
+    if limites := regulatorio.limites_pld():
+        saida["limites"] = {"nome": "ANEEL, despacho", "ate": max(l["publicacao"] for l in limites)}
+    for f in catalogo.PORTAIS:
+        if h := catalogo.carregar(f)["obtido"]:
+            saida[f"catalogo.{f}"] = {"nome": f"Catálogo {'da' if f != 'ons' else 'do'} {f.upper()}", "lido": h}
+    return saida
+
+
+def referencias() -> dict[str, dict]:
+    lidos = _lidos()
+    saida = {**_das_series(lidos), **_das_rodadas(lidos), **_do_monitor(lidos), **_das_tabelas(lidos)}
+    if len(med := temperatura.medida(f"{date.today() - timedelta(days=60)}")["media"]["SIN"].dropna()):
+        saida["temperatura.aeroportos"] = {"nome": "Aeroportos (METAR)", "ate": pd.Timestamp(med.index[-1]).date().isoformat(), "lido": lidos.get("metar") or _do_disco("metar")}
+        saida["temperatura.medida"] = saida["temperatura.aeroportos"]
+    return {k: {c: v for c, v in r.items() if v} for k, r in saida.items() if not k.startswith("ext.")}

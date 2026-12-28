@@ -61,12 +61,12 @@ def gravar(sql: str, destino: Path, c: duckdb.DuckDBPyConnection | None = None) 
     return n
 
 
-def gravar_tabela(t, destino: Path) -> int:
-    """Grava um DataFrame em Parquet. Coluna de tempo vira dia, sem hora."""
+def gravar_tabela(t, destino: Path, dias: bool = True) -> int:
+    """Grava um DataFrame em Parquet. Coluna de tempo vira dia, sem hora, a não ser com dias=False."""
     with con() as c:
         c.register("t", t)
-        dias = ", ".join(f"cast({x} as date) as {x}" for x in t.columns if t[x].dtype.kind == "M")
-        return gravar(f"select * replace ({dias}) from t", destino, c)
+        datas = ", ".join(f"cast({x} as date) as {x}" for x in t.columns if dias and t[x].dtype.kind == "M")
+        return gravar(f"select * {f'replace ({datas})' if datas else ''} from t", destino, c)
 
 
 def csv_para_parquet(origem: Path, destino: Path) -> int:

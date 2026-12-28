@@ -2,9 +2,9 @@
 
 ### [Abrir a central](https://ta7alo.github.io/central-setor-eletrico/)
 
-Consulta única aos dados abertos de ONS, CCEE e ANEEL para a mesa de trading e o research, com índices climáticos, previsão de chuva por bacia para 15 dias e para os próximos meses e a comparação com anos parecidos.
+Consulta única aos dados abertos de ONS, CCEE e ANEEL para a mesa de trading e o research, com índices climáticos, previsão de chuva e de temperatura para 15 dias e para os próximos meses e a comparação com anos parecidos.
 
-O site se refaz sozinho a cada duas horas, no GitHub, sem depender de nenhum computador ligado. O alto de cada página diz quando foi a última vez e como estão as três fontes do setor.
+O site se refaz sozinho a cada duas horas, no GitHub, sem depender de nenhum computador ligado. O menu diz como estão as três fontes do setor, e cada gráfico, mapa e tabela traz a data e a hora da rodada do modelo ou até onde vai o dado.
 
 Página independente, sem vínculo com ONS, CCEE ou ANEEL. Confira na fonte antes de usar em contrato. Nada aqui é recomendação de compra ou venda de energia.
 
@@ -19,10 +19,10 @@ Página independente, sem vínculo com ONS, CCEE ou ANEEL. Confira na fonte ante
 - **Por que um relógio próprio:** o agendador do GitHub atrasa horas. Em dezembro de 2026, os horários marcados do monitor de teleconexões rodaram de 5 a 9 horas depois. O relógio usa a espera do ambiente `relogio` (Settings > Environments > relogio > Wait timer, 120 minutos), que não atrasa nem ocupa máquina. O agendador fica só para a vigia.
 - **Aviso por e-mail:** quando a vigia falha, o GitHub avisa quem mantém o repositório. Ela falha se o site ficar 12 horas parado, se uma fonte passar três dias sem resposta ou se uma série não montar, o que costuma ser mudança no formato do arquivo. O que só a fonte resolve ela repete uma vez por semana.
 - **Uma vez por ano, à mão:** no fim de dezembro, acrescente a `referencias/limites_pld.csv` o piso e os tetos do PLD do ano seguinte, que a ANEEL publica em despacho. A vigia avisa a partir do dia 26 se a linha faltar. O resto não pede nada.
-- **Atualizar na hora:** em Actions, abra Atualizar o site e clique em Run workflow. Leva uns dois minutos.
+- **Atualizar na hora:** em Actions, abra Atualizar o site e clique em Run workflow. Leva uns dois minutos, ou cinco quando há rodada nova do ECMWF.
 - **Mudar o código:** abra uma PR. Os testes rodam nela e de novo na `main`, antes de o site sair.
 - **Pausar:** em Actions, desligue Relógio e Vigia. Para voltar, religue os dois e rode a Vigia.
-- **Onde ficam os dados:** os arquivos baixados ficam no cache do GitHub, entre uma atualização e outra. Se ele se perder, a seguinte baixa tudo de novo. O que nenhuma fonte guarda, as rodadas antigas da previsão sazonal, vai para `referencias/previsoes/`.
+- **Onde ficam os dados:** os arquivos baixados ficam no cache do GitHub, entre uma atualização e outra. Se ele se perder, a seguinte baixa tudo de novo. O que nenhuma fonte guarda vai para o repositório: as rodadas antigas da previsão sazonal, em `referencias/previsoes/`, e a temperatura medida de cada mês, em `referencias/temperatura/`.
 
 ### O que só existe na versão local
 
@@ -49,24 +49,31 @@ Não há senha: quem estiver na mesma rede vê tudo, inclusive o que estiver na 
 | Mesa | Fatos do dia, do PLD à chuva prevista, e a situação de CMO, PLD, ENA, EAR e carga por subsistema, sempre contra uma referência |
 | Hidrologia | EAR e ENA por subsistema, REE e bacia; matriz de ENA desde 2000; reservatórios com volume e vazão |
 | Carga e geração | Ano contra ano, geração por fonte, dia médio hora a hora, intercâmbio |
-| Preço e térmicas | PLD por dia e por hora, CMO semi-horário e semanal, ordem de mérito, motivo do despacho, CVU |
+| Térmicas | Ordem de mérito, motivo do despacho e CVU por usina |
+| PLD e CMO | PLD por dia e por hora, CMO semi-horário (DESSEM) e semanal (DECOMP), contra o piso e o teto |
 | Regulatório | Busca nas decisões da Diretoria da ANEEL, expansão, leilões, tarifas, bandeiras e limites do PLD |
-| Clima | **Situação:** El Niño contra os do passado e a previsão, mapa do mar, quadro de índices. **Próximos 15 dias:** chuva por bacia e semana operativa no GEFS e no ECMWF, o que mudou desde a rodada anterior, mapas, dia a dia e quanto confiar. **Próximos meses:** chuva por bacia nos modelos sazonais e a ENA que combina com ela. **Relação com a ENA:** cada índice por mês, mapa de correlação, episódios passados |
+| Chuva, 15 dias | Por bacia e semana operativa no GEFS e no ECMWF, o que mudou desde a rodada anterior, mapas, dia a dia e quanto confiar |
+| Temperatura, 15 dias | Mapas de calor por subsistema, pelas cidades da previsão de carga do DESSEM e pelas 20 mais populosas; mapas do país; a relação com a carga; quanto confiar |
+| Chuva, meses | Chuva por bacia nos modelos sazonais, mapas e a ENA que combina com ela |
+| Temperatura, meses | Diferença para a média em cada mês, por subsistema, cidade e mapa, no NMME e nos modelos europeus |
+| El Niño e índices | O episódio atual contra os do passado e a previsão, mapa do mar, quadro de índices |
+| Clima e ENA | Cada índice por mês, mapa de correlação, episódios passados |
 | Anos parecidos | Quais anos desde 1970 mais se parecem com o atual em ENA e temperatura do mar, a ENA, a EAR e a chuva que vieram depois e se a comparação acertou no histórico |
 | Séries | Qualquer série, com agregação, comparação de anos, CSV e Excel |
 | Catálogo | Os conjuntos dos três portais; abre, filtra e exporta arquivos Parquet e CSV |
 | Fontes | O que foi conferido, o que falhou e até quando vai cada série |
 
-## Clima
+## Tempo e clima
 
 ### De onde vem
 
 | Origem | O que traz |
 |---|---|
 | NOAA, direto | RONI, ONI, regiões Niño por mês e por semana, SOI, Atlântico tropical, PDO e AAO |
-| [Monitor de teleconexões](https://ta7alo.github.io/monitor-teleconexoes) | Temperatura do mar em grade desde 1950; previsão do NMME e dos modelos europeus; AAO prevista pelo GEFS; MJO; e os índices que faltavam: DMI, AMO, MEI, TNI, QBO, calor do Pacífico, Atl3, SAODI e padrões do Hemisfério Norte |
-| NOAA, GEFS | Chuva prevista dia a dia até 15 dias, média de 31 cenários. Só a rodada das 00Z, que fica pronta de madrugada |
-| [ECMWF](https://www.ecmwf.int/en/forecasts/datasets/open-data) | Chuva prevista por semana operativa até 14 dias, 50 cenários, rodada das 00Z. São cerca de 110 MB por dia e três minutos; `ecmwf = false` em `config.toml` desliga só ela |
+| [Monitor de teleconexões](https://ta7alo.github.io/monitor-teleconexoes) | Temperatura do mar em grade desde 1950; previsão de chuva e temperatura do NMME e dos modelos europeus; AAO prevista pelo GEFS; MJO; e os índices que faltavam: DMI, AMO, MEI, TNI, QBO, calor do Pacífico, Atl3, SAODI e padrões do Hemisfério Norte |
+| NOAA, GEFS | Chuva e temperatura previstas dia a dia até 15 dias, média de 31 cenários. Só a rodada das 00Z, que fica pronta de madrugada |
+| [ECMWF](https://www.ecmwf.int/en/forecasts/datasets/open-data) | Chuva prevista por semana operativa até 14 dias e temperatura dia a dia até 15, 50 cenários, só a rodada das 00Z. A chuva são cerca de 110 MB por dia; a temperatura, 800 MB, que só o robô do site baixa: a versão local lê dele o resultado pronto. `ecmwf = false` em `config.toml` desliga as duas |
+| NOAA, boletins dos aeroportos (METAR) | Temperatura medida de hora em hora em 28 aeroportos |
 | NOAA, CPC | Chuva observada por dia, análise de pluviômetros |
 | [CHIRPS v3](https://www.chc.ucsb.edu/data/chirps3), Universidade da Califórnia | Chuva observada por mês desde 1981, de satélite e pluviômetros. O mês entra como preliminar por volta do dia 2 e vira definitivo na terceira semana |
 | UNIFEI, direto | SASDI, RG2, RG2+RG3 e IASAS, do Atlântico Sul. O servidor dela manda o certificado sem o do emissor, e no Linux a conexão é recusada; a central leva o que falta em `referencias/certificado_rnp.pem` e confere a cadeia até o fim |
@@ -77,12 +84,32 @@ A chuva mensal até 1980 é a PREC/L, da NOAA, levada ao nível do CHIRPS pela r
 
 O RONI é o índice com que a NOAA classifica El Niño e La Niña desde fevereiro de 2026. O ONI fica para comparar com textos antigos.
 
-### Próximos 15 dias
+### Chuva nos próximos 15 dias
 
 - **A % da média é contra o próprio modelo.** GEFS e ECMWF previram cerca de 30% mais chuva do que o CPTEC mediu nos dias 1 a 7, e 45% mais nos dias 8 a 14. Contra a média observada, quase tudo pareceria acima do normal. Por isso cada modelo é comparado com o que ele mesmo costuma prever para a época. Os mm são os que o modelo publica.
 - **Essa média vem pronta** em `referencias/chuva_modelos.npz`. Foi feita com 216 rodadas do GEFS, 143 do ECMWF e o normal de 1991 a 2020 do CHIRPS v3. Quando um dos modelos trocar de versão, o viés muda: refaça com `central.bat medias <pasta>`.
 - **Acerto**, em 101 rodadas de dezembro de 2024 a março de 2025 e de novembro de 2025 a novembro de 2026: com os dois modelos em até 80% da média, choveu abaixo dela em 96% dos casos nos dias 1 a 7 e em 91% nos dias 8 a 14; com os dois em 120% ou mais, choveu acima em 86% e 76%. Com um modelo só, os números caem para 74% e 80% na seca e para 62% e 48% na chuva.
 - **O dia da chuva** vai das 9h da véspera às 9h, em Brasília, como nos pluviômetros. A semana operativa vai de sábado a sexta.
+
+### Temperatura nos próximos 15 dias
+
+- **Cidades da previsão de carga do DESSEM.** O ONS faz essa previsão com o PrevCargaDESSEM. A versão 3.0, aprovada para o PMO de fevereiro de 2027, separa o país em 24 áreas, cada uma com a temperatura de um lugar. O ONS publicou os [dados de entrada](https://github.com/ONSBR/prevcarga/releases), mas não a lista de estações. A central as identificou comparando as séries de 2026 com os boletins dos aeroportos: em 21 áreas a temperatura é igual à de um aeroporto em 98% a 99,6% das horas, e a de São Paulo é 60% Presidente Prudente, 30% Campinas e 10% Guarulhos, conta que fecha em 98,9% das horas.
+- **As duas exceções.** O oeste da Bahia segue a estação do INMET em Barreiras, identificada com só 52 horas em comum e sem boletim público: aparece só com previsão. Em Minas, o ONS usou a Pampulha até 2024 e, desde 2025, outra estação da região de Belo Horizonte, que não foi identificada; a central usa Confins, e a diferença típica é de 1 °C.
+- **Média do subsistema.** Cada área pesa pela carga dela, de novembro de 2025 a outubro de 2026. É escolha da central: o modelo novo prevê a carga de cada área e soma, sem calcular uma temperatura do subsistema.
+- **SE/CO, pesos em uso.** A versão atual do modelo trabalha com uma temperatura por subsistema. Os pesos do SE/CO saíram do deck de junho de 2021 que o ONS deixou no GitHub: Vitória 24,4%, Rio 23,1%, Ribeirão Preto 21%, Goiânia 11,8%, Presidente Prudente 10% e Belo Horizonte 9,8%, conta que fecha em 97,7% das horas. Se o ONS os mudou depois, isto não mostra. Os do Sul, do Nordeste e do Norte não são públicos.
+- **Do modelo para o termômetro.** O modelo dá a média de uma célula de 25 a 50 km, não a do aeroporto. A máxima, a mínima e a média de cada cidade saem do que o modelo prevê e da época do ano, com uma conta tirada de 735 rodadas do GEFS (de dezembro de 2020 a dezembro de 2026) e 253 do ECMWF (desde novembro de 2024). Ela vem pronta em `referencias/temperatura_modelos.npz`; refaça com `central.bat ajuste <pasta>` se um dos modelos trocar de versão ou se `referencias/cidades.csv` mudar.
+- **Quanto confiar.** Erro típico da média do dia, medido no GEFS sempre em um ano que não entrou na conta:
+
+| | 1 dia antes | 6 dias antes | 12 dias antes | Só a média da época |
+|---|---|---|---|---|
+| SE/CO | 0,5 °C | 0,8 °C | 1,2 °C | 1,4 °C |
+| Sul | 0,5 °C | 1,0 °C | 1,6 °C | 1,9 °C |
+| Nordeste | 0,3 °C | 0,4 °C | 0,4 °C | 0,5 °C |
+| Norte | 0,4 °C | 0,4 °C | 0,5 °C | 0,5 °C |
+
+- **A média da época** é a de 2021 a 2026, nos aeroportos. Nos mapas, cada modelo se compara com a média dele mesmo.
+- **O dia** medido vai de 0h a 24h, em Brasília; o previsto, das 21h da véspera às 21h.
+- **O NMME não prevê dias**, só meses. Para 15 dias, o modelo da NOAA é o GEFS.
 
 ### Próximos meses
 
@@ -90,7 +117,7 @@ O RONI é o índice com que a NOAA classifica El Niño e La Niña desde fevereir
 - **Cada rodada de previsão fica guardada** em `referencias/previsoes/`, desde dezembro de 2026. A tela mostra o que mudou de uma para outra. Com o tempo dará para medir o acerto; por enquanto ele não foi medido.
 - **A ENA que combina com a chuva** sai de uma regressão entre os anos desde 1970, com a ENA do mês atual e a chuva do trimestre. Conhecida a chuva, o erro típico de janeiro a março é de 10 pontos da MLT no SE/CO e 20 no Sul; só com a mediana da história seria de 16 e 39. A previsão de chuva também erra, e esse erro se soma.
 
-### Relação com a ENA
+### Clima e ENA
 
 São 33 índices, cinco locais e doze meses: quase duas mil correlações, das quais perto de cem passariam do limite de 5% por sorte. Por isso a tela só chama de firme a que resiste ao controle de falsas descobertas. Em 27/12/2026, 138 resistem, e nenhuma delas é de dezembro para a ENA de janeiro a março.
 
@@ -108,7 +135,7 @@ Diagrama de Hovmöller, altura de 200 hPa, previsão por modelo do NMME, previs�
 
 ## Acrescentar meteorologia e outros fatores
 
-Ponha um CSV em `externos/` e descreva em um JSON. O guia está em [externos/LEIA-ME.md](externos/LEIA-ME.md). Com `"fator": true`, a série entra na conta de Anos parecidos com peso ajustável na tela. Ainda faltam na central a temperatura e a chuva diária do CPTEC, que é melhor que a da NOAA, mas cujo portal só libera uso comercial com autorização por escrito.
+Ponha um CSV em `externos/` e descreva em um JSON. O guia está em [externos/LEIA-ME.md](externos/LEIA-ME.md). Com `"fator": true`, a série entra na conta de Anos parecidos com peso ajustável na tela. Ainda falta na central a chuva diária do CPTEC, que é melhor que a da NOAA, mas cujo portal só libera uso comercial com autorização por escrito.
 
 Para uma fonte baixada automaticamente, siga o exemplo dos índices em `central/fontes/clima.py` e registre a série em `central/series.py`.
 
@@ -157,12 +184,12 @@ No PowerShell, escreva `.\central.bat`. Para os testes, instale `pytest` e `http
 - **Carga:** até fev/2021 a série não inclui usinas não despachadas pelo ONS; desde 29/04/2023 inclui a MMGD estimada. A comparação entre anos usa só 2024 em diante.
 - **Dia sem geração distribuída:** às vezes o ONS publica um dia sem a MMGD e a carga sai muito abaixo da real. Foi assim em 09/11/2024 e 25/12/2026. Esses dias ficam fora da carga e do balanço, com aviso, e voltam sozinhos quando o ONS completa o arquivo. Pelo mesmo motivo, a demanda máxima horária fica em branco quando vem abaixo de 80% da instantânea.
 - **ENA em %** de mês, semana ou SIN sai da razão das somas (MWmed sobre MLT), nunca da média de percentuais. A MLT é um valor por mês: no dia 1º o percentual muda de patamar mesmo com a afluência estável.
-- **ENA de 1970 a 1999 é estimada.** O ONS publica ENA em dados abertos desde 2000. Antes disso, a central multiplica a vazão natural do ONS pela produtibilidade das usinas de hoje. Comparada com a ENA publicada de 2000 em diante, mês a mês, a estimativa erra em média 0,2 ponto da MLT no Nordeste, 1,9 no Sul, 2,7 no SE/CO e 5,6 no Norte. Ela só aparece em Clima, em Anos parecidos e na série “ENA desde 1970”.
+- **ENA de 1970 a 1999 é estimada.** O ONS publica ENA em dados abertos desde 2000. Antes disso, a central multiplica a vazão natural do ONS pela produtibilidade das usinas de hoje. Comparada com a ENA publicada de 2000 em diante, mês a mês, a estimativa erra em média 0,2 ponto da MLT no Nordeste, 1,9 no Sul, 2,7 no SE/CO e 5,6 no Norte. Ela só aparece em Clima e ENA, em Chuva para meses, em Anos parecidos e na série “ENA desde 1970”.
 - **Chuva por bacia** vem de grade, de 0,5° na chuva de cada mês e nos próximos 15 dias e de 2° na previsão dos próximos meses: serve para comparar períodos, anos e modelos, não para medir um posto.
 - **Chuva observada por mês** é a do CHIRPS v3. Em 25 meses conferidos, sem contar os secos, a % da média ficou a uma distância típica de 6 a 17 pontos da do CPTEC, conforme a bacia; com a PREC/L, usada até 27/12/2026, a distância era de 10 a 28. Os pontos fracos são o Teles Pires e o Norte em setembro e outubro de 2026: Xingu com 62% e 71%, contra 112% e 90% no CPTEC. Em mm, o CHIRPS soma de 16% a 51% mais que o CPTEC: compare em % da média.
 - **Mês preliminar:** o mês mais novo aparece marcado até sair o dado definitivo. Em 15 meses, um diferiu do outro em 11 pontos da média, em média, e em 5 de dezembro a março. O pior foi setembro de 2026: o Tietê passou de 91% para 228%.
 - **Chuva observada por dia** soma cerca de 10% menos que a do CPTEC e tem poucos postos no Tocantins, no Teles Pires e no Xingu. Aparece só em mm, sem % da média.
-- **Previsão dos europeus** é diferença para a média de 1993 a 2016; a do NMME e a chuva observada, para a de 1991 a 2020. De janeiro a março, uma média difere da outra em até 4%.
+- **Previsão dos europeus**, de chuva e de temperatura, é diferença para a média de 1993 a 2016; a do NMME e a chuva observada, para a de 1991 a 2020. De janeiro a março, uma média de chuva difere da outra em até 4%.
 - **RONI previsto** é conversão da central a partir do Niño 3.4 dos modelos, com erro típico de 0,07 °C só nessa conversão.
 - **SASDI** tem o sinal que a UNIFEI publica: nordeste menos sudoeste do Atlântico Sul. Parte dos estudos usa o contrário.
 - **CMO semanal** tem a data da sexta-feira que encerra a semana operativa.
@@ -179,7 +206,7 @@ O portal da CCEE bloqueia chamadas em rajada. A central faz uma por vez, espera 
 central/       coleta, contas e servidor
 web/           a tela
 externos/      seus dados
-referencias/   limites do PLD, mantidos à mão; ENA estimada de 1970 a 1999; chuva de cada mês de 1950 a 2025; média dos modelos de chuva; rodadas da previsão sazonal; contornos de bacias e estados (IBGE) e da costa (Natural Earth)
+referencias/   limites do PLD, mantidos à mão; ENA estimada de 1970 a 1999; chuva de cada mês de 1950 a 2025; média dos modelos de chuva; cidades, pesos e temperatura medida desde 2021; conta que leva a temperatura dos modelos para as cidades; rodadas da previsão sazonal; contornos de bacias e estados (IBGE) e da costa (Natural Earth)
 testes/        testes automáticos
 .github/       as rotinas que mantêm o site
 dados/         o que foi baixado, cerca de 240 MB; fica fora do repositório e a central baixa tudo de novo
@@ -193,8 +220,10 @@ Decisões, expansão, leilões, tarifas e bandeiras contêm informação dos [da
 
 O repositório [Dados-Abertos-Setor-Eletrico-Brasileiro](https://github.com/diegonerii/Dados-Abertos-Setor-Eletrico-Brasileiro) serviu de mapa das fontes. Os conectores daqui são próprios.
 
-O [monitor de teleconexões](https://github.com/ta7alo/monitor-teleconexoes) (licença MIT) trata os dados de NOAA e Copernicus que a central mostra em Clima. Contém informação modificada do Copernicus Climate Change Service; nem a Comissão Europeia nem o ECMWF respondem pelo uso feito aqui.
+O [monitor de teleconexões](https://github.com/ta7alo/monitor-teleconexoes) (licença MIT) trata os dados de NOAA e Copernicus que a central mostra em Clima e nas previsões para meses. Contém informação modificada do Copernicus Climate Change Service; nem a Comissão Europeia nem o ECMWF respondem pelo uso feito aqui.
 
-A previsão de 15 dias usa dados abertos do ECMWF (Copyright © European Centre for Medium-Range Weather Forecasts, www.ecmwf.int, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)) e do GEFS (NOAA), modificados pela central: médias por bacia e por período. O ECMWF não responde por erro ou omissão nos dados.
+A previsão de 15 dias usa dados abertos do ECMWF (Copyright © European Centre for Medium-Range Weather Forecasts, www.ecmwf.int, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)) e do GEFS (NOAA), modificados pela central: médias por bacia, por cidade e por período. O ECMWF não responde por erro ou omissão nos dados.
 
-A chuva observada por mês e a média com que a previsão de 15 dias se compara vêm do [CHIRPS v3](https://doi.org/10.15780/G2JQ0P) (Climate Hazards Center, UC Santa Barbara, CC BY 4.0), modificado pela central: médias em células de 0,5°, por bacia e por período.
+As áreas, a carga e parte da temperatura medida vêm do deck do [PrevCarga-DESSEM](https://github.com/ONSBR/prevcarga), Copyright 2026 Operador Nacional do Sistema Elétrico - ONS, [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0), modificados pela central. O resto da temperatura medida vem dos arquivos horários da NOAA e do [arquivo de METAR da Universidade Estadual de Iowa](https://mesonet.agron.iastate.edu/request/download.phtml?network=BR__ASOS); a população, da estimativa de 2026 do IBGE.
+
+A chuva observada por mês e a média com que a previsão de chuva de 15 dias se compara vêm do [CHIRPS v3](https://doi.org/10.15780/G2JQ0P) (Climate Hazards Center, UC Santa Barbara, CC BY 4.0), modificado pela central: médias em células de 0,5°, por bacia e por período.

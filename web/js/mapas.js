@@ -1,5 +1,5 @@
 // Mapas de grade: células pintadas por classe, contornos e leitura por posição. Tudo em SVG, para as cores seguirem o tema.
-import { h, s, dados, num } from './nucleo.js';
+import { h, s, dados, num, pe } from './nucleo.js';
 import { area, legenda, moldura, mostrarDica, esconderDica } from './graficos.js';
 
 export const COPERNICUS = 'Contém informação modificada do Copernicus Climate Change Service; nem a Comissão Europeia nem o ECMWF respondem pelo uso feito aqui.';
@@ -19,6 +19,10 @@ export const CHUVA_DIA = azuis([1, 5, 10, 20, 40], ['até 1 mm', '1 a 5', '5 a 1
 export const CHUVA_SOMA = azuis([5, 25, 50, 100, 200], ['até 5 mm', '5 a 25', '25 a 50', '50 a 100', '100 a 200', '200 mm ou mais']);
 export const MAR = classes(['div-pos3', 'div-pos2', 'div-pos1', 'div-0', 'div-neg1', 'div-neg2', 'div-neg3', 'quente4'], [-2, -1, -0.5, 0.5, 1, 2, 3.5],
   ['−2 °C ou menos', '−2 a −1', '−1 a −0,5', 'perto da média', '+0,5 a +1', '+1 a +2', '+2 a +3,5', '+3,5 °C ou mais']);
+const FRIO_QUENTE = ['div-pos3', 'div-pos2', 'div-pos1', 'div-0', 'div-neg1', 'div-neg2', 'div-neg3', 'quente4'];
+export const TEMPERATURA = classes(FRIO_QUENTE, [12, 16, 20, 24, 28, 32, 36], ['até 12 °C', '12 a 16', '16 a 20', '20 a 24', '24 a 28', '28 a 32', '32 a 36', '36 °C ou mais']);
+export const DESVIO_DIAS = classes(FRIO_QUENTE, [-4, -2, -1, 1, 2, 4, 6], ['−4 °C ou menos', '−4 a −2', '−2 a −1', 'perto da média', '+1 a +2', '+2 a +4', '+4 a +6', '+6 °C ou mais']);
+export const DESVIO_MESES = classes(FRIO_QUENTE, [-1.5, -1, -0.5, 0.5, 1, 1.5, 2.5], ['−1,5 °C ou menos', '−1,5 a −1', '−1 a −0,5', 'perto da média', '+0,5 a +1', '+1 a +1,5', '+1,5 a +2,5', '+2,5 °C ou mais']);
 /** Classe de um valor: a do primeiro limite que ele não passa. */
 export const classeDe = (c, v) => { const i = c.limites.findIndex((l) => v < l); return i < 0 ? c.limites.length : i; };
 
@@ -117,7 +121,7 @@ const posicao = (lat, lon) => {
 
 /**
  * op: { titulo, sub, fonte, nota, campo, valores (um por célula), cores: { limites, itens }, classe(v, i) quando a cor não sai só do valor,
- *   area: { sul, norte, oeste, leste }, contornos, bacias (desenha e nomeia), moldura: área com borda, unidade, casas, sinal, extra(i), mini, semLegenda }
+ *   area: { sul, norte, oeste, leste }, contornos, estados (desenha), bacias (desenha e nomeia, com os estados), moldura: área com borda, unidade, casas, sinal, extra(i), mini, semLegenda }
  */
 export function mapa(op) {
   const { campo, valores, cores, area: a, contornos, casas = 1, unidade = '' } = op;
@@ -158,9 +162,9 @@ export function mapa(op) {
     }).join('');
     if (contornos) {
       g.append(s('path', { d: traco(contornos.costa), fill: 'none', stroke: 'var(--costa)', 'stroke-width': op.bacias ? 1 : 0.8 }));
+      if (op.estados || op.bacias) g.append(s('path', { d: traco(contornos.ufs), fill: 'none', stroke: op.estados ? 'var(--tinta)' : 'var(--costa)', 'stroke-width': op.estados ? 0.8 : 0.6, opacity: op.estados ? 0.5 : 0.8 }));
       if (op.bacias) {
-        g.append(s('path', { d: traco(contornos.ufs), fill: 'none', stroke: 'var(--costa)', 'stroke-width': 0.6, opacity: 0.7 }),
-          s('path', { d: traco(contornos.bacias.flatMap((b) => b.aneis)), fill: 'none', stroke: 'var(--tinta)', 'stroke-width': op.mini ? 1 : 1.3 }));
+        g.append(s('path', { d: traco(contornos.bacias.flatMap((b) => b.aneis)), fill: 'none', stroke: 'var(--tinta)', 'stroke-width': op.mini ? 1 : 1.3 }));
       }
     }
     if (op.moldura) g.append(s('rect', { x: px(op.moldura.oeste), y: py(op.moldura.norte), width: (op.moldura.leste - op.moldura.oeste) * k, height: (op.moldura.norte - op.moldura.sul) * k, fill: 'none', stroke: 'var(--tinta)', 'stroke-width': 1.2, 'stroke-dasharray': '5 4' }));
@@ -213,11 +217,11 @@ export function mapa(op) {
 }
 
 /** Mapas pequenos lado a lado, com uma legenda só. */
-export function mapas({ titulo, sub, fonte, nota, cores, itens, colunas, ...comum }) {
+export function mapas({ titulo, sub, fonte, nota, ref, cores, itens, colunas, ...comum }) {
   return h('section', { class: 'quadro largo' }, h('div', { class: 'cab' }, h('h2', {}, titulo), sub ? h('p', { class: 'fino' }, sub) : null),
     legenda(cores.itens.map((c) => ({ ...c, tipo: 'coluna' }))),
     h('div', { class: 'minis mapas', style: { '--colunas': colunas || itens.length } }, itens.map((i) => mapa({ ...comum, cores, ...i, mini: true }))),
-    nota ? h('p', { class: 'fino', style: { 'margin-top': '8px' } }, nota) : null, fonte ? h('p', { class: 'pe' }, `Fonte: ${fonte}`) : null);
+    nota ? h('p', { class: 'fino', style: { 'margin-top': '8px' } }, nota) : null, pe(ref, fonte && `Fonte: ${fonte}`));
 }
 
 let abertos = new Map();

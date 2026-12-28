@@ -1,8 +1,8 @@
-// Clima, Próximos meses: chuva por bacia, mapas e a ENA que combina com ela.
-import { h, dados, num, sinal, MESES, MESES_LONGOS, NOMES, CURTOS, SUBS, segmentos, tabela, trocar, secao, aviso } from '../nucleo.js';
+// Chuva nos próximos meses: por bacia, mapas e a ENA que combina com ela.
+import { h, dados, num, sinal, MESES, MESES_LONGOS, NOMES, CURTOS, SUBS, segmentos, cabeca, tabela, trocar, secao, aviso } from '../nucleo.js';
 import { matriz } from '../graficos.js';
 import { mapas, abrir, media, mesDe, textoDe, diasDe, classeDe, AMERICA, CHUVA_MM, CHUVA_PCT, COPERNICUS } from '../mapas.js';
-import { CONJUNTOS, FONTE_PREVISAO, comSubsistema, creditoChirps, fatos, mesAno, notas, previsao } from './comum.js';
+import { CONJUNTOS, FONTE_PREVISAO, comSubsistema, creditoChirps, fatos, mesAno, notas, previsao } from '../clima/comum.js';
 
 const mediana = (v) => { const o = [...v].sort((a, b) => a - b), m = o.length >> 1; return o.length ? (o.length % 2 ? o[m] : (o[m - 1] + o[m]) / 2) : null; };
 const curto = (lista) => `${MESES[+lista[0].slice(5) - 1]} a ${MESES[+lista.at(-1).slice(5) - 1]}`;
@@ -16,7 +16,7 @@ function leituras(p, parecidos) {
   });
   const n = (id, nome, valor, grupo, extra) => ({ id, nome, tipo: 'numero', casas: 0, valor, grupo, ...extra }), SE = 'Se a chuva vier como prevista';
   return tabela({
-    nome: `ENA de ${quando}, três leituras`, semOrdem: true, linhas,
+    nome: `ENA de ${quando}, três leituras`, semOrdem: true, linhas, ref: ['ena.subsistema', ...conjuntos],
     nota: 'ENA em % da MLT; chuva em % da média. O erro típico supõe a chuva já conhecida; o da previsão se soma. Não é a previsão do ONS. Fonte: ONS, CHIRPS v3, NOAA e Copernicus; cálculo da central.',
     colunas: [
       { id: 'd', nome: 'Subsistema', tipo: 'texto', valor: (l) => CURTOS[l.d], ver: (l) => h('span', { title: NOMES[l.d] }, CURTOS[l.d]) },
@@ -35,7 +35,7 @@ function porBacia(p, conjunto, medida) {
   const total = (b, j) => (j < divisa ? b.observado[j] : b.previsto[conjunto][j] == null ? null : Math.max(0, b.normal[j] + b.previsto[conjunto][j]));
   return matriz({
     titulo: `Chuva por bacia, ${pct ? 'em % da média' : 'diferença para a média em mm'}: observada e prevista ${conjunto === 'nmme' ? 'pelo NMME' : 'pelos modelos europeus'}`,
-    sub: `Média na área de cada bacia, contra 1991 a 2020${conjunto === 'europeus' ? ' no observado e 1993 a 2016 no previsto' : ''}. Rodada de ${mesAno(p.rodadas[conjunto])}, média do conjunto.`, linhas: p.bacias.map(comSubsistema), colunas: colunas.slice(0, fim), divisa, alt: 24, casas: 0, nomeLinhas: 'Bacia',
+    sub: `Média na área de cada bacia, contra 1991 a 2020${conjunto === 'europeus' ? ' no observado e 1993 a 2016 no previsto' : ''}. Rodada de ${mesAno(p.rodadas[conjunto])}, média do conjunto.`, linhas: p.bacias.map(comSubsistema), ref: [conjunto, 'chuva.bacia'], colunas: colunas.slice(0, fim), divisa, alt: 24, casas: 0, nomeLinhas: 'Bacia',
     classes: (pct ? CHUVA_PCT : CHUVA_MM).itens, fonte: `CHIRPS v3 (observada), ${FONTE_PREVISAO}; contornos do IBGE; cálculo da central`,
     nota: `${novos.length ? `A chuva de ${novos.map(mesAno).join(' e de ')} ainda é a preliminar do CHIRPS. ` : ''}${pct ? `Em mês com média abaixo de ${p.seca} mm a % diz pouco e fica sem cor. ` : ''}Média de conjunto suaviza extremos: ela mostra a direção, não a chuva que vai cair.${conjunto === 'europeus' ? ` ${COPERNICUS}` : ''}`,
     tituloCelula: (i, j) => `${p.bacias[i].nome}, ${mesAno(p.eixo[j])}${j >= divisa ? ', previsão' : preliminar(j) ? ', preliminar' : ''}`,
@@ -55,7 +55,7 @@ function mudanca(p) {
   if (!quais.length) return null;
   const n = (id, nome, valor, grupo, extra) => ({ id, nome, tipo: 'numero', casas: 0, valor, grupo, ...extra });
   return secao('O que mudou na previsão', `Chuva de ${curto(p.trimestre)}, em % da média, contra a rodada anterior.`, tabela({
-    nome: 'Mudança na chuva prevista', semOrdem: true, linhas: p.bacias, nota: `Fonte: ${FONTE_PREVISAO}.`,
+    nome: 'Mudança na chuva prevista', semOrdem: true, ref: quais, linhas: p.bacias, nota: `Fonte: ${FONTE_PREVISAO}.`,
     colunas: [{ id: 'nome', nome: 'Bacia', tipo: 'texto', valor: comSubsistema }, ...quais.flatMap((c) => {
       const g = CONJUNTOS[c].nome;
       return [n(`a${c}`, mesAno(p.rodadas_antes[c]), (b) => b.trimestre_antes[c], g), n(`b${c}`, mesAno(p.rodadas[c]), (b) => b.trimestre[c], g),
@@ -77,7 +77,7 @@ async function painelDeMapas(p) {
       titulo: periodo === 'obs' ? 'Chuva observada: diferença para a média' : `Chuva prevista ${conjunto === 'nmme' ? 'pelo NMME' : 'pelos modelos europeus'}: diferença para a média`, sub: `Em mm no mês, contra ${conjunto === 'europeus' && periodo !== 'obs' ? '1993 a 2016' : '1991 a 2020'}. Linha forte: bacias; linha fina: estados.`,
       cores: CHUVA_MM, area: AMERICA, contornos, bacias: true, unidade: 'mm no mês', casas: 0, medida: 'Diferença', colunas: 3, campo: campos[k],
       itens: meses.map((m) => ({ titulo: `${MESES_LONGOS[m % 12]} de ${Math.floor(m / 12)}${periodo === 'obs' && p.preliminares.includes(textoDe(m)) ? ', preliminar' : ''}`, valores: media(campos[k], [m], diasDe) })),
-      fonte: periodo === 'obs' ? 'CHIRPS v3 em células de 0,5°; contornos do IBGE; cálculo da central' : `${conjunto === 'nmme' ? 'NOAA, NMME' : 'Copernicus, C3S'} em grade de 2°, pelo monitor de teleconexões; contornos do IBGE`,
+      ref: periodo === 'obs' ? 'chuva.bacia' : conjunto, fonte: periodo === 'obs' ? 'CHIRPS v3 em células de 0,5°; contornos do IBGE; cálculo da central' : `${conjunto === 'nmme' ? 'NOAA, NMME' : 'Copernicus, C3S'} em grade de 2°, pelo monitor de teleconexões; contornos do IBGE`,
       nota: conjunto === 'europeus' && periodo !== 'obs' ? COPERNICUS : null,
     });
   });
@@ -87,13 +87,15 @@ async function painelDeMapas(p) {
     segmentos({ rotulo: 'Previsão', valor: conjunto, opcoes: [['nmme', 'NMME'], ['europeus', 'Europeus']].filter(([c]) => campos[c]), aoMudar: (v) => { conjunto = v; desenhar(); } })), alvo);
 }
 
-export default async function chuva() {
+const TITULO = 'Chuva nos próximos meses';
+export default async function chuvaMeses() {
   const p = await previsao();
-  if (!p) return aviso('atencao', h('strong', {}, 'Ainda sem previsões. '), 'Elas vêm do monitor de teleconexões. Atualize a central para baixar.');
+  if (!p) return [cabeca(TITULO), aviso('atencao', h('strong', {}, 'Ainda sem previsões. '), 'Elas vêm do monitor de teleconexões. Atualize a central para baixar.')];
   let conjunto = 'nmme', medida = 'pct';
   const alvo = h('div'), desenhar = () => trocar(alvo, async () => porBacia(p, conjunto, medida));
   const [parecidos, painel] = await Promise.all([dados('similares/hidrologia-e-clima').catch(() => null), painelDeMapas(p), desenhar()]), quando = curto(p.trimestre);
   return [
+    cabeca(TITULO, 'Para onde apontam os modelos sazonais, que saem uma vez por mês, e a ENA que combina com essa chuva.', ['nmme', 'europeus', 'chuva.bacia']),
     fatos(p.fatos.filter((f) => f.tema !== 'Previsão')),
     Object.keys(p.ena).length ? [h('h2', { style: { margin: '0 0 8px' } }, `ENA de ${quando}: três leituras`), leituras(p, parecidos), h('p', { class: 'fino', style: { 'margin-top': '8px' } }, `Só com a mediana da história, o erro típico seria de ${num(p.ena.SE?.erro_mediana)} pontos em SE/CO e ${num(p.ena.S?.erro_mediana)} no Sul. Leituras distantes entre si indicam mais incerteza. `, h('a', { href: '#similares' }, 'Ver os anos parecidos e a chuva que cada um teve'))] : null,
     secao('Chuva por bacia', null, h('div', { class: 'filtros', style: { margin: '8px 0 12px' } },

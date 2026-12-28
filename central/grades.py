@@ -3,7 +3,7 @@
 Ficam em bruto/monitor/atual.zip como o monitor os serve: metadados em JSON e matrizes int8 em base64 (valor = inteiro × q; -128 é
 falta). Um arquivo só, para a troca valer para todos de uma vez: metadados de um dia com a matriz de outro dariam meses errados.
 Mar observado: ERSST v5. Previsão: NMME e modelos europeus do Copernicus, 2°.
-Tudo é diferença para a média de 1991–2020, menos a chuva dos europeus, que o monitor entrega contra 1993–2016.
+Tudo é diferença para a média de 1991–2020, menos a chuva e a temperatura do ar dos europeus, que o monitor entrega contra 1993–2016.
 """
 from __future__ import annotations
 
@@ -238,6 +238,12 @@ def para_diaria(v: np.ndarray, grade: tuple) -> np.ndarray:
     soma, area = (np.einsum("ab,cb->ac", np.einsum("ab,bc->ac", linhas, x), colunas) for x in (np.where(tem, v, 0), tem.astype(float)))
     with np.errstate(invalid="ignore", divide="ignore"):
         return np.where(area >= 0.5 * DIARIA[1] * DIARIA[4], soma / area, np.nan).ravel()
+
+
+def nas_cidades(c: Campo, onde: list[tuple[float, float]]) -> np.ndarray:
+    """[mês, cidade]: a célula mais próxima de cada (latitude, longitude)."""
+    quais = [int(np.argmin((c.lat - lat) ** 2 + (((c.lon - lon + 180) % 360 - 180) * np.cos(np.radians(lat))) ** 2)) for lat, lon in onde]
+    return c.v[:, quais]
 
 
 def media_bacias(campos: np.ndarray) -> np.ndarray:

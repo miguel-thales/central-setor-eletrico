@@ -74,6 +74,8 @@ POLITICAS = {
     "unifei": Politica(paralelo=2, intervalo=0.5),
     "gefs": Politica(paralelo=3, intervalo=0.05),
     "ecmwf": Politica(paralelo=1, intervalo=0.2),
+    "ecmwf_nuvem": Politica(paralelo=10, intervalo=0),  # o espelho do Google, só no robô do site: milhares de pedaços pequenos
+    "metar": Politica(paralelo=1, intervalo=1),
     "cpc": Politica(paralelo=2, intervalo=0.3),
     "chirps": Politica(paralelo=3, intervalo=0.2),
 }

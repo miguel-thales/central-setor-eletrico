@@ -5,6 +5,8 @@ import { porAnoGrafico } from '../partes.js';
 
 const FIXAS = { SIN: 'var(--tinta)', SE: 'var(--c1)', S: 'var(--c2)', NE: 'var(--c3)', N: 'var(--c4)' };
 const SLOTS = Array.from({ length: 8 }, (_, i) => `var(--c${i + 1})`);
+// Série que junta previsões: a referência é a rodada de cada modelo.
+const RODADAS = { 'temperatura.prevista': ['temperatura.ecmwf', 'temperatura.gefs'], 'chuva.prevista': ['nmme', 'europeus'], 'clima.nino_previsto': ['nmme', 'europeus'] };
 const FREQ = { D: 'diária', S: 'semanal', M: 'mensal', H: 'horária', T: 'a cada 30 minutos' };
 
 /** Resume em semana operativa, mês ou ano. ENA em % sai da razão das somas, nunca da média de percentuais. */
@@ -63,7 +65,7 @@ export default async function series(params) {
       const prontos = ds.map((d) => (anual ? d : agrupar(meta, d, e.agrupa)));
       const fonte = `${nomeFonte()}, ${meta.nome}`;
       if (anual) {
-        return e.dims.flatMap((dim, k) => e.campos.map((c) => { const f = meta.campos[c]; return porAnoGrafico({ d: prontos[k], campo: c, titulo: () => `${f.nome}, ${nomeDim(dim)}: ano contra ano`, sub: f.unidade, unidade: f.unidade, casas: f.casas, cor: 'var(--agua)', fonte, zero: false }); }));
+        return e.dims.flatMap((dim, k) => e.campos.map((c) => { const f = meta.campos[c]; return porAnoGrafico({ d: prontos[k], ref: RODADAS[meta.id] || meta.id, campo: c, titulo: () => `${f.nome}, ${nomeDim(dim)}: ano contra ano`, sub: f.unidade, unidade: f.unidade, casas: f.casas, cor: 'var(--agua)', fonte, zero: false }); }));
       }
       const formatoX = (t) => (e.agrupa === 'ano' ? String(new Date(t).getUTCFullYear()) : e.agrupa === 'mes' || (!e.agrupa && meta.frequencia === 'M') ? mes(t) : e.agrupa === 'semana' ? `Semana até ${data(t)}` : fina() && !e.agrupa ? `${data(t)} ${new Date(t).toISOString().slice(11, 16)}` : data(t));
       // Um painel por unidade: nunca dois eixos no mesmo gráfico.
@@ -77,7 +79,7 @@ export default async function series(params) {
           nome: varios && cs.length > 1 ? `${nomeDim(dim)}: ${meta.campos[c].nome}` : varios ? nomeDim(dim) : meta.campos[c].nome,
           v: datas.map((x) => { const j = onde[k].get(x); return j == null ? null : prontos[k].campos[c][j]; }), cor: varios && cs.length === 1 ? cor(dim, i) : SLOTS[i], rotulo: combos.length <= 4,
         }));
-        const g = grafico({ titulo: varios || cs.length > 1 ? `${meta.nome} (${u})` : `${meta.campos[cs[0]].nome}, ${nomeDim(e.dims[0])}`, sub: `${u}${e.agrupa ? { semana: ', por semana operativa (sábado a sexta)', mes: ', por mês', ano: ', por ano' }[e.agrupa] : `, ${FREQ[meta.frequencia]}`}`,
+        const g = grafico({ ref: RODADAS[meta.id] || meta.id, titulo: varios || cs.length > 1 ? `${meta.nome} (${u})` : `${meta.campos[cs[0]].nome}, ${nomeDim(e.dims[0])}`, sub: `${u}${e.agrupa ? { semana: ', por semana operativa (sábado a sexta)', mes: ', por mês', ano: ', por ano' }[e.agrupa] : `, ${FREQ[meta.frequencia]}`}`,
           unidade: u, casas: meta.campos[cs[0]].casas, altura: 340, x: datas.map(ms), formatoX, series: ss, fonte, nome: `${meta.id} ${e.dims.join(' ')} ${e.agrupa}` });
         g.classList.add('largo');
         return g;

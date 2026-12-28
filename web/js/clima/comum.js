@@ -1,4 +1,4 @@
-// O que as partes da página Clima usam em comum.
+// O que as páginas de previsão e de clima usam em comum.
 import { h, dados, MESES, NOMES, CURTOS, ErroDados } from '../nucleo.js';
 
 export const NMME = { nome: 'NMME', cor: 'var(--c7)' }, EUROPEUS = { nome: 'Média dos europeus', cor: 'var(--c5)' };

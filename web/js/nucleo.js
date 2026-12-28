@@ -57,12 +57,43 @@ export const quando = (x) => (x ? `${dia(x)} às ${x.slice(11, 16)}` : 'nunca');
 export const sem_acento = (t) => t.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 export const fatia = (t) => sem_acento(t).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 const MENORES = new Set(['de', 'da', 'do', 'das', 'dos', 'e', 'em']);
+// Palavras que chegam sem acento, e siglas que não viram nome próprio.
+const ESCRITA = Object.fromEntries(('Aimorés Amapá Antônio Apiacás Apolônio Araucária Aripuanã Azulão Baturité Caçu Caldeirão Camaçari Cecília Chapecó Colíder Colômbia Comemoração Corumbá Cubatão Cuiabá Curuá Goiânia Guaporé Ibirité Igarapé '
+  + 'Iguaçu Ijuí Irapé Itajaí Itaúba Jacuí Jerônimo João José Jupiá Macaé Macaíba Maracanaú Maranhão Mauá Médici Osório Paraguaçu Paraíba Paraná Paranaíba Parnaíba Pecém Pilão Povoação São Sepé Seropédica Simplício '
+  + 'Termoceará Tietê Três Tucuruí Uatumã Venécia Vigário Xingó II III IV VI UTE GNA BBF CSA ERB').split(' ').map((p) => [sem_acento(p), p]));
 // Nomes do ONS vêm em maiúsculas: "SERRA DA MESA" vira "Serra da Mesa".
 export const titulo = (t) => (t && t === t.toUpperCase() && t.length > 3
-  ? t.toLowerCase().replace(/[\p{L}\d]+/gu, (p, i) => (i && MENORES.has(p) ? p : p[0].toUpperCase() + p.slice(1))) : t);
+  ? t.toLowerCase().replace(/[\p{L}\d]+/gu, (p, i) => (i && MENORES.has(p) ? p : ESCRITA[p] || p[0].toUpperCase() + p.slice(1))) : t);
 export const NOMES = { SIN: 'SIN', SE: 'Sudeste/Centro-Oeste', S: 'Sul', NE: 'Nordeste', N: 'Norte' };
 export const CURTOS = { SIN: 'SIN', SE: 'SE/CO', S: 'S', NE: 'NE', N: 'N' };
 export const SUBS = ['SE', 'S', 'NE', 'N'];
+
+// ---------------------------------------------------------------- referência de data e hora
+
+let refs = {};
+/** As referências vêm prontas do servidor (central/referencias.py); a página só diz a chave de cada produto. */
+export async function carregarRefs() { refs = await dados('referencias').catch(() => ({})); }
+const lidoEm = (x) => `${data(x)} às ${x.slice(11, 13)}h${x.slice(14, 16)}`;
+const ateQuando = (x) => (x.length === 7 ? mes(`${x}-01`) : x.length > 10 && x.slice(11, 16) !== '23:00' && x.slice(11, 16) !== '23:30' ? `${data(x)} ${x.slice(11, 13)}h${x.slice(14, 16)}` : data(x));
+/** [nome, texto, explicação] de uma chave ou de um objeto { nome, rodada, ate, lido }. */
+function referencia(chave) {
+  const r = typeof chave === 'string' ? refs[chave] : chave;
+  if (!r) return null;
+  const lido = r.lido ? `lido em ${lidoEm(r.lido)}` : null;
+  if (r.rodada?.length === 10) return [r.nome, `rodada ${data(r.rodada)}`, `Rodada de ${data(r.rodada)}; a fonte não informa a hora${lido ? `; ${lido}` : ''}.`];
+  if (r.rodada?.length > 7) {
+    const t = ms(r.rodada), h2 = r.rodada.slice(11, 13), aqui = t - 3 * 36e5;
+    return [r.nome, `rodada ${data(r.rodada)} ${h2}Z`, `Rodada das ${h2}Z de ${data(r.rodada)}, ${hora(aqui).slice(0, 2)}h de ${dia(aqui)} em Brasília${lido ? `; ${lido}` : ''}.`];
+  }
+  if (r.rodada) return [r.nome, `rodada ${mes(`${r.rodada}-01`)}${r.lido ? `, lida em ${lidoEm(r.lido)}` : ''}`, `Rodada mensal de ${mes(`${r.rodada}-01`)}${lido ? `; ${lido}` : ''}.`];
+  return [r.nome, [r.ate && `até ${ateQuando(r.ate)}`, lido].filter(Boolean).join(', '), `${r.nome}: ${[r.ate && `dado até ${ateQuando(r.ate)}`, lido].filter(Boolean).join('; ')}.`];
+}
+const relogio = () => s('svg', { viewBox: '0 0 14 14', 'aria-hidden': 'true' }, s('circle', { cx: 7, cy: 7, r: 5.6 }), s('path', { d: 'M7 4v3.2l2.2 1.3' }));
+const semRepetir = (chaves) => [...new Map([chaves].flat().filter(Boolean).map(referencia).filter(Boolean).map((r) => [r[0] + r[1], r])).values()];
+/** Etiquetas de data e hora de um produto. `chaves`: uma, ou uma lista. */
+export const carimbo = (chaves) => semRepetir(chaves).map(([nome, texto, tudo]) => h('span', { class: 'ref', title: tudo }, relogio(), h('span', {}, h('b', {}, nome), ` ${texto}`)));
+/** O mesmo em texto corrido, para a nota do Excel. */
+export const carimboTexto = (chaves) => semRepetir(chaves).map((r) => r[2]).join(' ');
 
 // ---------------------------------------------------------------- dados
 
@@ -186,9 +217,12 @@ export function icone(tipo) {
     s('path', { d, stroke: '#fff', 'stroke-width': 1.6, fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }));
 }
 export const aviso = (tipo, ...conteudo) => h('div', { class: 'aviso' }, icone(tipo), h('div', {}, conteudo));
-export const cabeca = (nome, ...sub) => h('div', { class: 'cabeca' }, h('h1', {}, nome), sub.length ? h('p', {}, sub) : null);
+/** Título da página, para que serve e as referências do que ela mostra. */
+export const cabeca = (nome, sub, chaves) => { const r = carimbo(chaves || []); return h('div', { class: 'cabeca' }, h('h1', {}, nome), sub ? h('p', { class: 'sub' }, sub) : null, r.length ? h('div', { class: 'refs' }, r) : null); };
 export const secao = (nome, sub, ...filhos) => h('section', { class: 'secao' }, h('h2', {}, nome), sub ? h('p', { class: 'fino' }, sub) : null, filhos);
 export const quadro = (nome, sub, ...filhos) => h('section', { class: 'quadro' }, h('div', { class: 'cab' }, h('h2', {}, nome), sub ? h('p', { class: 'fino' }, sub) : null), filhos);
+/** Pé de um quadro: referência de data e hora, fonte e, se houver, botões. */
+export const pe = (chaves, fonte, ...resto) => { const r = carimbo(chaves || []); return r.length || fonte || resto.flat().some(Boolean) ? h('div', { class: 'pe' }, r, fonte ? h('span', { class: 'fonte' }, fonte) : null, resto) : null; };
 
 /** Troca o conteúdo mantendo o anterior esmaecido enquanto o novo carrega. */
 export async function trocar(alvo, produzir) {
@@ -213,7 +247,7 @@ export const nivel = (pct, casas = 1) => h('span', { class: 'nivel' },
  * colunas: { id, nome, tipo: 'texto'|'numero'|'data', casas, sinal, ver(linha), valor(linha), grupo }
  * ordem: { id, desc }. Clique no título ordena.
  */
-export function tabela({ colunas, linhas, ordem, max = 400, altura, aoClicar, escolhida, vazio = 'Nenhuma linha.', fixa = true, nome, nota, semOrdem, densa }) {
+export function tabela({ colunas, linhas, ordem, max = 400, altura, aoClicar, escolhida, vazio = 'Nenhuma linha.', fixa = true, nome, nota, semOrdem, densa, ref }) {
   const valor = (c, l) => (c.valor ? c.valor(l) : l[c.id]);
   const mostrar = (c, l) => {
     if (c.ver) return c.ver(l);
@@ -275,7 +309,7 @@ export function tabela({ colunas, linhas, ordem, max = 400, altura, aoClicar, es
     grupos.some((g) => g.nome) ? h('tr', { class: 'grupos' }, grupos.map((g) => h(g.nome ? 'th' : 'td', { colspan: g.n, scope: g.nome ? 'colgroup' : null, class: g.nome ? 'inicio-grupo' : null }, g.nome))) : null,
     titulos), corpo);
   preencher();
-  const pe = nome && solta ? h('div', { class: 'pe' }, h('span', { class: 'fonte' }, nota), botoesExportar(nome,
-    () => [colunas.map((c) => [c.grupo ? `${c.grupo}: ${c.nome}` : c.nome, c.tipo || 'texto']), ordenadas().map((l) => colunas.map((c) => valor(c, l) ?? null))], nota)) : nota ? h('p', { class: 'pe' }, nota) : null;
-  return h('div', {}, h('div', { class: 'rolagem', style: altura ? { 'max-height': altura } : null, tabindex: '0', role: 'region', 'aria-label': nome || 'Tabela' }, tab), resto, pe);
+  const rodape = pe(ref, nota, nome ? botoesExportar(nome,
+    () => [colunas.map((c) => [c.grupo ? `${c.grupo}: ${c.nome}` : c.nome, c.tipo || 'texto']), ordenadas().map((l) => colunas.map((c) => valor(c, l) ?? null))], [nota, carimboTexto(ref || [])].filter(Boolean).join(' ')) : null);
+  return h('div', {}, h('div', { class: 'rolagem', style: altura ? { 'max-height': altura } : null, tabindex: '0', role: 'region', 'aria-label': nome || 'Tabela' }, tab), resto, rodape);
 }

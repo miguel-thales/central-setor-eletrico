@@ -1,4 +1,4 @@
-"""Servidor falso das previsões de chuva e da chuva observada, com arquivos nos formatos de verdade, e um histórico mensal de mentira."""
+"""Servidor falso das previsões de chuva e temperatura e da chuva observada, com arquivos nos formatos de verdade, e um histórico mensal de mentira."""
 import io
 import json
 import tarfile
@@ -31,6 +31,30 @@ def grib(mm, unidade: str, rodada: date, de: int, ate: int) -> bytes:
     }.items():
         e.codes_set(h, k, v)
     e.codes_set_values(h, (np.broadcast_to(np.asarray(mm, float), (nlat, nlon)) * (0.001 if unidade == "m" else 1)).ravel())
+    dado = e.codes_get_message(h)
+    e.codes_release(h)
+    return dado
+
+
+# nome no índice do ECMWF -> (paramId, estatística)
+EXTREMOS = {"mx2t3": (228026, "max"), "mn2t3": (228027, "min"), "mx2t6": (121, "max"), "mn2t6": (122, "min")}
+
+
+def grib_temperatura(celsius, nome: str, rodada: date, de: int, ate: int) -> bytes:
+    """Máxima ou mínima a 2 m do período, em kelvin, como GEFS e ECMWF publicam."""
+    import eccodes as e
+
+    lat0, dlat, nlat, lon0, dlon, nlon = GRADE
+    h = e.codes_grib_new_from_samples("regular_ll_sfc_grib2")
+    param, conta = EXTREMOS[nome]
+    for k, v in {
+        "centre": 98, "Ni": nlon, "Nj": nlat, "latitudeOfFirstGridPointInDegrees": lat0, "longitudeOfFirstGridPointInDegrees": lon0,
+        "latitudeOfLastGridPointInDegrees": lat0 + dlat * (nlat - 1), "longitudeOfLastGridPointInDegrees": lon0 + dlon * (nlon - 1), "iDirectionIncrementInDegrees": dlon,
+        "jDirectionIncrementInDegrees": -dlat, "dataDate": int(f"{rodada:%Y%m%d}"), "dataTime": 0, "productDefinitionTemplateNumber": 8, "stepUnits": 1,
+        "stepType": conta, "startStep": de, "endStep": ate, "paramId": param, "packingType": "grid_simple", "bitsPerValue": 16,
+    }.items():
+        e.codes_set(h, k, v)
+    e.codes_set_values(h, (np.broadcast_to(np.asarray(celsius, float), (nlat, nlon)) + 273.15).ravel())
     dado = e.codes_get_message(h)
     e.codes_release(h)
     return dado
@@ -76,7 +100,7 @@ class Nuvem:
         monkeypatch.setattr(chuva, "_hoje", lambda: hoje)
         monkeypatch.setattr(chuva, "_LATINA", (34.75, -0.5, 190, 240.25, 0.5, 172))  # dez vezes mais grossas, para o teste andar
         monkeypatch.setattr(chuva, "_MUNDO", (59.75, -0.5, 240, -179.75, 0.5, 720))
-        for fonte in ("gefs", "ecmwf", "cpc", "chirps"):  # sem espera entre chamadas nem novas tentativas
+        for fonte in ("gefs", "ecmwf", "ecmwf_nuvem", "monitor", "cpc", "chirps"):  # sem espera entre chamadas nem novas tentativas
             monkeypatch.setitem(rede.POLITICAS, fonte, replace(rede.POLITICAS[fonte], intervalo=0, tentativas=1))
         return self
 
@@ -119,6 +143,26 @@ class Nuvem:
                 campo = grib(mm(hora, n), "m", rodada, 0, hora)
                 linhas += [{"param": "2t", "number": str(n), "_offset": 0, "_length": 9}, {"param": "tp", "number": str(n), "_offset": len(dado), "_length": len(campo)}]
                 dado += campo
+            self.arquivos[f"{nome}.grib2"], self.arquivos[f"{nome}.index"] = dado, "\n".join(map(json.dumps, linhas)).encode()
+
+    def gefs_temperatura(self, rodada: date, maxima, minima, dias: int = 15):
+        """maxima(hora) e minima(hora), em °C: os extremos das 6 horas que terminam nela."""
+        for hora in range(6, 24 * dias + 1, 6):
+            mx, mn = grib_temperatura(maxima(hora), "mx2t6", rodada, hora - 6, hora), grib_temperatura(minima(hora), "mn2t6", rodada, hora - 6, hora)
+            base, d = f"{chuva.GEFS}/gefs.{rodada:%Y%m%d}/00/atmos/pgrb2ap5/geavg.t00z.pgrb2a.0p50.f{hora:03d}", f"d={rodada:%Y%m%d}00"
+            self.arquivos[base] = mx + mn + mx
+            self.arquivos[f"{base}.idx"] = (f"1:0:{d}:TMAX:2 m above ground:{hora - 6}-{hora} hour max fcst:ens mean\n2:{len(mx)}:{d}:TMIN:2 m above ground:{hora - 6}-{hora} hour min fcst:ens mean\n"
+                                            f"3:{len(mx) + len(mn)}:{d}:RH:2 m above ground:{hora} hour fcst:ens mean\n").encode()
+
+    def ecmwf_temperatura(self, rodada: date, janelas, valor, cenarios: int = 50):
+        """janelas: [(hora final, nome)]; valor(hora, nome, cenário), em °C."""
+        for hora in {h for h, _ in janelas}:
+            nome, dado, linhas = f"{chuva.ECMWF[0]}/{rodada:%Y%m%d}/00z/ifs/0p25/enfo/{rodada:%Y%m%d}000000-{hora}h-enfo-ef", b"", []
+            for v in (v for h, v in janelas if h == hora):
+                for n in range(1, cenarios + 1):
+                    campo = grib_temperatura(valor(hora, v, n), v, rodada, hora - int(v[-1]), hora)
+                    linhas.append({"param": v, "number": str(n), "_offset": len(dado), "_length": len(campo)})
+                    dado += campo
             self.arquivos[f"{nome}.grib2"], self.arquivos[f"{nome}.index"] = dado, "\n".join(map(json.dumps, linhas)).encode()
 
     def chirps(self, mes: str, mm: float, preliminar: bool = False):

@@ -1,8 +1,8 @@
-// Clima, Relação com a ENA: matriz de índices por mês, mapa de correlação e o que veio depois de cada episódio.
-import { h, dados, num, sinal, MESES, NOMES, CURTOS, SUBS, segmentos, seletor, tabela, trocar, secao, ErroDados } from '../nucleo.js';
+// Clima e ENA: matriz de índices por mês, mapa de correlação e o que veio depois de cada episódio.
+import { h, dados, num, sinal, MESES, NOMES, CURTOS, SUBS, segmentos, seletor, cabeca, tabela, trocar, gravar, secao, ErroDados } from '../nucleo.js';
 import { matriz } from '../graficos.js';
 import { mapa, campoDe, correlacao, AMERICA, OCEANOS } from '../mapas.js';
-import { FONTE_CHUVA, de, episodio, fatos, mesAno, notas } from './comum.js';
+import { FONTE_CHUVA, de, episodio, fatos, mesAno, notas } from '../clima/comum.js';
 
 const LOCAIS = ['SIN', ...SUBS];
 // Cor forte só para o que resiste ao controle de falsas descobertas; clara para o que passa sozinho do limite de 5%.
@@ -16,7 +16,7 @@ const trimestre = (m) => `${MESES[m % 12]} a ${MESES[(m + 2) % 12]}`; // m: prim
 function quadro(rel, dim, todos) {
   const quais = rel.linhas.map((_, i) => i).filter((i) => todos || !i || rel.dims[dim][i].some((c) => c?.firme)), k = rel.contagem;
   return matriz({
-    titulo: `Índices e a ENA ${de(dim)} nos três meses seguintes`, fonte: 'NOAA, UNIFEI, monitor de teleconexões e ONS; cálculo da central', nomeLinhas: 'Índice', linhas: quais.map((i) => rel.linhas[i].nome), colunas: MESES, casas: 2, classes: CLASSES, destaque: rel.mes - 1, alt: 20,
+    titulo: `Índices e a ENA ${de(dim)} nos três meses seguintes`, ref: ['ena.longa', 'clima.roni'], fonte: 'NOAA, UNIFEI, monitor de teleconexões e ONS; cálculo da central', nomeLinhas: 'Índice', linhas: quais.map((i) => rel.linhas[i].nome), colunas: MESES, casas: 2, classes: CLASSES, destaque: rel.mes - 1, alt: 20,
     sub: `Correlação entre anos, de ${rel.desde} em diante, sem a tendência. A coluna é o mês em que se olha, com o que costuma estar publicado no fim dele; o contorno marca o mês atual.`,
     nota: `Nos cinco locais, ${num(k.passam)} das ${num(k.celulas)} células dos índices passam sozinhas do limite de 5%; por acaso passariam umas ${num(k.celulas * 0.05)}. As ${num(k.firmes)} firmes resistem ao controle feito com todas de uma vez, em que se aceita até ${num(100 * rel.falsas)}% de falsas.`,
     tituloCelula: (i, j) => `${rel.linhas[quais[i]].nome}: de ${MESES[j]} para ${trimestre(j + 1)}`,
@@ -52,7 +52,7 @@ async function correlacoes(rel, inicial) {
       titulo: `${nome(alvoSerie)} de ${trimestre(primeiro)} e ${doMar ? 'a temperatura do mar' : 'a chuva'} de ${mapaDe}${antes ? `, ${3 * antes} meses antes` : ''}`,
       sub: `Correlação entre anos, em ${c.anos} anos, sem a tendência. Cor só além do limite de 5% (±${num(lim, 2)}).`, campo, valores: c.r, casas: 2, medida: 'Correlação',
       cores: { itens: [{ nome: '−0,50 ou menos', cor: 'var(--div-neg3)' }, { nome: 'negativa', cor: 'var(--div-neg1)' }, { nome: 'dentro do acaso', cor: 'var(--div-0)' }, { nome: 'positiva', cor: 'var(--div-pos1)' }, { nome: '+0,50 ou mais', cor: 'var(--div-pos3)' }] },
-      classe: (v) => (Math.abs(v) <= lim ? 2 : v <= -0.5 ? 0 : v < 0 ? 1 : v < 0.5 ? 3 : 4), area: doMar ? OCEANOS : AMERICA, contornos, bacias: !doMar, unidade: 'de correlação',
+      classe: (v) => (Math.abs(v) <= lim ? 2 : v <= -0.5 ? 0 : v < 0 ? 1 : v < 0.5 ? 3 : 4), area: doMar ? OCEANOS : AMERICA, contornos, bacias: !doMar, unidade: 'de correlação', ref: [NOMES[alvoSerie] ? 'ena.longa' : 'clima.roni', doMar ? 'mar' : 'chuva.bacia'],
       nota: `${num((100 * passam) / peso)}% da área passa do limite. Por acaso passariam 5%, em manchas, porque células vizinhas repetem o mesmo sinal: mancha pequena e isolada não diz nada.`,
       fonte: `${doMar ? 'NOAA, ERSST v5, pelo monitor de teleconexões' : `${FONTE_CHUVA}; contornos do IBGE`}; ${NOMES[alvoSerie] ? 'ENA do ONS' : 'índices das fontes do quadro'}; cálculo da central`,
     });
@@ -71,7 +71,7 @@ function episodios(ep) {
   const atual = ep.linhas.find((l) => l.ano === ep.atual), outros = ep.linhas.filter((l) => l !== atual && l.depois.SE != null).sort((a, b) => Math.abs(b.pico) - Math.abs(a.pico));
   const grupo = (k, nome) => LOCAIS.map((d) => ({ id: k + d, nome: CURTOS[d], tipo: 'numero', grupo: nome, valor: (l) => l[k][d] }));
   return tabela({
-    nome: `Episódios de ${ep.tipo}`, semOrdem: true, densa: true, escolhida: (l) => l === atual, nota: 'ENA em % da MLT. Fonte: NOAA e ONS; até 1999, ENA estimada pela central com a vazão natural do ONS.',
+    nome: `Episódios de ${ep.tipo}`, semOrdem: true, densa: true, ref: ['ena.longa', 'clima.roni'], escolhida: (l) => l === atual, nota: 'ENA em % da MLT. Fonte: NOAA e ONS; até 1999, ENA estimada pela central com a vazão natural do ONS.',
     linhas: [atual, ...outros, { resumo: `Mediana dos ${outros.length} anteriores`, ...ep.mediana }, { resumo: 'Mediana de todos os anos', ...ep.todos }],
     colunas: [
       { id: 'ano', nome: 'Episódio', tipo: 'texto', valor: (l) => l.resumo || episodio(l.ano), ver: (l) => (l.resumo ? h('strong', {}, l.resumo) : episodio(l.ano)) },
@@ -81,15 +81,16 @@ function episodios(ep) {
   });
 }
 
-export default async function relacao(params, guardar) {
+export default async function climaEna(params) {
   const r = await dados('clima'), ep = r.episodios;
   let dim = NOMES[params.sub] ? params.sub : 'SE', todos = false;
   const alvo = h('div'), desenhar = () => trocar(alvo, async () => quadro(r.relacoes, dim, todos));
   const [mapaDe] = await Promise.all([correlacoes(r.relacoes, dim).catch((e) => { if (e instanceof ErroDados && e.status === 404) return null; throw e; }), desenhar()]);
   return [
+    cabeca('Clima e ENA', 'O que cada índice costuma dizer sobre a ENA dos três meses seguintes.', ['ena.longa', 'clima.roni', 'mar']),
     fatos(r.fatos.filter((f) => ['Relação', 'Episódios'].includes(f.tema))),
     h('div', { class: 'filtros', style: { margin: '0 0 12px' } },
-      segmentos({ rotulo: 'Subsistema', valor: dim, opcoes: LOCAIS.map((q) => [q, CURTOS[q]]), aoMudar: (v) => { dim = v; guardar({ sub: v }); desenhar(); } }),
+      segmentos({ rotulo: 'Subsistema', valor: dim, opcoes: LOCAIS.map((q) => [q, CURTOS[q]]), aoMudar: (v) => { dim = v; gravar({ sub: v }); desenhar(); } }),
       segmentos({ rotulo: 'Índices', valor: todos, opcoes: [[false, 'Com relação firme'], [true, `Todos os ${r.relacoes.linhas.length - 1}`]], aoMudar: (v) => { todos = v; desenhar(); } })),
     alvo, h('p', { class: 'fino', style: { 'margin-top': '8px' } }, 'A primeira linha é a referência: quanto a própria ENA do mês diz sobre os três meses seguintes.'),
     mapaDe ? secao('Mapa de correlação', 'De onde vem o sinal: em que parte do oceano, ou da América do Sul, os anos altos e baixos da série se repetem.', mapaDe) : null,

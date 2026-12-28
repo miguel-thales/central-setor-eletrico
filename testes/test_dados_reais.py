@@ -47,6 +47,25 @@ def test_chuva_diaria_plausivel():
     assert sql("select data, dim from {0} where mm < 0 or mm > 150 limit 5", "chuva.observada") == []
 
 
+def test_temperatura_plausivel():
+    faixa = "dim in ('SIN', 'SE', 'S', 'NE', 'N')"
+    assert sql(f"select data, dim from {{0}} where {faixa} and not (min < media and media < max and min > 0 and max < 42) limit 5", "temperatura.medida") == []
+    # Previsto e medido na mesma escala: na virada entre um e outro, o subsistema não salta mais do que o tempo muda.
+    m = sql(f"select dim, avg(media) from {{0}} where {faixa} and data > (select max(data) from {{0}}) - 7 group by 1", "temperatura.medida")
+    p = dict(sql(f"select dim, avg(gefs_media) from {{0}} where {faixa} group by 1", "temperatura.prevista"))
+    assert len(m) == 5 and all(abs(v - p[d]) < 7 for d, v in m)
+    # O verão é mais quente do que o inverno no Sul e quase igual no Norte.
+    r = dict(sql("select dim, avg(media) filter (month(data) in (1, 2)) - avg(media) filter (month(data) in (6, 7)) from {0} group by 1", "temperatura.medida"))
+    assert r["S"] > 6 > r["SE"] > 1 and abs(r["N"]) < 2
+
+
+def test_temperatura_anda_com_a_carga():
+    """No SE/CO, dia útil mais quente tem mais carga: se os pesos ou as datas se embaralharem, isto some."""
+    r = sql("""select corr(t.media, c.mwmed) from {0} t join {1} c using (data, dim) where dim = 'SE' and dayofweek(data) between 1 and 5
+               and data > (select max(data) from {1}) - 365""", "temperatura.medida", "carga.diaria")[0][0]
+    assert r > 0.7
+
+
 def test_indices_climaticos_plausiveis():
     assert sql("select data, anomalia from {0} where abs(anomalia) > 3.5 limit 5", "clima.roni") == []
     # RONI é o ONI menos o aquecimento dos trópicos: andam juntos, e a diferença cresce com os anos.

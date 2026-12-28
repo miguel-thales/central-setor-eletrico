@@ -1,0 +1,31 @@
+id;nome;uf;subsistema;area;peso_area;carga_area;peso_uso;estacao;lat;lon;populacao;posicao
+sao-paulo;São Paulo;SP;SE;;;;;SBSP;-23,627;-46,655;11911337;1
+rio-de-janeiro;Rio de Janeiro;RJ;SE;RJ;1;6195;0,231;SBGL;-22,809;-43,244;6731133;2
+brasilia;Brasília;DF;SE;DF;1;1228;;SBBR;-15,863;-47,913;3009996;3
+fortaleza;Fortaleza;CE;NE;CE;1;2889;;SBFZ;-3,776;-38,533;2582360;4
+salvador;Salvador;BA;NE;BASE;1;4143;;SBSV;-12,911;-38,331;2559945;5
+belo-horizonte;Belo Horizonte;MG;SE;MG;1;8119;0,098;SBCF;-19,851;-43,951;2415451;6
+manaus;Manaus;AM;N;AM;1;1451;;SBEG;-3,039;-60,05;2327101;7
+curitiba;Curitiba;PR;S;PR;1;5084;;SBCT;-25,528;-49,176;1832183;8
+recife;Recife;PE;NE;ALPE;1;2933;;SBRF;-8,126;-34,924;1588983;9
+goiania;Goiânia;GO;SE;GO;1;2389;0,118;SBGO;-16,632;-49,221;1511709;10
+belem;Belém;PA;N;PA;1;3662;;SBBE;-1,379;-48,476;1396157;11
+porto-alegre;Porto Alegre;RS;S;RS;1;4630;;SBPA;-29,994;-51,171;1388791;12
+guarulhos;Guarulhos;SP;SE;SP;0,1;19036;;SBGR;-23,432;-46,47;1351284;13
+campinas;Campinas;SP;SE;SP;0,3;19036;;SBKP;-23,007;-47,135;1189761;14
+sao-luis;São Luís;MA;N;MA;1;2245;;SBSL;-2,585;-44,234;1090229;15
+maceio;Maceió;AL;NE;;;;;SBMO;-9,511;-35,792;995134;16
+campo-grande;Campo Grande;MS;SE;MS;1;946;;SBCG;-20,469;-54,673;970843;17
+sao-goncalo;São Gonçalo;RJ;SE;;;;;SBGL;-22,827;-43,054;959977;18
+teresina;Teresina;PI;NE;PI;1;841;;SBTE;-5,06;-42,823;908012;19
+joao-pessoa;João Pessoa;PB;NE;PBRN;1;1703;;SBJP;-7,148;-34,951;906093;20
+presidente-prudente;Presidente Prudente;SP;SE;SP;0,6;19036;0,1;SBDN;-22,175;-51,425;;
+ribeirao-preto;Ribeirão Preto;SP;SE;;;;0,21;SBRP;-21,134;-47,774;;
+vitoria;Vitória;ES;SE;ES;1;1980;0,244;SBVT;-20,258;-40,286;;
+cuiaba;Cuiabá;MT;SE;MT;1;1985;;SBCY;-15,653;-56,117;;
+porto-velho;Porto Velho;RO;SE;RO;1;656;;SBPV;-8,709;-63,902;;
+rio-branco;Rio Branco;AC;SE;AC;1;196;;SBRB;-9,869;-67,894;;
+florianopolis;Florianópolis;SC;S;SC;1;4134;;SBFL;-27,67;-48,547;;
+barreiras;Barreiras;BA;NE;BAOE;1;1015;;;-12,15;-45,0;;
+palmas;Palmas;TO;N;TON;1;612;;SBPJ;-10,292;-48,357;;
+macapa;Macapá;AP;N;AP;1;242;;SBMQ;0,051;-51,072;;

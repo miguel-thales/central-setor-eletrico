@@ -1,35 +1,71 @@
-// Navegação, situação das fontes no topo e atualização.
-import { h, dados, data, dia, esquecer, estatico, aviso, icone, ErroDados } from './nucleo.js';
+// Menu por temas, situação das fontes e atualização.
+import { h, s, dados, data, dia, esquecer, estatico, aviso, icone, carregarRefs, ErroDados } from './nucleo.js';
 import { esconderDica } from './graficos.js';
 
-const PAGINAS = [
-  ['mesa', 'Mesa'], ['hidrologia', 'Hidrologia'], ['carga', 'Carga e geração'], ['preco', 'Preço e térmicas'],
-  ['regulatorio', 'Regulatório'], ['clima', 'Clima'], ['similares', 'Anos parecidos'], ['series', 'Séries'], ['catalogo', 'Catálogo'], ['fontes', 'Fontes'],
+// [endereço, nome no menu, ícone]. As previsões se separam pelo horizonte: a de 15 dias sai todo dia; a de meses, uma vez por mês.
+const TEMAS = [
+  ['', [['mesa', 'Mesa', 'M3 3h7v9H3zM14 3h7v5h-7zM14 12h7v9h-7zM3 16h7v5H3z']]],
+  ['Operação', [['hidrologia', 'Hidrologia', 'M2 7c2 0 3-2 5-2s3 2 5 2 3-2 5-2 3 2 5 2M2 13c2 0 3-2 5-2s3 2 5 2 3-2 5-2 3 2 5 2M2 19c2 0 3-2 5-2s3 2 5 2 3-2 5-2 3 2 5 2'],
+    ['carga', 'Carga e geração', 'M2 12h4l3-8 5 16 3-8h5'], ['termicas', 'Térmicas', 'M12 3c1 4 5 6 5 11a5 5 0 0 1-10 0c0-2 1-4 2-5 0 2 1 3 2 3 1-3-1-6 1-9z']]],
+  ['Preço e regulação', [['preco', 'PLD e CMO', 'M3 3v18h18M7 15l4-5 3 3 5-7'], ['regulatorio', 'Regulatório', 'M6 2h9l5 5v15H6zM14 2v6h6M9 13h8M9 17h8']]],
+  ['Previsão para 15 dias', [['chuva', 'Chuva', 'M7 15a4 4 0 0 1 .5-8A6 6 0 0 1 19 9a3.5 3.5 0 0 1-1 6.900M8 18l-1 3M13 18l-1 3M18 18l-1 3'],
+    ['temperatura', 'Temperatura', 'M14 14V5a2 2 0 0 0-4 0v9a4 4 0 1 0 4 0zM12 9v8']]],
+  ['Previsão para meses', [['chuva-meses', 'Chuva', 'M4 5h16v16H4zM4 10h16M8 2v5M16 2v5M12 13c-2 2.5-2 4.5 0 4.500s2-2 0-4.5'],
+    ['temperatura-meses', 'Temperatura', 'M4 5h16v16H4zM4 10h16M8 2v5M16 2v5M12 13v5M10 18h4']]],
+  ['Clima', [['clima', 'El Niño e índices', 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18'],
+    ['clima-ena', 'Clima e ENA', 'M3 3v18h18M8 16h.01M10 12h.01M13 13h.01M15 9h.01M18 7h.01'], ['similares', 'Anos parecidos', 'M3 12a9 9 0 1 0 3-6.700L3 8M3 3v5h5M12 7v5l3 2']]],
+  ['Dados', [['series', 'Séries', 'M3 3v18h18M7 16c3 0 3-8 6-8s2 5 6 5'],
+    ['catalogo', 'Catálogo', 'M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3zM4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3'],
+    ['fontes', 'Fontes', 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6zM9 12l2 2 4-4']]],
 ];
+const PAGINAS = TEMAS.flatMap(([tema, itens]) => itens.map(([id, nome]) => ({ id, nome, tema })));
+// Endereços de antes da separação por temas: links guardados continuam abrindo.
+const ANTIGOS = { quinzena: 'chuva', chuva: 'chuva-meses', relacao: 'clima-ena' };
 const conteudo = document.getElementById('conteudo'), estado = document.getElementById('estado');
-const abas = document.getElementById('abas'), acoes = document.getElementById('acoes');
+const menu = document.getElementById('menu'), acoes = document.getElementById('acoes'), abre = document.getElementById('abre');
 
-for (const [id, nome] of PAGINAS) abas.append(h('a', { href: `#${id}` }, nome));
+for (const [tema, itens] of TEMAS) {
+  if (tema) menu.append(h('h2', {}, tema));
+  menu.append(...itens.map(([id, nome, traco]) => h('a', { href: `#${id}` }, s('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }, s('path', { d: traco })), nome)));
+}
+
+// Em tela estreita o menu abre por cima da página.
+const veu = h('div', { class: 'veu', onclick: () => gaveta(false) });
+document.body.append(veu);
+function gaveta(aberta) {
+  document.body.classList.toggle('menu-aberto', aberta);
+  abre.setAttribute('aria-expanded', String(aberta));
+  if (aberta) setTimeout(() => menu.querySelector('[aria-current], a').focus(), 60); // antes disso o menu ainda está invisível, e o foco não entra
+}
+abre.addEventListener('click', () => gaveta(!document.body.classList.contains('menu-aberto')));
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && document.body.classList.contains('menu-aberto')) { gaveta(false); abre.focus(); } });
 
 // ---------------------------------------------------------------- páginas
 
 function endereco() {
-  const [id, q] = location.hash.slice(1).split('?');
-  return { id: PAGINAS.some(([p]) => p === id) ? id : 'mesa', params: Object.fromEntries(new URLSearchParams(q || '')) };
+  let [id, q] = location.hash.slice(1).split('?');
+  const params = Object.fromEntries(new URLSearchParams(q || ''));
+  if (id === 'clima' && ANTIGOS[params.parte]) {
+    id = ANTIGOS[params.parte]; delete params.parte;
+    history.replaceState(null, '', `#${id}${Object.keys(params).length ? `?${new URLSearchParams(params)}` : ''}`);
+  }
+  return { ...(PAGINAS.find((p) => p.id === id) || PAGINAS[0]), params };
 }
 
 let vez = 0;
 async function abrir({ rolar = true } = {}) {
-  const { id, params } = endereco(), v = ++vez;
+  const { id, nome, tema: grupo, params } = endereco(), v = ++vez;
   esconderDica();
-  for (const a of abas.children) {
+  gaveta(false);
+  for (const a of menu.querySelectorAll('a')) {
     const aqui = a.hash === `#${id}`;
-    if (aqui) { a.setAttribute('aria-current', 'page'); a.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } else a.removeAttribute('aria-current');
+    if (aqui) { a.setAttribute('aria-current', 'page'); a.scrollIntoView({ block: 'nearest' }); } else a.removeAttribute('aria-current');
   }
-  document.title = `${PAGINAS.find(([p]) => p === id)[1]} · Central do Setor Elétrico`;
+  document.title = `${grupo.startsWith('Previsão') ? `${nome}, ${grupo.toLowerCase()}` : nome} · Central do Setor Elétrico`;
   conteudo.classList.add('espera');
   let filhos;
   try {
+    await carregarRefs();
     filhos = await (await import(`./paginas/${id}.js`)).default(params);
   } catch (e) {
     console.error(e);
@@ -42,6 +78,7 @@ async function abrir({ rolar = true } = {}) {
   }
   if (v !== vez) return;
   conteudo.replaceChildren(...[filhos].flat(Infinity).filter(Boolean));
+  if (grupo) conteudo.querySelector('.cabeca')?.prepend(h('p', { class: 'trilha' }, grupo));
   conteudo.classList.remove('espera');
   if (rolar) scrollTo(0, 0);
 }

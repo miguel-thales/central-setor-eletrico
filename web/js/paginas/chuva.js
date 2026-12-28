@@ -1,8 +1,8 @@
-// Clima, Próximos 15 dias: chuva por bacia e semana operativa, o que muda de uma rodada para outra, mapas, dia a dia, AAO e MJO.
-import { h, s, dados, num, sinal, dia, ms, segmentos, tabela, trocar, secao, aviso } from '../nucleo.js';
+// Chuva nos próximos 15 dias: por bacia e semana operativa, o que muda de uma rodada para outra, mapas, dia a dia, AAO e MJO.
+import { h, s, dados, num, sinal, dia, ms, segmentos, cabeca, tabela, trocar, secao, aviso } from '../nucleo.js';
 import { grafico, matriz, moldura, area, mostrarDica, esconderDica } from '../graficos.js';
 import { mapas, abrir, classeDe, AMERICA, CHUVA_DIA, CHUVA_PCT, CHUVA_SOMA } from '../mapas.js';
-import { CC_BY, NMME, comSubsistema, creditoChirps, fatos, fora, notas, opcional, previsao } from './comum.js';
+import { CC_BY, NMME, comSubsistema, creditoChirps, fatos, fora, notas, opcional, previsao } from '../clima/comum.js';
 
 // Medido uma vez, em 101 rodadas (dezembro de 2024 a março de 2025 e novembro de 2025 a novembro de 2026), contra a chuva do CPTEC e com a média
 // de cada modelo refeita sem o período testado. O acerto em %, e de quantos casos, nos dias 1 a 7 e nos dias 8 a 14.
@@ -11,6 +11,7 @@ const ACERTO = [
   ['Os dois em 120% ou mais', [86, 246], [76, 227]], ['Só um em 120% ou mais', [62, 163], [48, 220]],
 ];
 const NOMES = { gefs: 'GEFS', ecmwf: 'ECMWF' }, FONTES = { gefs: 'NOAA (GEFS)', ecmwf: 'ECMWF' }, SEMANA = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
+const refDe = (modelos) => modelos.map((m) => `chuva.${m}`); // a rodada das 00Z de cada modelo
 const periodo = (j) => `${dia(j.inicio)} a ${dia(j.fim)}`, tamanho = (j) => (j.dias === 7 ? 'semana operativa' : `${j.dias} dias`);
 const fonte = (modelos) => `${modelos.map((m) => FONTES[m]).join(' e ')}, média com CHIRPS v3; contornos do IBGE; cálculo da central`;
 
@@ -26,7 +27,7 @@ function celula(q, j, modelo, b, k = -1) {
 function panorama(q) {
   const colunas = q.janelas.flatMap((j) => Object.keys(j.modelos).map((m) => ({ j, m }))), modelos = Object.keys(q.rodadas);
   return matriz({
-    titulo: 'Chuva por semana operativa, em % da média de cada modelo', sub: `Média na área de cada bacia. Rodada das 00Z de ${modelos.map((m) => `${dia(q.rodadas[m][0])} (${NOMES[m]})`).join(' e ')}. O último par soma os ${q.janelas.at(-1).dias} dias.`,
+    titulo: 'Chuva por semana operativa, em % da média de cada modelo', ref: refDe(modelos), sub: `Média na área de cada bacia. Rodada das 00Z de ${modelos.map((m) => `${dia(q.rodadas[m][0])} (${NOMES[m]})`).join(' e ')}. O último par soma os ${q.janelas.at(-1).dias} dias.`,
     linhas: q.bacias.map(comSubsistema), colunas: colunas.map((c) => NOMES[c.m]), curtas: colunas.map((c) => NOMES[c.m][0]), completas: colunas.map((c) => `${periodo(c.j)}, ${NOMES[c.m]}`), nomeLinhas: 'Bacia', alt: 24, classes: CHUVA_PCT.itens,
     grupos: q.janelas.map((j) => ({ nome: periodo(j), sub: tamanho(j), n: Object.keys(j.modelos).length })).filter((g) => g.n), fonte: fonte(modelos),
     nota: 'Cada modelo contra a média dele mesmo para a época. Onde ela é menor que 1 mm por dia, a % diz pouco e fica sem cor. O acerto está em “Quanto confiar”, mais abaixo.',
@@ -37,7 +38,7 @@ function panorama(q) {
 function porBacia(q, j) {
   const n = (id, nome, valor, grupo, extra) => ({ id, nome, tipo: 'numero', casas: 0, valor, grupo, ...extra });
   return tabela({
-    nome: `Chuva de ${periodo(j)} por bacia`, semOrdem: true, linhas: q.bacias, nota: `Fonte: ${fonte(Object.keys(j.modelos))}.`,
+    nome: `Chuva de ${periodo(j)} por bacia`, semOrdem: true, ref: refDe(Object.keys(j.modelos)), linhas: q.bacias, nota: `Fonte: ${fonte(Object.keys(j.modelos))}.`,
     colunas: [{ id: 'nome', nome: 'Bacia', tipo: 'texto', valor: comSubsistema }, ...Object.entries(j.modelos).flatMap(([m, d]) => {
       const v = (campo, k = -1) => (b) => d[campo][b.id].at(k), g = `${NOMES[m]}, rodada de ${dia(d.rodadas.at(-1))}`;
       return [n(`${m}mm`, 'Previsto, mm', v('mm'), g, { ver: (b) => h('strong', {}, num(v('mm')(b))) }), n(`${m}media`, 'Média, mm', v('media'), g), n(`${m}pct`, '% da média', (b) => (100 * v('mm')(b)) / v('media')(b), g),
@@ -51,7 +52,7 @@ function evolucao(q, j) {
   const colunas = Object.entries(j.modelos).flatMap(([m, d]) => d.rodadas.map((r, k) => ({ m, r, k })));
   if (colunas.length <= Object.keys(j.modelos).length) return null; // uma rodada só não mostra evolução
   return matriz({
-    titulo: `Como a previsão para ${periodo(j)} vem mudando`, sub: 'Em % da média de cada modelo, da rodada mais velha para a mais nova. Só entram as que alcançam o período inteiro.', linhas: q.bacias.map(comSubsistema),
+    titulo: `Como a previsão para ${periodo(j)} vem mudando`, ref: refDe(Object.keys(j.modelos)), sub: 'Em % da média de cada modelo, da rodada mais velha para a mais nova. Só entram as que alcançam o período inteiro.', linhas: q.bacias.map(comSubsistema),
     colunas: colunas.map((c) => dia(c.r)), curtas: colunas.map((c) => dia(c.r).slice(0, 2)), completas: colunas.map((c) => `${NOMES[c.m]} de ${dia(c.r)}`), nomeLinhas: 'Bacia', alt: 24, classes: CHUVA_PCT.itens,
     grupos: Object.entries(j.modelos).map(([m, d]) => ({ nome: NOMES[m], n: d.rodadas.length })), fonte: fonte(Object.keys(j.modelos)),
     tituloCelula: (i, k) => `${q.bacias[i].nome}, ${NOMES[colunas[k].m]} de ${dia(colunas[k].r)}`, celula: (i, k) => celula(q, j, colunas[k].m, q.bacias[i].id, colunas[k].k),
@@ -64,12 +65,12 @@ async function onde(q, k, medida) {
     // No arquivo cada "mês" é um período, com a sua escala.
     const campos = { mm: abrir({ ...t.grade, ...c.mm }), media: abrir({ ...t.grade, ...c.media }) }, v = (nome, i) => campos[nome].valor(campos[nome].inicio + k, i) * c[nome].escala[k];
     const seco = (i) => v('media', i) < q.seca_dia * j.dias, daMedia = (i) => (100 * v('mm', i)) / v('media', i);
-    return { titulo: NOMES[m], campo: campos.mm, valores: Array.from({ length: campos.mm.n }, (_, i) => (!pct ? v('mm', i) : seco(i) ? null : daMedia(i))),
+    return { titulo: `${NOMES[m]}, rodada ${dia(q.rodadas[m][0])} 00Z`, campo: campos.mm, valores: Array.from({ length: campos.mm.n }, (_, i) => (!pct ? v('mm', i) : seco(i) ? null : daMedia(i))),
       extra: (i) => [pct ? [`${num(v('mm', i))} mm`, 'previstos'] : seco(i) ? null : [`${num(daMedia(i))}%`, 'da média'], [`${num(v('media', i))} mm`, 'média do modelo']].filter(Boolean) };
   });
   return itens.length ? mapas({
     titulo: `Onde deve chover de ${periodo(j)}`, sub: `${pct ? 'Em % da média de cada modelo. Sem cor onde ela é menor que 1 mm por dia.' : `Soma dos ${j.dias} dias, em mm, como cada modelo publica.`} Linha forte: bacias; linha fina: estados.`,
-    cores: pct ? CHUVA_PCT : CHUVA_SOMA, area: AMERICA, contornos, bacias: true, unidade: pct ? '%' : 'mm', casas: 0, sinal: false, medida: pct ? '% da média' : 'Chuva', itens, fonte: fonte(Object.keys(t.modelos)),
+    cores: pct ? CHUVA_PCT : CHUVA_SOMA, area: AMERICA, contornos, bacias: true, unidade: pct ? '%' : 'mm', casas: 0, sinal: false, medida: pct ? '% da média' : 'Chuva', itens, ref: refDe(Object.keys(t.modelos)), fonte: fonte(Object.keys(t.modelos)),
   }) : null;
 }
 
@@ -80,7 +81,7 @@ function diaADia(q) {
     Object.assign(grupos.at(-1), { fim: x, n: grupos.at(-1).n + 1 });
   });
   return matriz({
-    titulo: 'Dia a dia: o que choveu e o que o GEFS prevê, em mm', sub: 'Média na área de cada bacia. O dia vai das 9h da véspera às 9h, em Brasília, como nos pluviômetros.', linhas: q.bacias.map(comSubsistema), colunas: d.dias.map(dia), curtas: d.dias.map((x) => dia(x).slice(0, 2)),
+    titulo: 'Dia a dia: o que choveu e o que o GEFS prevê, em mm', ref: ['chuva.gefs', 'chuva.observada'], sub: 'Média na área de cada bacia. O dia vai das 9h da véspera às 9h, em Brasília, como nos pluviômetros.', linhas: q.bacias.map(comSubsistema), colunas: d.dias.map(dia), curtas: d.dias.map((x) => dia(x).slice(0, 2)),
     grupos: grupos.map((g) => ({ nome: g.previsto ? periodo(g) : 'observado', sub: g.previsto ? 'previsto' : null, n: g.n })), nomeLinhas: 'Bacia', alt: 24, casas: 1, classes: CHUVA_DIA.itens,
     fonte: 'NOAA, análise de pluviômetros (CPC) e GEFS; contornos do IBGE; cálculo da central', nota: 'O GEFS chove mais do que os pluviômetros medem: os dias previstos tendem a parecer mais molhados que os observados.',
     tituloCelula: (i, k) => `${q.bacias[i].nome}, ${SEMANA[new Date(ms(d.dias[k])).getUTCDay()]}, ${dia(d.dias[k])}`,
@@ -97,7 +98,7 @@ function antartica(a) {
   const n = a.obs.length, x = [...a.obs_dias, ...a.dias].map(ms), vazio = (k) => new Array(k).fill(null), ultimo = a.obs[n - 1];
   const emenda = (v) => [...vazio(n - 1), ultimo, ...v]; // a previsão parte da última observação
   return grafico({
-    titulo: 'Oscilação Antártica, dia a dia', sub: 'Índice em desvios-padrão. Negativo costuma favorecer frentes e chuva no Sul do Brasil.', unidade: 'desvios', casas: 1, altura: 300, zero: true, x, fonte: `NOAA, observado e GEFS de ${dia(a.rodada)}, pelo monitor de teleconexões`,
+    titulo: 'Oscilação Antártica, dia a dia', ref: 'aao', sub: 'Índice em desvios-padrão. Negativo costuma favorecer frentes e chuva no Sul do Brasil.', unidade: 'desvios', casas: 1, altura: 300, zero: true, x, fonte: `NOAA, observado e GEFS de ${dia(a.rodada)}, pelo monitor de teleconexões`,
     series: [{ nome: 'Observada', v: [...a.obs, ...vazio(a.dias.length)], cor: 'var(--agua)' }, { nome: 'Média do GEFS', v: emenda(a.media), cor: NMME.cor, traco: true }],
     faixa: { nome: 'Oito em cada dez membros', min: emenda(a.p10), max: emenda(a.p90), cor: NMME.cor }, marcas: [{ x: ms(a.obs_dias[n - 1]), nome: 'previsão', lado: 'dir' }],
   });
@@ -144,7 +145,7 @@ function madden(j) {
     return svg;
   };
   return moldura({
-    titulo: 'MJO: onda de chuva dos trópicos', sub: `Últimos ${n} dias. Fora do círculo a onda está ativa; o número é a fase.`, fonte: 'NOAA, ROMI, pelo monitor de teleconexões', desenho: area(desenhar),
+    titulo: 'MJO: onda de chuva dos trópicos', ref: 'mjo', sub: `Últimos ${n} dias. Fora do círculo a onda está ativa; o número é a fase.`, fonte: 'NOAA, ROMI, pelo monitor de teleconexões', desenho: area(desenhar),
     pegar: () => [[['Data', 'data'], ['Eixo x', 'numero', 2], ['Eixo y', 'numero', 2], ['Amplitude', 'numero', 2]], j.dias.map((d, i) => [d, j.x[i], j.y[i], j.amp[i]])],
   });
 }
@@ -153,7 +154,7 @@ function confianca(q) {
   const j = q.janelas[q.principal], ordem = (d) => Math.round((Date.parse(d) - Date.parse(q.rodada)) / 864e5);
   const coluna = (nome, k) => ({ id: `d${k}`, nome, tipo: 'numero', valor: (l) => l[k][0], ver: (l) => [h('strong', {}, `${l[k][0]}%`), ` de ${l[k][1]}`] });
   return secao('Quanto confiar', `Em quantos casos choveu do lado que GEFS e ECMWF apontavam: abaixo da média nas duas primeiras linhas, acima dela nas outras. O período de ${dia(j.inicio)} a ${dia(j.fim)} vai do dia ${ordem(j.inicio)} ao dia ${ordem(j.fim)} da rodada de ${dia(q.rodada)}.`, tabela({
-    semOrdem: true, linhas: ACERTO, colunas: [{ id: 'sinal', nome: 'Previsão, % da média', tipo: 'texto', valor: (l) => l[0] }, coluna('Dias 1 a 7', 1), coluna('Dias 8 a 14', 2)],
+    semOrdem: true, linhas: ACERTO, ref: [{ nome: 'GEFS e ECMWF, rodadas das 00Z', ate: '2026-11' }], colunas: [{ id: 'sinal', nome: 'Previsão, % da média', tipo: 'texto', valor: (l) => l[0] }, coluna('Dias 1 a 7', 1), coluna('Dias 8 a 14', 2)],
     nota: 'Um caso é uma bacia em uma rodada. São 101 rodadas, de dezembro de 2024 a março de 2025 e de novembro de 2025 a novembro de 2026, conferidas com a chuva do CPTEC. Sem previsão nenhuma, apostar em chuva abaixo da média acertaria 61% das vezes, e acima, 39%. Bacias vizinhas e rodadas seguidas veem a mesma chuva, então a amostra vale menos do que o número de casos sugere.',
   }));
 }
@@ -179,10 +180,11 @@ function tela(q) {
   ]);
 }
 
-export default async function quinzena() {
+export default async function chuva() {
   const [q, p] = await Promise.all([opcional('quinzena'), previsao()]);
-  if (!q && !p?.curto) return aviso('atencao', h('strong', {}, 'Ainda sem a previsão de 15 dias. '), 'Atualize a central para baixar.');
+  if (!q && !p?.curto) return [cabeca('Chuva nos próximos 15 dias'), aviso('atencao', h('strong', {}, 'Ainda sem a previsão de 15 dias. '), 'Atualize a central para baixar.')];
   return [
+    cabeca('Chuva nos próximos 15 dias', 'Por bacia e semana operativa, sempre contra a média de cada modelo. Só rodadas das 00Z.', ['chuva.ecmwf', 'chuva.gefs', 'chuva.observada']),
     q ? await tela(q) : aviso('atencao', h('strong', {}, 'Ainda sem a chuva por bacia. '), 'Atualize a central para baixar.'),
     p?.curto ? secao('O que costuma mexer com a chuva', 'Dois índices que mudam em dias.', h('div', { class: 'grade', style: { 'margin-top': '8px' } }, antartica(p.curto.aao), madden(p.curto.mjo))) : null,
     q ? secao('Como ler', null, notas(COMO_LER), h('p', { class: 'fino' }, 'Chuva de referência: ', creditoChirps(),

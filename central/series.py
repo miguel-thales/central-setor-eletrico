@@ -413,6 +413,7 @@ NOTA_CARGA = (
     "Mudança de medição: até fev/2021 a série não inclui usinas não despachadas pelo ONS; "
     "desde 29/04/2023 inclui a MMGD estimada. Comparar anos antes e depois dessas datas distorce o resultado."
 )
+_LOCAIS_TEMPERATURA = ("SIN", "SE", "S", "NE", "N", "SE/CO, pesos em uso")
 _REGIOES = ("Niño 1+2", "Niño 3", "Niño 3.4", "Niño 4")  # do leste para o oeste
 _NINO = {"relativa": Campo("Anomalia relativa", "°C", 2), "anomalia": Campo("Anomalia da TSM", "°C", 2), "tsm": Campo("Temperatura do mar", "°C", 2)}
 NOTA_RELATIVA = "A anomalia relativa desconta a média dos trópicos, como o RONI. Base 1991–2020."
@@ -551,6 +552,15 @@ SERIES: list[Serie] = [
           lambda: f"select data, dim, arg_max(mm, rodada) mm, arg_max(media, rodada) media from {ler_parquet(brutos('chuva_gefs'))} group by all order by dim, data",
           "Média dos 31 membros, como o modelo publica. Cada dia vem da rodada das 00Z mais nova que o previu: para os dias passados, a da véspera. "
           "O GEFS chove mais do que os pluviômetros medem; compare com a média dele, não com a observada."),
+    Serie("temperatura.medida", "Temperatura medida, por cidade e subsistema", "Temperatura", "NOAA", "METAR", "D", "Local",
+          {"media": Campo("Média do dia", "°C", 1), "max": Campo("Máxima", "°C", 1), "min": Campo("Mínima", "°C", 1)}, ("temperatura",),
+          lambda: f"select data, dim, media, max, min from {ler_parquet([a for a in brutos('temperatura') if a.stem == 'medida'])} order by dim, data",
+          "Boletins dos aeroportos, de hora em hora, em dias inteiros de Brasília. O subsistema é a média das cidades que a previsão de carga do DESSEM usa, cada área com o peso da carga dela.", "",
+          _LOCAIS_TEMPERATURA),
+    Serie("temperatura.prevista", "Temperatura prevista para 15 dias", "Temperatura", "NOAA", "GEFS e ECMWF", "D", "Local",
+          {f"{m}_{k}": Campo(f"{n}, {rotulo}", "°C", 1) for m, n in (("gefs", "GEFS"), ("ecmwf", "ECMWF")) for k, rotulo in (("media", "média do dia"), ("max", "máxima"), ("min", "mínima"))}, ("temperatura",),
+          lambda: f"select * from {ler_parquet([a for a in brutos('temperatura') if a.stem == 'prevista'])} order by dim, data",
+          "Rodada das 00Z mais nova de cada modelo, média do conjunto, corrigida pelo viés medido em cada cidade.", "", _LOCAIS_TEMPERATURA),
     Serie("clima.nino_previsto", "Niño 3.4 previsto", "Clima", "Monitor", "nmme e c3s", "M", "Modelo",
           {"relativa": Campo("Anomalia relativa", "°C", 2), "anomalia": Campo("Anomalia da TSM", "°C", 2)}, ("previsao",), _nino_previsto,
           "Última rodada. A relativa desconta a média dos trópicos do próprio modelo e não tem o ajuste de escala do RONI.", "",

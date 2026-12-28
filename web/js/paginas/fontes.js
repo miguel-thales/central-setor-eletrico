@@ -40,12 +40,13 @@ const CCBY = () => link('https://creativecommons.org/licenses/by/4.0/', 'CC BY 4
 const creditos = () => secao('Créditos e licenças', 'A central transforma os dados: soma, calcula médias por bacia e período, compara com referências.', h('dl', { class: 'ficha' }, [
   ['ONS e CCEE', ['Dados abertos em Creative Commons Atribuição, modificados. A licença de cada conjunto aparece no ', h('a', { href: '#catalogo' }, 'Catálogo'), '.']],
   ['ANEEL', ['Decisões, expansão, leilões, tarifas e bandeiras. Contém informação dos ', link('https://dadosabertos.aneel.gov.br', 'dados abertos da ANEEL'), ', disponíveis sob a ', link('https://opendatacommons.org/licenses/odbl/1-0/', 'Open Database License (ODbL)'), '. Os arquivos deste site feitos com eles seguem a mesma licença.']],
-  ['NOAA', 'Índices climáticos, previsão GEFS e chuva por dia. Domínio público.'],
-  ['ECMWF', ['Previsão para 15 dias. Copyright © European Centre for Medium-Range Weather Forecasts, ', link('https://www.ecmwf.int', 'www.ecmwf.int'), ', ', CCBY(), ', modificada. O ECMWF não responde por erro ou omissão nos dados.']],
+  ['NOAA', 'Índices climáticos, previsão GEFS de chuva e temperatura, chuva por dia e boletins dos aeroportos. Domínio público.'],
+  ['Cidades da previsão de carga', ['Áreas, carga e temperatura do deck do PrevCargaDESSEM 3.0, publicado pelo ONS no ', link('https://github.com/ONSBR/prevcarga', 'GitHub'), ' em licença Apache 2.0. A identificação das estações é da central.']],
+  ['ECMWF', ['Previsão de chuva e temperatura para 15 dias. Copyright © European Centre for Medium-Range Weather Forecasts, ', link('https://www.ecmwf.int', 'www.ecmwf.int'), ', ', CCBY(), ', modificada. O ECMWF não responde por erro ou omissão nos dados.']],
   ['Copernicus', 'Previsão sazonal dos modelos europeus. Contém informação modificada do Copernicus Climate Change Service; nem a Comissão Europeia nem o ECMWF respondem pelo uso feito aqui.'],
   ['CHIRPS v3', ['Chuva por mês. ', link('https://doi.org/10.15780/G2JQ0P', 'Climate Hazards Center, UC Santa Barbara'), ', ', CCBY(), ', modificada.']],
   ['UNIFEI', ['Índices do Atlântico Sul: ', link('https://meteorologia.unifei.edu.br/teleconexoes/', 'grupo de Souza e Reboita'), '.']],
-  ['Contornos', 'Bacias e estados, IBGE; costa, Natural Earth.'],
+  ['IBGE', 'População das cidades, estimativa de 2026, e contornos de bacias e estados. Linha de costa: Natural Earth.'],
 ].flatMap(([k, v]) => [h('dt', {}, k), h('dd', {}, v)])));
 
 export default async function fontes() {
@@ -60,7 +61,7 @@ export default async function fontes() {
   const erros = Object.entries(st.erros).filter(([k]) => !(k.startsWith('pld.') && st.fontes.find((f) => f.id === 'ccee').pausa));
   const presa = st.fontes.filter((f) => f.pausa);
   return [
-    cabeca('Fontes', 'O que a central baixa sozinha e até quando vai cada série'), st.codigo ? doSite(st) : null, presa.map(bloqueio),
+    cabeca('Fontes', 'O que a central baixa sozinha, quando conferiu cada fonte e até quando vai cada série.'), st.codigo ? doSite(st) : null, presa.map(bloqueio),
     tabela({ linhas: st.fontes, semOrdem: true, colunas: [
       { id: 'nome', nome: 'Fonte', tipo: 'texto' }, { id: 's', nome: 'Situação', tipo: 'texto', ver: (f) => h('span', { style: { display: 'inline-flex', gap: '6px', 'align-items': 'center' } }, situacao(f)) },
       { id: 'conferido', nome: 'Última conferência', tipo: 'texto', ver: (f) => quando(f.conferido) }, { id: 'novidade', nome: 'Último arquivo novo', tipo: 'texto', ver: (f) => quando(f.novidade) },

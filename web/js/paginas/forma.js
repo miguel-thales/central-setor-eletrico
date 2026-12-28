@@ -36,7 +36,7 @@ const noPiso = (r, dim) => grafico({
 });
 
 function recebe(r, dim) {
-  const c = r.captura[dim].mes, n = 36, x = r.meses.slice(-n).map(t), fontes = FONTES_GERACAO.filter(([k]) => c[k].some((v) => v != null));
+  const c = r.captura[dim].mes, n = 36, x = r.meses.slice(-n).map(t), fontes = FONTES_GERACAO.filter(([k]) => c[k]?.some((v) => v != null));
   return largo(pequenos({
     titulo: `Preço que cada fonte recebe, ${NOMES[dim]}`, sub: '% do PLD médio do mês, últimos 36 meses. Acima de 100%, a fonte gera mais nas horas caras; abaixo, nas baratas.', ref: REF, fonte: FONTE,
     itens: fontes.map(([k, nome, cor]) => ({ titulo: nome, x, nomeX: 'Mês', formatoX: mes, unidade: '%', refs: [{ nome: 'Média', valor: 100 }], series: [{ nome, v: c[k].slice(-n), cor }], extra: (i) => [[`R$ ${num(c.simples.slice(-n)[i])}/MWh`, 'PLD médio do mês']] })),

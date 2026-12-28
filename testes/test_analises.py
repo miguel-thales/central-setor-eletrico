@@ -62,13 +62,23 @@ def test_parte_dos_cenarios_ate_um_valor():
 
 
 @pytest.fixture
-def edicoes(bruto, serie):
-    """Três edições, de outubro a dezembro de 2026. O CMO de 2027 em SE/CO cai de 200 para 100 e fica em zero em S; nos outros, igual ao de SE/CO."""
-    for k, (e, cmo, ena) in enumerate((("2026-10", 200, 100), ("2026-11", 200, 100), ("2026-12", 100, 110))):
-        c = f"case when v = 'CMO' then case when q in ('SIN', 'S') or m < date '2027-01-01' then 0.0 else {cmo}.0 end when v = 'ENAA' then {ena}.0 when v in ('EARPI', 'EARPF') then 50.0 when v = 'GTER' then 20.0 else 40.0 end"
+def edicao(bruto):
+    """edicao(mês, CMO de 2027 em SE/CO, ENA, CMO de 2028): uma edição do PMO. Em S o CMO é zero; nos outros, igual ao de SE/CO. Só vai a 2028 quando se dá o CMO de lá."""
+    def montar(e, cmo, ena, depois=None):
+        c = f"""case when v = 'CMO' then case when q in ('SIN', 'S') or m < date '2027-01-01' then 0.0 when m < date '2028-01-01' then {cmo}.0 else {depois or 0}.0 end when v = 'ENAA' then {ena}.0
+                when v in ('EARPI', 'EARPF') then 50.0 when v = 'GTER' then 20.0 else 40.0 end"""
         bruto("pmo", f"""select '{e}' pmo, cast(m as date) mes, q dim, v variavel, {c} media, {', '.join(f'{c} p{p}' for p in range(0, 101, 5))}
-                         from generate_series(date '{e}-01', date '2027-12-01', interval 1 month) t(m), (values ('SE'), ('S'), ('NE'), ('N'), ('SIN')) s(q),
+                         from generate_series(date '{e}-01', date '{2027 if depois is None else 2028}-12-01', interval 1 month) t(m), (values ('SE'), ('S'), ('NE'), ('N'), ('SIN')) s(q),
                               (values ('CMO'), ('ENAA'), ('EARPI'), ('EARPF'), ('GTER'), ('GUNS'), ('MERL')) w(v)""", e.replace("-", "_"))
+
+    return montar
+
+
+@pytest.fixture
+def edicoes(edicao, serie):
+    """Três edições, de outubro a dezembro de 2026. O CMO de 2027 em SE/CO cai de 200 para 100."""
+    for e in (("2026-10", 200, 100), ("2026-11", 200, 100), ("2026-12", 100, 110)):
+        edicao(*e)
     serie("pld.diario", f"select d as data, q dim, 60.0 medio, 60.0 minimo, 60.0 maximo from {dias('2026-10-01', '2026-12-20')}, {SUBS}")
 
 
@@ -87,6 +97,30 @@ def test_pmo_compara_as_edicoes(edicoes):
     assert [l[k] for l in m["valores"]["SE"]] == [200, 200, 100] and m["valores"]["SE"][2][m["meses"].index("2026-11")] is None and m["corrente"] == "2026-12"
     assert r["erro"] == []  # outubro e novembro já fecharam, mas dois casos não medem erro
     assert pmo.destaque() == {"tema": "Projeção do PMO", "texto": f["PLD esperado de 2027"]}
+
+
+def test_pmo_de_janeiro_fala_do_ano_que_comeca(edicao):
+    """A edição de janeiro cobre o próprio ano inteiro: é dele que a mesa quer saber, e não do seguinte."""
+    edicao("2026-12", 200, 100, 300)
+    edicao("2027-01", 100, 110, 300)
+    r = pmo.resumo()
+    f = fatos(r)
+    assert r["seguinte"] == 2027 and r["resto"] is None and [a["2027"] for a in r["anos"]["SE"]] == [200, 100]
+    assert pmo.destaque()["texto"] == f["PLD esperado de 2027"] == ("Na simulação do PMO de janeiro de 2027, o PLD esperado de 2027 em SE/CO é R$ 100/MWh, com o piso em R$ 46,32; "
+                                                                    "na edição anterior era R$ 200. Os outros submercados: S (R$ 46).")
+    assert f["O que mudou desde dezembro"].startswith("PLD esperado de 2027 −100 R$/MWh desde a edição anterior. Nas premissas de 2027: ENA de ")
+    assert f["Mês mais caro"].startswith("Até o fim de 2027, ") and all(p["valores"]["2027-01"] is not None for p in r["premissas"])
+
+
+def test_pmo_no_meio_do_ano_junta_o_que_falta_dele_e_o_seguinte(edicao):
+    edicao("2027-02", 120, 100, 300)
+    edicao("2027-03", 100, 100, 300)
+    r = pmo.resumo()
+    f = fatos(r)
+    assert (r["seguinte"], r["resto"]) == (2028, 2027)
+    assert f["PLD esperado"] == ("Na simulação do PMO de março de 2027, o PLD esperado em SE/CO é R$ 100/MWh de março a dezembro e R$ 300/MWh em 2028, com o piso em R$ 46,32; "
+                                 "na edição anterior eram R$ 120 e R$ 300. Os outros submercados: S (R$ 46 e R$ 46).")
+    assert "O que mudou desde fevereiro" not in f  # o de 2028 ficou igual
 
 
 def test_serie_do_pmo_se_grava_uma_vez(edicoes):
@@ -214,11 +248,23 @@ def test_forma_do_preco(precos):
     assert r["captura"]["SE"]["ano"]["solar"][-1] == 34 and r["captura"]["SE"]["ano"]["eolica"][-1] == 100 and "termica" not in r["captura"]["SE"]["ano"]  # 50 MW não dizem nada
     d = r["dia"]["SE"]
     assert (d["barato"][-1], d["caro"][-1], d["no_piso"][-1]) == (57, 275, 29)
-    assert f["Entre submercados"].startswith("Nos últimos três meses eles andaram juntos em 100% das horas ou mais. A maior diferença média dos últimos 12 meses foi a do S em março de 2026: +50 R$/MWh")
+    assert f["Entre submercados"].startswith("Nos últimos três meses eles andaram juntos em todas as horas. A maior diferença média dos últimos 12 meses foi a do S em março de 2026: +50 R$/MWh")
     # Nos últimos 365 dias, os cinco últimos dias de 2025 ainda tinham metade da solar.
     assert [(p["faixa"], p["no_piso"]) for p in r["participacao"]] == [("Menos de 15%", 0), ("40% a 45%", 100), ("55% ou mais", 100)]
     assert f["O que leva ao piso"] == ("Nos últimos 12 meses, quando eólica e solar atendiam 55% ou mais da carga do SIN, o PLD de SE/CO ficou no piso em 100% das horas; de 40% a 45%, em 100%; com menos de 15%, em 0%.")
     assert r["mapa"]["meses"][-1] == "2026-12" and len(r["mapa"]["valores"]["S"]) == 24 and forma.destaque()["tema"] == "Preço por hora"
+
+
+def test_forma_do_preco_nos_primeiros_dias_do_ano(precos, serie):
+    """Em 2 de janeiro o PLD já é do ano novo, todo no piso, e a geração publicada ainda para em dezembro."""
+    pld = str(arquivo("pld.horario")).replace("\\", "/")
+    serie("pld.horario", f"select data, dim, pld from (from read_parquet('{pld}')) union all select h, q, 46.32 from {horas('2027-01-01', '2027-01-02')}, {SUBS}")
+    r = forma.resumo()
+    f = fatos(r)
+    assert f["Dentro do dia"] == ("Em janeiro de 2027, até o dia 2, o PLD de SE/CO ficou no piso em todas as horas, R$ 46/MWh. "
+                                  "Em 12 meses, a maior diferença entre as 4 horas mais caras e as 4 mais baratas do dia foi de R$ 218, em janeiro de 2026.")
+    assert r["ano"] == "2026" and f["Quanto cada fonte recebe"].startswith("Preço médio que a geração encontrou em 2026, em relação ao preço médio do ano: a solar em SE/CO, 34% (34% em 2025)")
+    assert r["captura"]["SE"]["ano"]["solar"][-2:] == [34, None] and set(r["captura"]["SE"]["mes"]) == {"simples", "solar", "eolica", "hidraulica", "carga"}
 
 
 def test_carga_liquida_e_a_rampa(precos):

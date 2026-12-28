@@ -80,6 +80,13 @@ def test_fato_do_pld_todo_no_piso(mesa, bruto):
     assert "R$ 57,31, o piso, em todos os submercados" in texto and texto.endswith("Todas as horas do mês ficaram no piso.")
 
 
+def test_limites_do_pld_na_virada_do_ano():
+    limites = [{"ano": a, "minimo": p, "maximo_estrutural": t, "maximo_horario": h} for a, p, t, h in ((2025, 58.6, 751.73, 1542.23), (2026, 57.31, 785.27, 1611.04), (2027, 46.32, 823.09, 1688.63))]
+    assert painel._texto_limites(limites, 2026) == "Em 1º de janeiro o piso passa de R$ 57,31 para R$ 46,32/MWh, o teto estrutural de R$ 785,27 para R$ 823,09 e o horário de R$ 1.611,04 para R$ 1.688,63."
+    assert painel._texto_limites(limites, 2027) == "Em 2027, piso de R$ 46,32/MWh (R$ 57,31 em 2026), teto estrutural de R$ 823,09 (R$ 785,27) e teto horário de R$ 1.688,63 (R$ 1.611,04)."
+    assert painel._texto_limites(limites[:1], 2025) == "Em 2025, piso de R$ 58,60/MWh, teto estrutural de R$ 751,73 e teto horário de R$ 1.542,23." and painel._texto_limites(limites, 2030) is None
+
+
 def test_linha_do_clima(mesa, bruto):
     bruto("roni", """select cast(d as date) data, case when d = date '2026-10-01' then 2.15 when d = date '1997-10-01' then 2.22 else 0.1 end anomalia
                      from generate_series(date '1950-01-01', date '2026-10-01', interval 1 month) t(d)""")

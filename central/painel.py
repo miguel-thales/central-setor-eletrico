@@ -211,13 +211,14 @@ def _texto_pld(p: dict[str, dict], limites: list[dict]) -> str:
 
 def _texto_limites(limites: list[dict], ano: int) -> str | None:
     por_ano = {x["ano"]: x for x in limites}
-    a, b = por_ano.get(ano), por_ano.get(ano + 1)
+    antes, a, b = (por_ano.get(ano + k) for k in (-1, 0, 1))
     if not a:
         return None
     r = lambda v: pt(v, 2)
     if not b:
-        return (f"Em {ano}, piso de R$ {r(a['minimo'])}/MWh, teto estrutural de R$ {r(a['maximo_estrutural'])} "
-                f"e teto horário de R$ {r(a['maximo_horario'])}.")
+        era = lambda campo, quando="": f" (R$ {r(antes[campo])}{quando})" if antes else ""
+        return (f"Em {ano}, piso de R$ {r(a['minimo'])}/MWh{era('minimo', f' em {ano - 1}')}, teto estrutural de R$ {r(a['maximo_estrutural'])}{era('maximo_estrutural')} "
+                f"e teto horário de R$ {r(a['maximo_horario'])}{era('maximo_horario')}.")
     return (f"Em 1º de janeiro o piso passa de R$ {r(a['minimo'])} para R$ {r(b['minimo'])}/MWh, o teto estrutural de "
             f"R$ {r(a['maximo_estrutural'])} para R$ {r(b['maximo_estrutural'])} e o horário de R$ {r(a['maximo_horario'])} "
             f"para R$ {r(b['maximo_horario'])}.")
@@ -278,7 +279,7 @@ def _destaques(l: dict[str, dict], bandeira, roni, limites, outros) -> list[dict
     saida.append({"tema": "CMO", "texto": texto})
     if all(l[s]["pld"] for s in SUBSISTEMAS):
         saida.append({"tema": "PLD", "texto": _texto_pld({s: l[s]["pld"] for s in SUBSISTEMAS}, limites)})
-    if texto := _texto_limites(limites, int(e["data"][:4])):
+    if texto := _texto_limites(limites, int(max(e["data"], (l["SE"]["pld"] or e)["data"])[:4])):  # o PLD de amanhã já sai hoje: em 31/12, o ano novo começou
         saida.append({"tema": "Limites do PLD", "texto": texto})
     g = l["SIN"]["carga"]
     if g["var_ano"] is not None:

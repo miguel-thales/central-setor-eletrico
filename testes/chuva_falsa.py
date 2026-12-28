@@ -60,8 +60,9 @@ def grib_temperatura(celsius, nome: str, rodada: date, de: int, ate: int) -> byt
     return dado
 
 
-def grib_vento(ms, nome: str, rodada: date, hora: int) -> bytes:
-    """Uma componente do vento em um instante: 10u ou 10v, do GEFS, e 100u ou 100v, do ECMWF. `ms`: um número ou uma matriz em GRADE."""
+def grib_vento(ms, nome: str, rodada: date, hora: int, tabela: int = 4) -> bytes:
+    """Uma componente do vento em um instante: 10u ou 10v, do GEFS, e 100u ou 100v, do ECMWF. `ms`: um número ou uma matriz em GRADE.
+    tabela: até fevereiro de 2026 o ECMWF usava a 34, e com ela a ecCodes lê 100u como u."""
     import eccodes as e
 
     lat0, dlat, nlat, lon0, dlon, nlon = GRADE
@@ -70,7 +71,7 @@ def grib_vento(ms, nome: str, rodada: date, hora: int) -> bytes:
         "centre": 98, "Ni": nlon, "Nj": nlat, "latitudeOfFirstGridPointInDegrees": lat0, "longitudeOfFirstGridPointInDegrees": lon0,
         "latitudeOfLastGridPointInDegrees": lat0 + dlat * (nlat - 1), "longitudeOfLastGridPointInDegrees": lon0 + dlon * (nlon - 1), "iDirectionIncrementInDegrees": dlon,
         "jDirectionIncrementInDegrees": -dlat, "dataDate": int(f"{rodada:%Y%m%d}"), "dataTime": 0, "stepUnits": 1, "step": hora,
-        "paramId": {"10u": 165, "10v": 166, "100u": 228246, "100v": 228247}[nome], "packingType": "grid_simple", "bitsPerValue": 16,
+        "paramId": {"10u": 165, "10v": 166, "100u": 228246, "100v": 228247}[nome], "packingType": "grid_simple", "bitsPerValue": 16, "tablesVersion": tabela,
     }.items():
         e.codes_set(h, k, v)
     e.codes_set_values(h, np.broadcast_to(np.asarray(ms, float), (nlat, nlon)).ravel())
@@ -193,11 +194,11 @@ class Nuvem:
             self.arquivos[base] = a + b + a
             self.arquivos[f"{base}.idx"] = f"1:0:{d}:UGRD:{resto}\n2:{len(a)}:{d}:VGRD:{resto}\n3:{len(a) + len(b)}:{d}:TMP:2 m above ground:{hora} hour fcst:ens mean\n".encode()
 
-    def ecmwf_vento(self, rodada: date, u, v, passos=range(61)):
+    def ecmwf_vento(self, rodada: date, u, v, passos=range(61), tabela: int = 4):
         """u(hora) e v(hora), em m/s, a 100 m, na rodada de um cenário só."""
         for hora in (6 * p for p in passos):
             nome, dado, linhas = f"{chuva.ECMWF[0]}/{rodada:%Y%m%d}/00z/ifs/0p25/oper/{rodada:%Y%m%d}000000-{hora}h-oper-fc", b"", []
-            for variavel, campo in (("100v", grib_vento(v(hora), "100v", rodada, hora)), ("100u", grib_vento(u(hora), "100u", rodada, hora))):
+            for variavel, campo in (("100v", grib_vento(v(hora), "100v", rodada, hora, tabela)), ("100u", grib_vento(u(hora), "100u", rodada, hora, tabela))):
                 linhas.append({"param": variavel, "_offset": len(dado), "_length": len(campo)})
                 dado += campo
             self.arquivos[f"{nome}.grib2"], self.arquivos[f"{nome}.index"] = dado, "\n".join(map(json.dumps, linhas)).encode()

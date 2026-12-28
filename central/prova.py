@@ -67,8 +67,8 @@ def _datas(ate: date) -> list[date]:
     return [DESDE + timedelta(days=i) for i in range(0, (ate - DESDE).days, CADA)]
 
 
-def _baixar_rodada(cliente: Cliente, modelo: str, rodada: date, destino: Path) -> bool:
-    """Guarda o vento de cada antecedência, [passo, componente, célula], na grade do modelo sobre o Brasil. False: a rodada não está mais lá."""
+def _baixar_rodada(cliente: Cliente, modelo: str, rodada: date, destino: Path) -> str:
+    """Guarda o vento de cada antecedência, [passo, componente, célula], na grade do modelo sobre o Brasil. Devolve por que a rodada não veio, ou nada."""
     tem = {}
     if (a := destino / f"{rodada}.npz").exists():
         with np.load(a) as z:
@@ -89,9 +89,9 @@ def _baixar_rodada(cliente: Cliente, modelo: str, rodada: date, destino: Path) -
         for k in falta:
             tem[f"vento_{k}"] = np.stack([passo(h) for h in range(24 * k, 24 * k + 25, 6)])
             salvar(destino, rodada, **tem)
-    except (NaoEncontrado, ValueError):
-        return False
-    return True
+    except (NaoEncontrado, ValueError) as e:
+        return str(e)
+    return ""
 
 
 def _baixar_programa(pasta: Path, aviso: Callable) -> tuple[list[Path], list[Path]]:
@@ -270,9 +270,13 @@ def refazer(trabalho: str | Path, aviso: Callable = print, destino: Path = vento
     for m in vento.MODELOS:
         cliente = Cliente(fonte._CLIENTE[m])
         with ThreadPoolExecutor(cliente.politica.paralelo) as ex:
-            for i, _ in enumerate(ex.map(lambda r: _baixar_rodada(cliente, m, r, pasta / m), datas), 1):
+            motivos = []
+            for i, motivo in enumerate(ex.map(lambda r: _baixar_rodada(cliente, m, r, pasta / m), datas), 1):
+                motivos.append(motivo)
                 if i % 25 == 0:
                     aviso(f"{m.upper()}: {i} de {len(datas)} rodadas")
+        if faltam := [(r, x) for r, x in zip(datas, motivos) if x]:
+            aviso(f"{m.upper()}: {len(faltam)} de {len(datas)} rodadas não vieram e ficam fora da conta. A primeira, de {faltam[0][0]:%d/%m/%Y}: {faltam[0][1]}")
     p = liquida.programado(carga, programa, previsto)
     r = calcular(p, pld_estimado.precos(p["carga"].index[0]), pasta, parques_, carga_prevista.simulada(pd.DatetimeIndex(datas)), aviso)
     np.savez_compressed(destino, **{k: v.astype(np.float32) if v.dtype == np.float64 else v for k, v in r.items()})

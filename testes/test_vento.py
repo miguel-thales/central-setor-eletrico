@@ -1,13 +1,15 @@
 """Vento: a conta que o leva à geração eólica, as rodadas em GRIB2 e o arquivo pronto que a versão local pega do site."""
 import re
+from dataclasses import replace
 from datetime import date, timedelta
 
 import numpy as np
 import pandas as pd
 import pytest
 
-from central import config, prova, referencias, temperatura, vento
+from central import config, prova, rede, referencias, temperatura, vento
 from central.deposito import manifesto
+from central.fontes import modelos
 from central.fontes import vento as fonte
 from chuva_falsa import GRADE, Nuvem
 
@@ -164,6 +166,27 @@ def test_rodada_que_ainda_esta_saindo_espera(nuvem, monkeypatch):
     r = fonte.atualizar("gefs")
     assert not r.novos and not r.falhas and fonte.rodadas("gefs") == {}
     assert sum(f"gefs.{HOJE:%Y%m%d}" in p for p in nuvem.pedidos) == 1  # pergunta primeiro pelo último e nem baixa o resto
+
+
+def test_rodada_antiga_do_ecmwf_serve_para_refazer_a_prova(nuvem, monkeypatch, tmp_path):
+    """Até fevereiro de 2026 o arquivo trazia o vento a 100 m como u e v. Sem isto a prova perderia mais de um ano de rodadas."""
+    monkeypatch.setitem(prova.GRADE, "ecmwf", GRADE)
+    velha, cliente = HOJE - timedelta(days=325), rede.Cliente("ecmwf_nuvem")
+    nuvem.ecmwf_vento(velha, lambda h: 3, lambda h: 4, passos=range(4, 9), tabela=34)
+    campos = fonte.componentes(cliente, "ecmwf", velha, 24)
+    assert [(c.nome, c.nivel) for c in campos] == [("u", 100), ("v", 100)] and campos[0].v[0, 0] == pytest.approx(3, abs=.01)
+    assert prova._baixar_rodada(cliente, "ecmwf", velha, tmp_path) == ""
+    with np.load(tmp_path / f"{velha}.npz") as z:
+        assert z["vento_1"].shape == (5, 2, GRADE[2] * GRADE[5]) and z["vento_1"][0, 1, 0] == pytest.approx(4, abs=.01)
+
+
+def test_prova_diz_por_que_a_rodada_nao_veio(nuvem, monkeypatch, tmp_path):
+    monkeypatch.setitem(prova.GRADE, "ecmwf", GRADE)
+    cliente = rede.Cliente("ecmwf_nuvem")
+    assert "404" in prova._baixar_rodada(cliente, "ecmwf", HOJE, tmp_path)
+    nuvem.ecmwf_vento(HOJE, lambda h: 3, lambda h: 4, passos=range(4, 9))
+    monkeypatch.setattr(modelos.grib, "abrir", lambda b, abrir=modelos.grib.abrir: replace(abrir(b), nome="u", nivel=850))
+    assert "850u" in prova._baixar_rodada(cliente, "ecmwf", HOJE, tmp_path) and not list(tmp_path.glob("*.npz"))  # vento de outra altura não passa por vento a 100 m
 
 
 def test_vento_sem_sentido_nao_entra(nuvem, monkeypatch):

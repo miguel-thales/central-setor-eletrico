@@ -22,6 +22,7 @@ class CampoGrib:
     ate: int
     grade: tuple     # lat0, dlat, nlat, lon0, dlon, nlon, como em grades.py
     v: np.ndarray    # [latitude, longitude]; falta é nan
+    nivel: int = 0   # altura em metros, no vento
 
 
 def _biblioteca():
@@ -54,7 +55,7 @@ def abrir(dado: bytes) -> CampoGrib:
                 return CampoGrib(
                     g("shortName"), g("units"), f"{g('dataDate')}{int(g('dataTime')) // 100:02d}", int(g("startStep")), int(g("endStep")),
                     (g("latitudeOfFirstGridPointInDegrees"), g("jDirectionIncrementInDegrees") * (1 if sobe else -1), forma[0],
-                     g("longitudeOfFirstGridPointInDegrees"), g("iDirectionIncrementInDegrees"), forma[1]), v)
+                     g("longitudeOfFirstGridPointInDegrees"), g("iDirectionIncrementInDegrees"), forma[1]), v, int(g("level")))
             finally:
                 e.codes_release(h)
         except e.CodesInternalError as erro:

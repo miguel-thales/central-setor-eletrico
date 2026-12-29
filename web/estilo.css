@@ -30,10 +30,10 @@ html { scroll-padding-top: 72px; } /* o que a página rola até a vista para emb
 .pular { position: fixed; left: -999px; }
 .pular:focus { left: 8px; top: 8px; z-index: 13; background: var(--quadro); padding: 8px 12px; }
 
-/* ---- barra do alto e menu: o raio abre o menu na vertical, ao lado da página, e ele só sai com outro clique no raio */
+/* ---- barra do alto e menu: a gota com o raio abre o menu na vertical, ao lado da página, e ele só sai com outro clique nela */
 .barra { position: sticky; top: 0; z-index: 11; display: flex; align-items: center; gap: 8px; height: 56px; padding: 0 24px 0 14px; background: var(--quadro); border-bottom: 1px solid var(--borda); }
-.raio { display: flex; align-items: center; gap: 4px; flex: none; padding: 5px 7px 5px 6px; border: 0; border-radius: 10px; background: none; }
-.raio svg { display: block; width: 32px; height: 32px; }
+.raio { display: flex; align-items: center; gap: 5px; flex: none; padding: 4px 7px; border: 0; border-radius: 10px; background: none; }
+.raio svg { display: block; width: 28px; height: 38px; }
 .raio .seta { width: 12px; height: 12px; fill: none; stroke: var(--tinta2); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; transform: rotate(-90deg); transition: transform .15s; }
 .raio:hover, .menu-aberto .raio { background: var(--destaque-leve); }
 .raio:hover .seta, .menu-aberto .seta { stroke: var(--destaque); }
@@ -472,7 +472,7 @@ a.placa:focus-visible { outline-offset: -3px; border-radius: 10px; }
 @media (max-width: 480px) { .barra:has(.acoes .botao) .situacao a > span { display: none; } } /* na versão local, o botão Atualizar toma o lugar do texto: fica o sinal */
 @media (max-width: 400px) {
   .barra { gap: 6px; padding: 0 10px; }
-  .raio { padding: 5px 4px; }
+  .raio { padding: 4px; }
   .situacao { font-size: 12px; }
   .situacao > * { gap: 5px; }
 }

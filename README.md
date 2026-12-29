@@ -6,7 +6,7 @@ Consulta única aos dados abertos de ONS, CCEE e ANEEL para a mesa de trading e 
 
 O site se refaz sozinho a cada duas horas, no GitHub, sem depender de nenhum computador ligado. O alto da página diz quando foi a última atualização e, se houver, qual fonte falhou. Cada gráfico, mapa e tabela traz a data e a hora da rodada do modelo ou até onde vai o dado.
 
-O raio, no canto da página, abre o menu, que fica preso à esquerda até você clicar no raio de novo. No celular ele cobre a página e fecha quando você escolhe. O botão **Imagem**, em cada gráfico e mapa, faz um PNG com título, legenda, fonte, data e endereço do site, para copiar, baixar ou enviar.
+A gota com o raio, no canto da página, abre o menu, que fica preso à esquerda até você clicar nela de novo. No celular ele cobre a página e fecha quando você escolhe. O botão **Imagem**, em cada gráfico e mapa, faz um PNG com título, legenda, fonte, data e endereço do site, para copiar, baixar ou enviar.
 
 Página independente, sem vínculo com ONS, CCEE ou ANEEL. Confira na fonte antes de usar em contrato. Nada aqui é recomendação de compra ou venda de energia.
 

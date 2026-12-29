@@ -37,7 +37,7 @@ for (const [tema, itens] of TEMAS) {
     itens.map(([id, nome, traco]) => h('a', { href: `#${id}` }, s('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }, s('path', { d: traco })), nome))));
 }
 
-// O menu fica na vertical, ao lado da página. O raio abre, e ele permanece aberto de uma página para outra e na próxima visita, até outro clique no raio.
+// O menu fica na vertical, ao lado da página. A gota com o raio abre, e ele permanece aberto de uma página para outra e na próxima visita, até outro clique nela.
 // Em tela estreita não cabem os dois: ali o menu cobre a página e fecha também ao escolher.
 const cabe = matchMedia('(min-width: 761px)'), ONDE = 'central.menu';
 const aberto = () => document.body.classList.contains('menu-aberto');

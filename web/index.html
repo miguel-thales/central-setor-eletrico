@@ -10,12 +10,15 @@
 <style>
 /* Abertura: a gota enche de água enquanto a primeira página carrega, e o raio aparece dentro dela. Parada, é a logo inteira.
    O estilo e o roteiro dela ficam aqui, e não nos arquivos gerais: ela cobre o site, e uma versão antiga deles, guardada no navegador, não saberia tirá-la da frente. */
-.abertura { position: fixed; z-index: 30; top: 0; bottom: 0; left: 0; width: 100vw; display: grid; place-content: center; justify-items: center; padding: 0 20px; background: #fff; color: #55606f; text-align: center; transition: opacity .3s .25s; }
+.abertura { position: fixed; z-index: 30; top: 0; bottom: 0; left: 0; width: 100vw; display: grid; place-content: center; justify-items: center; padding: 0 20px; background: #fff; color: #55606f; text-align: center; text-wrap: balance; transition: opacity .3s .25s; }
 .abertura.pronta { opacity: 0; pointer-events: none; }
-html:has(.abertura) { overflow: hidden; scrollbar-gutter: stable; } /* a barra de rolagem espera, com o lugar guardado */
+html:has(.abertura) { overflow: hidden; scrollbar-gutter: stable; background: #fff; transition: background .3s .25s; } /* a barra de rolagem espera, com o lugar guardado e em branco */
+html:has(.abertura.pronta) { background: var(--pagina); }
 .abertura .gota { width: 96px; height: 128px; }
 .abertura .letras { width: 179px; height: 50px; margin: 24px 0 12px; overflow: visible; color: #172130; }
-.abertura .demora { margin-top: 14px; font-size: 12.5px; visibility: hidden; opacity: 0; animation: surgir .4s 7s forwards; }
+.abertura .frase { margin: 30px 0 0; font-size: 17px; line-height: 1.35; color: #172130; }
+.abertura .frase span { display: block; margin-top: 4px; font-size: 12.5px; color: #55606f; }
+.abertura .demora { margin: 26px 0 0; font-size: 12.5px; visibility: hidden; opacity: 0; animation: surgir .4s 7s forwards; }
 .agua { animation: encher 9s cubic-bezier(.05, .75, .2, 1) forwards; will-change: transform; }
 .onda { animation: ondular 1.5s linear infinite; }
 .onda.volta { animation: ondular 2.3s linear infinite reverse; }
@@ -23,6 +26,7 @@ html:has(.abertura) { overflow: hidden; scrollbar-gutter: stable; } /* a barra d
 @keyframes ondular { to { transform: translateX(68px); } }
 @keyframes surgir { to { visibility: visible; opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .agua, .onda, .onda.volta { animation: none; } .abertura { transition: none; } }
+@media (max-height: 420px) { .abertura .gota { width: 48px; height: 64px; } .abertura .letras { margin: 12px 0 6px; } .abertura .frase { margin-top: 14px; } .abertura .demora { margin-top: 8px; } } /* celular deitado */
 @media (scripting: none) { .abertura { display: none; } }
 </style>
 <link rel="stylesheet" href="estilo.css">
@@ -32,7 +36,7 @@ html:has(.abertura) { overflow: hidden; scrollbar-gutter: stable; } /* a barra d
 <a class="pular" href="#conteudo">Ir para o conteúdo</a>
 <header class="barra">
   <button type="button" class="raio" id="abre" aria-label="Menu" title="Menu" aria-expanded="false" aria-controls="painel">
-    <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#1f6fd0"/><path d="M18 4 8 18h6l-1 10 11-15h-7z" fill="#fff"/></svg>
+    <svg viewBox="8 6.5 80 108" aria-hidden="true"><path d="M45.2 9.4C46.5 7.4 49.5 7.4 50.8 9.4 60 24 86 50 86 75a38 38 0 0 1-76 0C10 50 36 24 45.2 9.4z" fill="#1f6fd0"/><path d="M10.7 82.4Q12.4 83.1 14 84q17 9 34 0t34 0q1.3.7 2.6 1.3a38 38 0 0 1-73.9-2.9z" fill="#1857a8"/><path d="M18 4 8 18h6l-1 10 11-15h-7z" transform="translate(15.2 42.2) scale(2.05)" fill="#fff"/></svg>
     <svg class="seta" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5"/></svg>
   </button>
   <a class="nome" href="#mesa">
@@ -60,10 +64,11 @@ html:has(.abertura) { overflow: hidden; scrollbar-gutter: stable; } /* a barra d
   </svg>
   <svg class="letras" viewBox="0 0 540 151" role="img" aria-label="Mileto"><use href="#mileto"/></svg>
   <p>Central do Setor Elétrico</p>
+  <p class="frase">“Tudo vem da água.” <span>Tales de Mileto, segundo Aristóteles</span></p>
   <p class="demora">Está demorando mais que o normal. Se a página não abrir, recarregue.</p>
 </div>
 <script>
-{ // Sai da frente quando a primeira página aparece. A logo fica ao menos um segundo: em computador rápido, seria só um piscar.
+{ // Sai da frente quando a primeira página aparece. Fica ao menos um segundo e meio, o tempo de ler a frase: em computador rápido, seria só um piscar.
   const tela = document.getElementById('abertura'), agua = tela.querySelector('.agua'), desde = performance.now();
   new MutationObserver((_, vigia) => {
     vigia.disconnect();
@@ -71,7 +76,7 @@ html:has(.abertura) { overflow: hidden; scrollbar-gutter: stable; } /* a barra d
       setTimeout(() => tela.remove(), 560);
       tela.classList.add('pronta');
       agua.animate([{ transform: getComputedStyle(agua).transform }, { transform: 'none' }], { duration: 320, easing: 'ease-in-out', fill: 'forwards' });
-    }, Math.max(0, desde + 1000 - performance.now()));
+    }, Math.max(0, desde + 1500 - performance.now()));
   }).observe(document.getElementById('conteudo'), { childList: true });
 }
 </script>

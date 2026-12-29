@@ -11,7 +11,7 @@ import pandas as pd
 from .deposito import brutos, con, guardado, ler_parquet
 from .painel import CURTO, MESES, _dia, _lista, _num, pt
 from .regulatorio import limites_pld
-from .series import SUBSISTEMAS, arquivo
+from .series import SUBSISTEMAS, arquivo, vertida_inteira
 
 FONTES = {"eolica": "cortes_eolica", "solar": "cortes_solar"}
 RAZOES = {"ENE": "Sobra de energia no sistema", "CNF": "Confiabilidade da rede", "REL": "Linha ou equipamento fora de operação", "PAR": "Limite do parecer de acesso"}
@@ -27,8 +27,8 @@ def _abrir():
     if not all(brutos(c) for c in (*FONTES.values(), "vertida")):
         raise FileNotFoundError("Ainda sem dados de cortes e de energia vertida. Atualize a central para baixar.")
     c = con()
-    for nome, chave in {**FONTES, "vertida": "vertida"}.items():
-        c.execute(f"create view {nome} as select * from {ler_parquet(brutos(chave))}")
+    for nome, de in {**{f: ler_parquet(brutos(chave)) for f, chave in FONTES.items()}, "vertida": vertida_inteira()}.items():
+        c.execute(f"create view {nome} as select * from {de}")
     c.execute("create view cortes as select 'eolica' fonte, * from eolica union all select 'solar', * from solar")
     return c
 

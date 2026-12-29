@@ -58,6 +58,7 @@ export default async function sobra() {
     secao('Onde sobra', `Média dos últimos ${r.janela.dias} dias com as três medidas. ${periodo}`, h('div', { class: 'filtros', style: { 'margin-top': '0' } }, segmentos({ rotulo: 'Ver', valor: 'estados', opcoes: [['estados', 'Cortes por estado'], ['usinas', 'Cortes por usina'], ['agua', 'Água vertida']], aoMudar: mostrar })), onde),
     secao('Como ler', null, notas([
       'Água vertida turbinável é a que passou pelo vertedouro enquanto havia máquina disponível para usá-la. Sem essa sobra, a mesma água teria virado energia.',
+      'A sobra de água é um piso. Em dezembro de 2026, o ONS deixava em zero a energia vertida de usinas que vertiam, como Capivara, Jupiá, Taquaruçu e Rosana.',
       'O corte é a geração que o ONS estima que a usina teria, menos a que ela teve sob restrição. Entram as usinas que o ONS programa e supervisiona; a geração distribuída fica de fora.',
       '“Sobra de energia no sistema” é o corte que mais conversa com o PLD: não havia para quem gerar. Os outros motivos são de rede e podem ocorrer com o preço alto.',
       'O ONS revisa os cortes nos meses seguintes, na apuração. Os números do mês corrente são os primeiros publicados.',

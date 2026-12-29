@@ -294,9 +294,9 @@ def _ena_longa() -> str:
 
 # ---- cortes, água vertida, programa do dia e GSF
 
-def _com_sin(chave: str, medidas: str, onde: str = "usina is null", dia: str = "dia") -> str:
+def _com_sin(chave: str, medidas: str, onde: str = "usina is null", dia: str = "dia", de: str | None = None) -> str:
     """Uma linha por dia e subsistema e mais uma para o SIN, dos arquivos que a coleta já resumiu."""
-    return f"""select {dia} data, coalesce(dim, 'SIN') dim, {medidas} from {ler_parquet(brutos(chave))} where {onde}
+    return f"""select {dia} data, coalesce(dim, 'SIN') dim, {medidas} from {de or ler_parquet(brutos(chave))} where {onde}
                group by grouping sets ((dia, dim), (dia))"""
 
 
@@ -307,8 +307,14 @@ def _cortes() -> str:
     return f"select * from ({parte('eolica')}) full join ({parte('solar')}) using (data, dim) order by dim, data"
 
 
+def vertida_inteira() -> str:
+    """A energia vertida, só dos dias com todos os submercados que o arquivo traz: o ONS publica Itaipu antes das outras usinas, e a soma dela sozinha passaria pela do SIN."""
+    a = ler_parquet(brutos("vertida"))
+    return f"(select * from {a} where dia in (select dia from {a} where usina is null group by dia qualify count(distinct dim) = max(count(distinct dim)) over ()))"
+
+
 def _vertida() -> str:
-    return _com_sin("vertida", "sum(turbinavel) / count(distinct hora) turbinavel, sum(vertida) / count(distinct hora) total") + " order by dim, data"
+    return _com_sin("vertida", "sum(turbinavel) / count(distinct hora) turbinavel, sum(vertida) / count(distinct hora) total", de=vertida_inteira()) + " order by dim, data"
 
 
 _PROGRAMA = ("hidraulica", "termica", "eolica", "solar")

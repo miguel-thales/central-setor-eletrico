@@ -1,11 +1,13 @@
 """Conferência dos dados já baixados em dados/. Só lê; sem dados, os testes são pulados."""
+import json
 from collections import defaultdict
 from pathlib import Path
 
 import duckdb
+import numpy as np
 import pytest
 
-from central import cascatas
+from central import cascatas, config, grades, relevo
 from central.series import SERIES, fatia
 
 PASTA = Path(__file__).resolve().parent.parent / "dados" / "series"
@@ -165,3 +167,16 @@ def test_toda_usina_do_ons_esta_em_um_diagrama():
     informa = {i: t for i, t in bruto("select distinct trim(id_reservatorio), trim(tip_reservatorio) from {0} where din_instante >= (select max(din_instante) from {0}) - interval 7 day and try_cast(val_vazaodefluente as double) > 0", "hidro")}
     assert not {i for i, t in informa.items() if t in ("RCU", "FIO")} - tabela
     assert len(tabela & set(informa)) > 150
+
+
+def test_usina_fica_dentro_do_contorno_da_bacia_dela(monkeypatch):
+    """A bacia vem do cadastro do ONS, e o contorno, do IBGE. Só duas ficam do lado de fora, por um ou dois quilômetros: Itaipu, no rio da fronteira, e Henry Borden, no pé da serra, com água desviada do Tietê."""
+    bruto("select 1 from {0} limit 1", "hidro"), bruto("select 1 from {0} limit 1", "reservatorios")
+    monkeypatch.setattr(config, "BRUTO", PASTA.parent / "bruto")  # as duas contas daqui só leem
+    d = json.loads((relevo.SAIDA / "bacias.json").read_text("utf-8"))
+    arcos = [np.cumsum(np.array(a).reshape(-1, 2), axis=0) / 1000 for a in d["arcos"]]
+    aneis = {b["id"]: [np.vstack([(arcos[n] if n >= 0 else arcos[~n][::-1])[1:] for n in v]).ravel().tolist() for v in b["voltas"]] for b in d["bacias"]}
+    bacias, onde = cascatas._bacias(), cascatas.cadastro()
+    com = [(l["nome"], fatia(bacias[l["id"]]), onde[l["id"]]) for l in cascatas.tabela() if l["id"] in bacias and l["id"] in onde and fatia(bacias[l["id"]]) in aneis and onde[l["id"]]["lat"] is not None]
+    fora = {nome for nome, b, u in com if sum(int(grades._dentro(np.array([u["lon"]]), np.array([u["lat"]]), a)[0]) for a in aneis[b]) % 2 == 0}
+    assert fora <= {"Itaipu", "Henry Borden"} and len(com) > 100

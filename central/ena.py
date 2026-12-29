@@ -24,6 +24,10 @@ _ACENTOS = {"ARIPUANA": "Aripuanã", "COMEMORACAO": "Comemoração", "CURUA UNA"
             "SAO FRANCISCO": "São Francisco", "TIETE": "Tietê", "UATUMA": "Uatumã"}
 
 
+def nome_da_bacia(bacia: str) -> str:
+    return _ACENTOS.get(bacia, bacia.title().replace(" Do ", " do "))
+
+
 def ano_hidrologico(d) -> int:
     """O ano em que ele começa: de outubro de 2026 a setembro de 2027 é 2026, escrito 26-27."""
     return d.year - (d.month < 10)
@@ -55,7 +59,7 @@ def _locais(cadastro: pd.DataFrame) -> dict[str, dict]:
     """endereço -> o que ele é e as usinas que soma. O nível vai no endereço, porque há bacia e usina de mesmo nome."""
     saida = {fatia(s): {"nivel": "submercado", "nome": s, "sub": s} for s in TODOS}
     for bacia, g in cadastro.groupby("bacia"):
-        nome, subs = _ACENTOS.get(bacia, bacia.title().replace(" Do ", " do ")), [s for s in SUBSISTEMAS if s in set(g["sub"])]
+        nome, subs = nome_da_bacia(bacia), [s for s in SUBSISTEMAS if s in set(g["sub"])]
         saida[f"bacia-{fatia(bacia)}"] = {"nivel": "bacia", "nome": nome, "sub": subs[0] if len(subs) == 1 else None, "usinas": [*g.index]}
         if len(subs) > 1:
             saida |= {f"bacia-{fatia(bacia)}-{fatia(s)}": {"nivel": "bacia", "nome": nome, "sub": s, "parte": True, "toda": f"bacia-{fatia(bacia)}", "usinas": [*g.index[g["sub"] == s]]} for s in subs}

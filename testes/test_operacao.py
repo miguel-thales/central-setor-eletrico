@@ -10,6 +10,7 @@ from PIL import Image
 from central import cascatas, config, intercambio, operacao, referencias, relevo, series
 from central.deposito import gravar_tabela
 from central.fontes import acervo
+from central.grades import BACIAS, _dentro
 from deck_falso import REDE, deck
 
 FIM = pd.Timestamp("2026-12-27")            # o último dia fechado das vazões; a geração vai até a véspera
@@ -27,6 +28,7 @@ Baixo,CANAL,Canal,,,MAR
 #        tipo   sub   nível  volume  chega  turbina  verte  sai  transfere
 VAZAO = {"CIMA": ("RCU", "SE", 700.0, 60.0, 500, 300, 0, 300, 0), "LADO": ("FIO", "SE", 640.0, 50.0, 130, 100, 0, 100, 30), "MEIO": ("FIO", "SE", 600.0, 40.0, 400, 300, 100, 400, 0),
          "FOZ": ("FIO", "S", 500.0, 45.0, 500, 200, 300, 500, 0), "MAR": ("RCU", "S", 400.0, 80.0, 560, 400, 160, 560, 0), "CANAL": ("RBB", "S", 410.0, 10.0, 60, 0, 0, 0, 60)}
+BACIA = {"CIMA": "GRANDE", "LADO": "DOCE", "MEIO": "GRANDE", "FOZ": "PARANA", "MAR": "IJUI", "CANAL": ""}  # como no cadastro do ONS, que conta o Ijuí à parte e às vezes não diz a bacia
 COLUNAS = ("val_nivelmontante", "volume", "val_vazaoafluente", "val_vazaoturbinada", "val_vazaovertida", "val_vazaodefluente", "val_vazaotransferida")
 
 
@@ -38,7 +40,7 @@ def _vazoes(bruto, chave, volume, quando, linhas=None, nome="2026"):
             v = dict(zip(COLUNAS, v))
             if linhas and (v := linhas(i, v, q)) is None:
                 continue
-            t.append({"din_instante": q.isoformat(sep=" ") if chave == "hidro" else q, "id_reservatorio": i, "nom_reservatorio": f"UHE {i}", "tip_reservatorio": tipo, "id_subsistema": sub,
+            t.append({"din_instante": q.isoformat(sep=" ") if chave == "hidro" else q, "id_reservatorio": i, "nom_reservatorio": f"UHE {i}", "nom_bacia": BACIA[i], "tip_reservatorio": tipo, "id_subsistema": sub,
                       **{volume if k == "volume" else k: str(x) for k, x in v.items()}, "val_vazaooutrasestruturas": "0"})
     a = config.BRUTO / chave / f"{nome}.parquet"
     gravar_tabela(pd.DataFrame(t), a, dias=False)
@@ -209,6 +211,20 @@ def test_mapa_liga_so_quem_tem_lugar(rio, bruto):
     assert (u["FOZ"]["produz"], u["FOZ"]["turbinas"], u["FOZ"]["parte"], u["FOZ"]["grupo"], u["CIMA"]["rio"]) == (2, 200, 60, "Alto", "Alto") and u["FOZ"]["agora"]["perdida"] == 600
 
 
+def test_bacia_de_cada_usina(rio):
+    """O rio que o ONS conta à parte entra na bacia em que corre, e quem não tem bacia no cadastro fica com o nome do diagrama. Na lista, primeiro as que têm contorno."""
+    rio()
+    m = cascatas.mapa()
+    assert {u["id"]: u["bacia"] for u in m["usinas"]} == {"CIMA": "grande", "LADO": "doce", "FOZ": "parana", "MAR": "uruguai"}
+    assert m["bacias"] == [{"id": "grande", "nome": "Grande", "contorno": True}, {"id": "parana", "nome": "Paraná até Itaipu", "contorno": True}, {"id": "uruguai", "nome": "Uruguai", "contorno": True}, {"id": "doce", "nome": "Doce"}]
+
+
+def test_rios_contados_a_parte():
+    """Cada um deles está em uma bacia com contorno, e nenhum tem o seu próprio."""
+    assert set(cascatas.DENTRO_DE.values()) <= set(BACIAS) and not set(cascatas.DENTRO_DE) & set(BACIAS)
+    assert [l["id"] for l in cascatas.tabela() if l["rio"] == "Juruena"], "a usina que o mapa separa do Teles Pires"
+
+
 def test_rendimento_do_cadastro_quando_falta_a_medida(rio):
     rio(vertida=lambda i: (0.0, 0.0, 0.0))
     assert cascatas.cadastro()["FOZ"]["produz"] == 9
@@ -367,4 +383,66 @@ def test_base_do_mapa_que_vai_no_site():
     z = (np.asarray(tamanhos["altura"].convert("L"), float) / 255) ** 2 * relevo.ALTO
     em = lambda lat, lon: z[int((n - lat) / (n - s) * len(z)), int((lon - o) / (l - o) * len(z))]
     assert 900 < em(-15.8, -47.9) < 1300 and em(-3.1, -60.0) < 120 and em(-25, -38) == 0 and em(-22.4, -44.6) > 1200  # Brasília, Manaus, o mar e a Mantiqueira
-    assert sum(a.stat().st_size for a in relevo.SAIDA.iterdir()) < 1.5e6
+    assert sum(a.stat().st_size for a in relevo.SAIDA.rglob("*") if a.is_file()) < 11e6
+
+
+def test_imagem_de_satelite_que_vai_no_site():
+    """Os quadros de perto são exatamente os que linhas.json anuncia: o navegador só pede o que existe. A água é azul, e a terra, não."""
+    p = json.loads((relevo.SAIDA / "linhas.json").read_text("utf-8"))["perto"]
+    assert (p["lados"], p["ponto"], len(p["tem"]), {len(f) for f in p["tem"]}) == (relevo.LADOS, relevo.PONTO, relevo.LADOS, {relevo.LADOS})
+    quadros = {a.name: a for a in (relevo.SAIDA / "perto").iterdir()}
+    assert set(quadros) == {f"{l}-{c}.webp" for l, f in enumerate(p["tem"]) for c, v in enumerate(f) if v == "1"} and max(a.stat().st_size for a in quadros.values()) < 120_000
+    s, n, o, l = relevo.AREA
+    pais = np.asarray(Image.open(relevo.SAIDA / "satelite.webp"), float)
+    assert pais.shape == (relevo.INTEIRO, relevo.INTEIRO, 3)
+
+    def cores(lat, lon):
+        """A cor média ali, na imagem do país inteiro e no quadro de perto."""
+        x, y = (lon - o) / (l - o), (n - lat) / (n - s)
+        c, r = int(x * relevo.LADOS), int(y * relevo.LADOS)
+        perto = np.asarray(Image.open(quadros[f"{r}-{c}.webp"]), float)
+        j, i = int((x * relevo.LADOS - c) * relevo.PONTO), int((y * relevo.LADOS - r) * relevo.PONTO)
+        assert perto.shape == (relevo.PONTO, relevo.PONTO, 3)
+        return pais[int(y * len(pais)) - 1:, int(x * len(pais)) - 1:][:3, :3].mean(axis=(0, 1)), perto[max(i - 4, 0):i + 5, max(j - 4, 0):j + 5].mean(axis=(0, 1))
+
+    for lugar in ((-9.75, -41.75), (-4.35, -49.6), (-25.1, -54.45), (-24.1, -45.8)):  # Sobradinho, Tucuruí, Itaipu e o mar
+        assert all(c[2] > c[1] > c[0] for c in cores(*lugar)), lugar
+    for lugar in ((-3.5, -63.5), (-15.0, -47.0), (-7.0, -39.0)):                     # a floresta, o cerrado e a caatinga
+        assert all(c[2] < c[1] for c in cores(*lugar)), lugar
+        assert np.abs(np.subtract(*cores(*lugar))).max() < 30, lugar
+
+
+def _aneis(b, arcos):
+    """As voltas de uma bacia, em (lon, lat), conferindo que cada traço começa onde o anterior acaba e que o último chega ao primeiro."""
+    for volta in b["voltas"]:
+        partes = [arcos[n] if n >= 0 else arcos[~n][::-1] for n in volta]
+        assert all((p[-1] == q[0]).all() for p, q in zip(partes, partes[1:] + partes[:1])), b["nome"]
+        yield np.vstack([p[1:] for p in partes])
+
+
+def test_bacias_que_vao_no_site():
+    """As 13 da central, inteiras: voltas fechadas, do tamanho certo, com a usina de cada uma dentro e o nome em um lugar que é dela."""
+    d = json.loads((relevo.SAIDA / "bacias.json").read_text("utf-8"))
+    assert [(b["id"], b["nome"], b["sub"]) for b in d["bacias"]] == [(series.fatia(k), *v) for k, v in BACIAS.items()]
+    arcos = [np.cumsum(np.array(a).reshape(-1, 2), axis=0) / 1000 for a in d["arcos"]]
+    aneis = {b["nome"]: list(_aneis(b, arcos)) for b in d["bacias"]}
+    dentro = lambda nome, lon, lat: sum(bool(_dentro(np.array([lon]), np.array([lat]), a.ravel().tolist())[0]) for a in aneis[nome]) % 2 == 1
+
+    def area(a):
+        """Mil km². Com o seno da latitude, a projeção guarda a área."""
+        x, y = np.radians(a[:, 0]) * 6.371, np.sin(np.radians(a[:, 1])) * 6.371
+        return abs(np.sum(x * np.roll(y, -1) - np.roll(x, -1) * y)) / 2 * 1000
+
+    for nome, mil_km2, lat, lon, usina in (("Paranaíba", 224, -18.41, -49.10, "Itumbiara"), ("Grande", 144, -20.67, -46.32, "Furnas"), ("Tietê", 73, -22.52, -48.53, "Barra Bonita"), ("Paranapanema", 103, -22.66, -51.36, "Capivara"),
+                                           ("Paraná até Itaipu", 283, -22.48, -52.96, "Porto Primavera"), ("Madeira", 1371, -8.80, -63.95, "Santo Antônio"), ("Teles Pires", 144, -9.35, -56.78, "Teles Pires"), ("Iguaçu", 68, -26.01, -51.67, "Foz do Areia"),
+                                           ("Uruguai", 349, -27.28, -52.38, "Itá"), ("Jacuí", 83, -29.02, -53.19, "Passo Real"), ("São Francisco", 640, -9.43, -40.83, "Sobradinho"), ("Tocantins", 768, -3.83, -49.65, "Tucuruí"), ("Xingu", 510, -3.13, -51.78, "Belo Monte")):
+        assert sum(map(area, aneis[nome])) == pytest.approx(mil_km2, rel=0.01), nome
+        assert [n for n in aneis if dentro(n, lon, lat)] == [nome], usina
+    for b in d["bacias"]:
+        assert [n for n in aneis if dentro(n, *b["miolo"])] == [b["nome"]]
+        x, y = np.array(b["cantos"]).T
+        assert relevo.AREA[2] < x.min() < b["miolo"][0] < x.max() < relevo.AREA[3] and relevo.AREA[0] < y.min() < b["miolo"][1] < y.max() < relevo.AREA[1]
+    # O que o mapa apaga é a terra dos vizinhos: nem o Brasil, nem o mar.
+    fora = [(np.cumsum(np.array(a).reshape(-1, 2), axis=0) / 1000).ravel().tolist() for a in d["vizinhos"]]
+    apaga = lambda lat, lon: any(_dentro(np.array([lon]), np.array([lat]), a)[0] for a in fora)
+    assert apaga(-17, -65) and apaga(-31, -62) and apaga(4, -72) and not any(apaga(*p) for p in ((-15.8, -47.9), (-30, -51.2), (-3.1, -60), (-8.8, -36), (-25, -44), (-23.0, -44.0), (-25.4, -54.4)))

@@ -232,14 +232,15 @@ export function alternar({ rotulo, opcoes, valor, aoMudar, classe = 'segmentos',
   mostrar();
   return g;
 }
-/** Lista de marcar que abre por cima da página. Nada marcado quer dizer todos. */
+/** Lista de marcar que abre por cima da página. Nada marcado quer dizer todos. opcoes: [valor, nome, título do grupo que começa nela]. */
 export function escolhas({ rotulo, todos, opcoes, valor, aoMudar }) {
   const marcados = new Set(valor), texto = () => (!marcados.size ? todos : marcados.size < 3 ? opcoes.filter(([v]) => marcados.has(v)).map(([, nome]) => nome).join(' + ') : `${marcados.size} de ${opcoes.length}`);
   const escolhido = h('span', {}, texto()), limpar = h('button', { type: 'button', class: 'liga', disabled: !marcados.size, onclick: () => { marcados.clear(); linhas.forEach((l) => { l.firstChild.checked = false; }); mudar(); } }, 'Desmarcar');
   const mudar = () => { escolhido.textContent = texto(); limpar.disabled = !marcados.size; aoMudar(opcoes.map(([v]) => v).filter((v) => marcados.has(v))); };
   const linhas = opcoes.map(([v, nome]) => h('label', {}, h('input', { type: 'checkbox', checked: marcados.has(v), onchange: (e) => { if (e.target.checked) marcados.add(v); else marcados.delete(v); mudar(); } }), nome));
-  const busca = opcoes.length > 12 ? h('input', { type: 'search', placeholder: 'Procurar', 'aria-label': `Procurar em ${rotulo}`, oninput: (e) => { const q = sem_acento(e.target.value); linhas.forEach((l, i) => { l.hidden = !sem_acento(opcoes[i][1]).includes(q); }); } }) : null;
-  return h('div', { class: 'campo' }, h('span', {}, rotulo), h('details', { class: 'escolhas' }, h('summary', { title: `Escolher: ${rotulo}` }, escolhido), h('div', { class: 'abertas' }, busca, h('div', { class: 'linhas' }, linhas), limpar)));
+  const grupos = opcoes.map(([, , grupo]) => (grupo ? h('b', {}, grupo) : null));
+  const busca = opcoes.length > 12 ? h('input', { type: 'search', placeholder: 'Procurar', 'aria-label': `Procurar em ${rotulo}`, oninput: (e) => { const q = sem_acento(e.target.value); linhas.forEach((l, i) => { l.hidden = !sem_acento(opcoes[i][1]).includes(q); if (grupos[i]) grupos[i].hidden = Boolean(q); }); } }) : null;
+  return h('div', { class: 'campo' }, h('span', {}, rotulo), h('details', { class: 'escolhas' }, h('summary', { title: `Escolher: ${rotulo}` }, escolhido), h('div', { class: 'abertas' }, busca, h('div', { class: 'linhas' }, linhas.flatMap((l, i) => [grupos[i], l])), limpar)));
 }
 const fecharEscolhas = (fora) => { for (const d of document.querySelectorAll('.escolhas[open]')) if (!fora || !d.contains(fora)) { d.open = false; if (!fora) d.firstChild.focus(); } };
 addEventListener('pointerdown', (e) => fecharEscolhas(e.target));

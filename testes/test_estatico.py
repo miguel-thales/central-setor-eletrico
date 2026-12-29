@@ -27,11 +27,13 @@ def test_grava_e_regrava(tmp_path, poucas):
     (alvo / "dados" / "sobra.json").write_text("{}")
     (alvo / "mapa" / "velho.webp").write_bytes(b"")
     estatico.exportar(str(alvo), lambda m: None)
-    assert sorted(a.name for a in (alvo / "mapa").iterdir()) == ["altura.webp", "linhas.json", "relevo.webp"]  # o chão do mapa 3D vai junto
+    assert sorted(a.name for a in (alvo / "mapa").iterdir()) == ["altura.webp", "bacias.json", "linhas.json", "perto", "relevo.webp", "satelite.webp"]  # a base do mapa 3D vai junto
+    assert len(list((alvo / "mapa" / "perto").iterdir())) == len(list((estatico.WEB / "mapa" / "perto").iterdir())) > 200
     assert 'data-modo="estatico"' in (alvo / "index.html").read_text("utf-8") and (alvo / "js" / "paginas" / "mesa.js").exists()
     assert not (alvo / "dados" / "sobra.json").exists()
     assert json.loads((alvo / "dados" / "serie" / "a" / "b.json").read_text()) == {"x": [1, None]}
-    assert "opendatacommons.org/licenses/odbl" in (alvo / "dados" / "LICENCAS.txt").read_text("utf-8")
+    licencas = (alvo / "dados" / "LICENCAS.txt").read_text("utf-8")
+    assert "opendatacommons.org/licenses/odbl" in licencas and "© ESA WorldCover project 2021" in licencas
 
 
 def test_leva_pronta_a_temperatura_do_ecmwf(tmp_path, poucas):

@@ -21,6 +21,8 @@ import pandas as pd
 
 from . import config, painel, series
 from .deposito import brutos, con, guardado, ler_parquet
+from .ena import nome_da_bacia
+from .grades import BACIAS
 from .painel import _dia, _lista, _num, pt
 from .series import fatia, vertida_inteira
 
@@ -34,6 +36,8 @@ MEDIDAS = {"nivel": "val_nivelmontante", "volume": "val_volumeutilcon", "afluent
            "outras": "val_vazaooutrasestruturas", "defluente": "val_vazaodefluente", "transferida": "val_vazaotransferida"}
 VAZOES = [k for k in MEDIDAS if k not in ("nivel", "volume")]
 FALTA = 0.2                  # em algumas usinas, como as do Paranapanema, o ONS deixa zerada a energia da água vertida: abaixo desta parte da conta, é falta de dado
+# Os rios que o cadastro do ONS conta como bacia própria e que correm dentro de uma das que têm contorno no mapa.
+DENTRO_DE = {"ANTAS": "JACUI", "ARIPUANA": "MADEIRA", "COMEMORACAO": "MADEIRA", "GUAPORE": "MADEIRA", "JAMARI": "MADEIRA", "IJUI": "URUGUAI"}
 ENERGIA = ("geracao", "perdida", "cabia")  # MWmed: o que gerou, o que a água vertida teria gerado e quanto disso caberia nas turbinas
 
 
@@ -338,10 +342,18 @@ def resumo() -> dict:
 
 # ---------------------------------------------------------------- o mapa em três dimensões
 
+@guardado
+def _bacias() -> dict[str, str]:
+    """A bacia de cada usina, pelo cadastro do ONS. Ele conta a usina Juruena no Teles Pires, que é outro rio: os dois só se juntam para formar o Tapajós."""
+    with con() as c:
+        do_ons = dict(c.execute(f"select trim(id_reservatorio), arg_max(trim(nom_bacia), din_instante) from {ler_parquet(brutos('hidro')[-2:])} where trim(nom_bacia) <> '' group by 1").fetchall())
+    return {l["id"]: "JURUENA" if l["rio"] == "Juruena" else DENTRO_DE.get(b, b) for l in tabela() if (b := do_ons.get(l["id"]))}
+
+
 def mapa() -> dict:
     """Cada usina no lugar dela, com o dia fechado e as últimas 24 horas. Só entra quem tem coordenada no cadastro do ONS. `guarda` é a energia que cabe no
     reservatório cheio, em MW médios por um mês, contando a que a água ainda gera nas usinas de baixo."""
-    d, a, cad = diarias(), agora(), cadastro()
+    d, a, cad, bacias = diarias(), agora(), cadastro(), _bacias()
     ate = d["quando"].max()
     hoje = d[d["quando"] == ate].set_index("id")
     dia_ear, parte = painel._representa()
@@ -356,13 +368,16 @@ def mapa() -> dict:
             sem.append(l["nome"])
             continue
         q = hoje.loc[i]
-        saida.append({"id": i, "nome": l["nome"], "lat": round(c["lat"], 4), "lon": round(c["lon"], 4), "tipo": TIPOS.get(q["tipo"], "fio"), "sub": q["sub"], "diagrama": fatia(l["diagrama"]), "grupo": l["diagrama"], "rio": l["rio"],
+        saida.append({"id": i, "nome": l["nome"], "lat": round(c["lat"], 4), "lon": round(c["lon"], 4), "tipo": TIPOS.get(q["tipo"], "fio"), "sub": q["sub"], "diagrama": fatia(l["diagrama"]), "grupo": l["diagrama"], "rio": l["rio"], "bacia": fatia(bacias.get(i, l["diagrama"])),
                       "jusante": l["jusante"], "desvio": l["desvio"], "util": _num(c["util"], 0), "maximo": _num(c["maximo"], 2), "minimo": _num(c["minimo"], 2), "produz": _num(c["produz"], 3), "turbinas": _num(c["turbinas"], 0),
                       **{k: _limpo(k, q[k]) for k in MEDIDAS if pd.notna(q[k])}, "parte": _num(parte_vertida(q), 0), "geracao": _num(q["geracao"], 0), "perdida": _num(q["perdida"], 0),
                       "ear": parte.get(q["ons"]), "guarda": _num(sum(p / 100 * cabe.get(s, 0) for s, p in parte.get(q["ons"], {}).items()) or None, 0), "agora": _da_vez(a, i) if a is not None and i in a.index else None, **({"conta": 1} if _da_conta(q.to_frame(ate).T).any() else {})})
     com, por = {x["id"] for x in saida}, {l["id"]: l for l in tabela()}
+    # Primeiro as bacias com contorno, na ordem de sempre; depois as outras, em ordem alfabética.
+    achadas = {bacias.get(x["id"], por[x["id"]]["diagrama"]) for x in saida}
+    lista = [{"id": fatia(b), "nome": BACIAS[b][0], "contorno": True} for b in BACIAS if b in achadas] + sorted(({"id": fatia(b), "nome": nome_da_bacia(b)} for b in achadas if b not in BACIAS), key=lambda x: x["nome"])
     for x in saida:  # a ligação pula quem não tem lugar no mapa
         for k in ("jusante", "desvio"):
             while x[k] and x[k] not in com:
                 x[k] = por[x[k]]["jusante"] or por[x[k]]["desvio"]
-    return {"dia": ate.date().isoformat(), "agora": horarias()["quando"].max().isoformat() if a is not None else None, "dia_ear": dia_ear, "energia_ate": energia_ate(), "usinas": saida, "sem_lugar": sem}
+    return {"dia": ate.date().isoformat(), "agora": horarias()["quando"].max().isoformat() if a is not None else None, "dia_ear": dia_ear, "energia_ate": energia_ate(), "bacias": lista, "usinas": saida, "sem_lugar": sem}

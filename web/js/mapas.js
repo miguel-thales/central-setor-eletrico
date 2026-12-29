@@ -103,6 +103,24 @@ export function semAquecimento(campo, meses) {
   return (k) => celulas.map((v) => v?.[k] ?? null);
 }
 
+// ---------------------------------------------------------------- as bacias inteiras
+
+export const lerJson = (u) => fetch(u).then((r) => { if (!r.ok) throw new Error(`Não abri ${u}.`); return r.json(); });
+/** Os traços vêm como o primeiro ponto e o passo de cada um para o seguinte, em centésimos ou milésimos de grau. */
+export const abrirTraco = (t, por) => { let x = 0, y = 0; const p = []; for (let i = 0; i < t.length; i += 2) p.push([(x += t[i]) / por, (y += t[i + 1]) / por]); return p; };
+let inteiras = null;
+/** As 13 bacias da nascente à foz. `divisas` são os traços, e cada bacia diz de quais ela é feita (`arcos`) e dá as voltas fechadas (`aneis`). `vizinhos` é a terra fora do Brasil. */
+export const abrirBacias = () => (inteiras ??= lerJson('mapa/bacias.json').then((b) => {
+  const divisas = b.arcos.map((t) => abrirTraco(t, 1000)), volta = (v) => v.flatMap((n) => (n >= 0 ? divisas[n] : [...divisas[~n]].reverse()).slice(1));
+  return { divisas, vizinhos: b.vizinhos.map((t) => abrirTraco(t, 1000)), bacias: b.bacias.map((x) => ({ ...x, aneis: x.voltas.map(volta), arcos: new Set(x.voltas.flat().map((n) => (n >= 0 ? n : ~n))) })) };
+}).catch((e) => { inteiras = null; throw e; }));
+/** Os contornos da rota mapa/contornos com as bacias inteiras: os dela param nas últimas usinas, que é onde a média de chuva é medida. Num mapa pequeno basta um ponto a cada 0,05°. */
+export async function contornosInteiros() {
+  const [c, b] = await Promise.all([dados('mapa/contornos'), abrirBacias().catch(() => null)]);
+  const ralo = (anel) => { let [a, o] = [Infinity, Infinity]; return anel.flatMap(([x, y]) => (Math.hypot(x - a, y - o) < 0.05 ? [] : [(a = x), (o = y)])); };
+  return b ? { ...c, bacias: b.bacias.map((x) => ({ nome: x.nome, aneis: x.aneis.map(ralo) })) } : c;
+}
+
 // ---------------------------------------------------------------- desenho
 
 let vezes = 0;
@@ -164,7 +182,8 @@ export function mapa(op) {
       g.append(s('path', { d: traco(contornos.costa), fill: 'none', stroke: 'var(--costa)', 'stroke-width': op.bacias ? 1 : 0.8 }));
       if (op.estados || op.bacias) g.append(s('path', { d: traco(contornos.ufs), fill: 'none', stroke: op.estados ? 'var(--tinta)' : 'var(--costa)', 'stroke-width': op.estados ? 0.8 : 0.6, opacity: op.estados ? 0.5 : 0.8 }));
       if (op.bacias) {
-        g.append(s('path', { d: traco(contornos.bacias.flatMap((b) => b.aneis)), fill: 'none', stroke: 'var(--tinta)', 'stroke-width': op.mini ? 1 : 1.3 }));
+        const d = traco(contornos.bacias.flatMap((b) => b.aneis)), fio = op.mini ? 1 : 1.3; // o claro por baixo separa a linha das cores escuras
+        g.append(s('path', { d, fill: 'none', stroke: 'var(--quadro)', 'stroke-width': fio + 1.4, opacity: 0.6 }), s('path', { d, fill: 'none', stroke: 'var(--tinta)', 'stroke-width': fio }));
       }
     }
     if (op.moldura) g.append(s('rect', { x: px(op.moldura.oeste), y: py(op.moldura.norte), width: (op.moldura.leste - op.moldura.oeste) * k, height: (op.moldura.norte - op.moldura.sul) * k, fill: 'none', stroke: 'var(--tinta)', 'stroke-width': 1.2, 'stroke-dasharray': '5 4' }));

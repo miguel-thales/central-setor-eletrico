@@ -1,7 +1,7 @@
 // Temperatura nos próximos meses: quanto NMME e modelos europeus se afastam da média, por subsistema, por cidade e em mapa.
 import { h, dados, num, sinal, MESES, MESES_LONGOS, NOMES, SUBS, segmentos, cabeca, trocar, gravar, secao } from '../nucleo.js';
 import { calor, divergente } from '../calor.js';
-import { mapas, abrir, media, mesDe, AMERICA, DESVIO_MESES, COPERNICUS } from '../mapas.js';
+import { mapas, abrir, media, mesDe, AMERICA, DESVIO_MESES, COPERNICUS, contornosInteiros } from '../mapas.js';
 import { fatos, mesAno, notas } from '../clima/comum.js';
 
 const CONJUNTOS = { nmme: 'NMME', europeus: 'Europeus' }, REF = ['nmme', 'europeus'], ESCALA = divergente(-3, 0, 3);
@@ -28,14 +28,14 @@ function porCidade(t, conjunto, quais, op) {
 }
 
 async function painelDeMapas(t) {
-  const [m, contornos] = await Promise.all([dados('mapa/meses'), dados('mapa/contornos')]), campos = Object.fromEntries(Object.entries(m.temperatura).filter(([, c]) => c).map(([k, c]) => [k, abrir(c)]));
+  const [m, contornos] = await Promise.all([dados('mapa/meses'), contornosInteiros()]), campos = Object.fromEntries(Object.entries(m.temperatura).filter(([, c]) => c).map(([k, c]) => [k, abrir(c)]));
   const conjuntos = Object.keys(CONJUNTOS).filter((c) => campos[c]), inicio = mesDe(t.eixo[0]), tres = (k) => [0, 1, 2].map((i) => inicio + 3 * k + i), quantos = Math.ceil(t.eixo.length / 3);
   let bloco = 0;
   const alvo = h('div', { class: 'pilha' }), nome = (ms) => `${MESES[ms[0] % 12]} a ${MESES[ms.at(-1) % 12]}/${Math.floor(ms.at(-1) / 12)}`;
   const desenhar = () => trocar(alvo, async () => conjuntos.map((c) => {
     const quais = tres(bloco).filter(campos[c].tem);
     if (!quais.length) return h('p', { class: 'vazio' }, `${c === 'nmme' ? 'O NMME não prevê' : 'Os modelos europeus não preveem'} estes meses.`);
-    return mapas({ titulo: `Temperatura prevista ${c === 'nmme' ? 'pelo NMME' : 'pelos modelos europeus'}`, sub: `Diferença para a média do mês, em °C, contra ${BASES[c]}.`, cores: DESVIO_MESES, area: AMERICA, contornos, estados: true, unidade: '°C', casas: 1, medida: 'Diferença', colunas: 3, campo: campos[c],
+    return mapas({ titulo: `Temperatura prevista ${c === 'nmme' ? 'pelo NMME' : 'pelos modelos europeus'}`, sub: `Diferença para a média do mês, em °C, contra ${BASES[c]}. Linha forte: bacias; linha fina: estados.`, cores: DESVIO_MESES, area: AMERICA, contornos, bacias: true, estados: true, unidade: '°C', casas: 1, medida: 'Diferença', colunas: 3, campo: campos[c],
       itens: quais.map((x) => ({ titulo: `${MESES_LONGOS[x % 12]} de ${Math.floor(x / 12)}`, valores: media(campos[c], [x]) })), ref: c, fonte: `${c === 'nmme' ? 'NOAA, NMME' : 'Copernicus, C3S'} em grade de 2°, pelo monitor de teleconexões; contornos do IBGE`, nota: c === 'europeus' ? COPERNICUS : null });
   }));
   await desenhar();

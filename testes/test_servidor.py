@@ -104,6 +104,7 @@ def test_paginas_abrem():
     assert "Central do Setor Elétrico" in web.get("/").text
     assert web.get("/js/app.js").status_code == 200 and web.get("/central/config.py").status_code == 404
     assert web.get("/mapa/relevo.webp").headers["content-type"] == "image/webp" and web.get("/mapa/linhas.json").json()["ufs"]
+    assert web.get("/mapa/perto/10-10.webp").status_code == 200 and web.get("/mapa/perto/0-19.webp").status_code == 404
 
 
 @pytest.mark.parametrize("corpo, esperado", [('{"fontes": []}', "central"), ('{"fontes": [], "copia": true}', "outro"), ("[1]", "outro"), ("<html>", "outro")])

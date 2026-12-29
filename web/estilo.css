@@ -122,6 +122,8 @@ input[type=range], input[type=checkbox] { accent-color: var(--destaque); }
 .escolhas .linhas { width: 100%; max-height: 300px; overflow: auto; scrollbar-width: thin; }
 .escolhas label { display: flex; align-items: center; gap: 8px; padding: 4px 6px; border-radius: 6px; cursor: pointer; }
 .escolhas label:hover { background: var(--leve); }
+.escolhas .linhas b { display: block; padding: 8px 6px 2px; font-size: 12px; font-weight: 600; color: var(--tinta2); }
+.escolhas .linhas b:first-child { padding-top: 0; }
 .escolhas .liga { padding: 0 6px; font-size: 13px; }
 .escolhas .liga:disabled { color: var(--tinta3); text-decoration: none; cursor: default; }
 .subabas { display: flex; flex-wrap: wrap; gap: 4px 20px; border-bottom: 1px solid var(--borda); margin: 4px 0 20px; }
@@ -219,9 +221,19 @@ figure { margin: 0; }
 .cena3d:has(canvas:focus-visible) { outline: 2px solid var(--foco); outline-offset: 2px; }
 .nomes3d { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
 .nome3d { position: absolute; top: 0; left: 0; padding: 2px 5px; border-radius: 5px; background: rgb(255 255 255 / .86); color: var(--tinta2); font-size: 11px; line-height: 13px; text-align: center; white-space: nowrap; }
+.nome3d::after { content: ''; position: absolute; top: 100%; left: var(--pe, 50%); width: 1px; height: var(--fio, 0); background: var(--tinta2); }
+.satelite .nome3d::after { background: #fff; }
 .nome3d b { display: block; font-size: 12px; font-weight: 650; color: var(--tinta); }
 .nome3d.escolhida { z-index: 1; background: var(--quadro); box-shadow: 0 0 0 1.5px var(--destaque); }
 .uf3d { position: absolute; top: 0; left: 0; width: 18px; font-size: 11px; line-height: 16px; text-align: center; color: var(--tinta3); }
+.bacia3d { position: absolute; top: 0; left: 0; font-size: 12px; font-weight: 600; line-height: 16px; letter-spacing: .04em; text-align: center; white-space: nowrap; color: var(--tinta2); text-shadow: 0 0 3px #fff, 0 0 3px #fff, 0 0 3px #fff; }
+.satelite .uf3d, .satelite .bacia3d { color: #fff; text-shadow: 0 0 3px rgb(12 24 18 / .9), 0 0 2px rgb(12 24 18 / .9); }
+.bacia3d.quieta { font-weight: 500; color: var(--tinta3); }
+.satelite .bacia3d.quieta { color: rgb(255 255 255 / .85); }
+.satelite.claro .bacia3d.quieta { color: var(--tinta2); text-shadow: 0 0 3px #fff, 0 0 3px #fff, 0 0 3px #fff; }
+.fundo3d { position: absolute; left: 10px; bottom: 10px; }
+.fundo3d > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.fundo3d .segmentos { box-shadow: 0 1px 3px rgb(15 29 49 / .25); }
 .comandos3d { position: absolute; top: 10px; right: 10px; display: grid; gap: 5px; }
 .comandos3d button { display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 1px solid var(--borda); border-radius: 8px; background: var(--quadro); box-shadow: 0 1px 3px rgb(15 29 49 / .12); font-size: 12px; font-weight: 650; }
 .comandos3d button:hover, .comandos3d button[aria-pressed=true] { background: var(--destaque-leve); border-color: var(--destaque); }
@@ -426,6 +438,7 @@ a.placa:focus-visible { outline-offset: -3px; border-radius: 10px; }
   .cena3d { height: min(62vh, 98vw); }
   .comandos3d { position: static; grid-auto-flow: column; justify-content: center; margin-top: 10px; }
   .comandos3d button { width: 42px; height: 40px; }
+  .fundo3d { position: static; justify-items: center; margin-top: 10px; }
   .rios { flex-wrap: nowrap; overflow-x: auto; margin-right: -14px; padding: 2px 14px 6px 0; scrollbar-width: none; }
   .mapas { grid-template-columns: minmax(0, 1fr); }
   main { padding: 16px 14px 32px; }

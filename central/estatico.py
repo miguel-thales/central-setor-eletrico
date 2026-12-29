@@ -39,7 +39,9 @@ carga-liquida-prevista, pld-estimado e intercambio usam também o deck do DESSEM
 ele traz a data do deck, a hora em que o modelo rodou e a hora da leitura. Em intercambio, vêm dele todos os limites; "limite_de" diz de que deck é o de cada dia. O deck não é dado aberto. O que vem dele segue o termo de uso do site da CCEE
 (https://www.ccee.org.br/web/guest/termos-de-uso), que só permite reproduzir sem fim lucrativo e com a fonte, a data e a hora.
 
-A pasta mapa/ traz o relevo do ETOPO 2022 (NOAA) e os rios e lagos do Natural Earth, reduzidos pela central. Os dois são de domínio público.
+A pasta mapa/ traz o relevo do ETOPO 2022 (NOAA) e os rios e lagos do Natural Earth, reduzidos pela central. Os dois são de domínio público. Nela, satelite.webp e perto/ são a imagem do Sentinel-2:
+© ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium, Creative Commons Atribuição 4.0 (https://creativecommons.org/licenses/by/4.0/).
+A central reduziu, clareou e sombreou a imagem, pintou as represas e completou a água da costa, onde a imagem acaba. bacias.json vem das bacias hidrográficas do IBGE, de 2021, simplificadas; a divisa entre o Paranaíba e o Paraná é cálculo da central.
 
 Os demais vêm de ONS e CCEE (Creative Commons Atribuição), NOAA (domínio público), ECMWF, Copernicus, CHIRPS e UNIFEI.
 Os créditos completos estão na página Fontes.

@@ -49,7 +49,8 @@ const creditos = (deck) => secao('Créditos e licenças', 'A central transforma 
   ['CHIRPS v3', ['Chuva por mês. ', link('https://doi.org/10.15780/G2JQ0P', 'Climate Hazards Center, UC Santa Barbara'), ', ', CCBY(), ', modificada.']],
   ['UNIFEI', ['Índices do Atlântico Sul: ', link('https://meteorologia.unifei.edu.br/teleconexoes/', 'grupo de Souza e Reboita'), '.']],
   ['IBGE', 'População das cidades, estimativa de 2026, e contornos de bacias e estados. Linha de costa: Natural Earth.'],
-  ['Mapa 3D das usinas', ['Relevo: ', link('https://www.ncei.noaa.gov/products/etopo-global-relief-model', 'ETOPO 2022'), ', da NOAA. Rios e lagos: ', link('https://www.naturalearthdata.com', 'Natural Earth'), '. Os dois são de domínio público e foram reduzidos pela central.']],
+  ['Mapa 3D das usinas', ['Relevo: ', link('https://www.ncei.noaa.gov/products/etopo-global-relief-model', 'ETOPO 2022'), ', da NOAA. Rios e lagos: ', link('https://www.naturalearthdata.com', 'Natural Earth'), '. Os dois são de domínio público e foram reduzidos pela central. Imagem de satélite: © ',
+    link('https://esa-worldcover.org/en/data-access', 'ESA WorldCover 2021'), ', com dados modificados do Copernicus Sentinel (2021) processados pelo consórcio ESA WorldCover, licença CC BY 4.0; a central reduziu, clareou e sombreou a imagem, pintou as represas e completou a água da costa, onde a imagem acaba. Bacias: IBGE, de 2021, simplificadas.']],
 ].flatMap(([k, v]) => [h('dt', {}, k), h('dd', {}, v)])));
 
 export default async function fontes() {

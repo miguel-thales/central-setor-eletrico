@@ -2,7 +2,7 @@
 import { h, dados, serie, num, sinal, dia, data, ms, iso, NOMES, SUBS, segmentos, cabeca, tabela, trocar, gravar, secao, aviso } from '../nucleo.js';
 import { grafico, dispersao } from '../graficos.js';
 import { calor, divergente } from '../calor.js';
-import { mapas, abrir, AMERICA, TEMPERATURA, DESVIO_DIAS } from '../mapas.js';
+import { mapas, abrir, AMERICA, TEMPERATURA, DESVIO_DIAS, contornosInteiros } from '../mapas.js';
 import { CC_BY, fatos, fora, notas } from '../clima/comum.js';
 
 const MODELOS = { gefs: 'GEFS', ecmwf: 'ECMWF' }, SEMANA = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
@@ -78,9 +78,10 @@ function porCidade(t, l, modelo, medida, mostra, quais, op) {
   });
 }
 
+const LINHAS = 'Linha forte: bacias; linha fina: estados.';
 /** Mapas dos dois modelos no mesmo período. No arquivo, cada "mês" é um dia da rodada. */
 async function painelDeMapas(t) {
-  const [m, contornos] = await Promise.all([dados('mapa/temperatura'), dados('mapa/contornos')]), modelos = Object.keys(MODELOS).filter((k) => m.modelos[k]);
+  const [m, contornos] = await Promise.all([dados('mapa/temperatura'), contornosInteiros()]), modelos = Object.keys(MODELOS).filter((k) => m.modelos[k]);
   const campos = Object.fromEntries(modelos.map((k) => [k, Object.fromEntries(['max', 'min', 'dif'].map((v) => [v, abrir({ ...m.grade, b64: m.modelos[k][v] })]))]));
   const semanas = t.semanas.filter((s) => s.dias > 2), PERIODOS = [...semanas.map((s, i) => [`s${i}`, periodo(s)]), ['dia', 'Um dia']], MEDIDA = [['max', 'Máxima'], ['min', 'Mínima'], ['dif', 'Diferença da média']];
   let quando = `s${Math.min(t.principal, semanas.length - 1)}`, medida = 'max', n = 1;
@@ -95,7 +96,7 @@ async function painelDeMapas(t) {
     }).filter(Boolean);
     const que = MEDIDA.find(([k]) => k === medida)[1];
     return mapas({ titulo: `${dif ? 'Diferença da média da época' : `Temperatura ${que.toLowerCase()}`}, ${unico ? `${semana(dias[n])}, ${data(dias[n])}` : `média de ${periodo(s)}`}`,
-      sub: dif ? `Média do dia de cada modelo contra a média dele mesmo para a época, ${t.base}, em °C.` : 'Em °C, como cada modelo publica, em células de 0,5°. Linha fina: estados.', cores: dif ? DESVIO_DIAS : TEMPERATURA, area: AMERICA, contornos, estados: true, unidade: '°C', casas: 1, sinal: dif, medida: que, itens, colunas: 2, ref: REF, fonte: 'NOAA (GEFS) e ECMWF; contornos do IBGE; cálculo da central' });
+      sub: dif ? `Média do dia de cada modelo contra a média dele mesmo para a época, ${t.base}, em °C. ${LINHAS}` : `Em °C, como cada modelo publica, em células de 0,5°. ${LINHAS}`, cores: dif ? DESVIO_DIAS : TEMPERATURA, area: AMERICA, contornos, bacias: true, estados: true, unidade: '°C', casas: 1, sinal: dif, medida: que, itens, colunas: 2, ref: REF, fonte: 'NOAA (GEFS) e ECMWF; contornos do IBGE; cálculo da central' });
   });
   await desenhar();
   return h('div', {}, h('div', { class: 'filtros', style: { margin: '8px 0 12px' } }, segmentos({ rotulo: 'Medida', valor: medida, opcoes: MEDIDA, aoMudar: (v) => { medida = v; desenhar(); } }),

@@ -53,7 +53,7 @@ Não há senha: quem estiver na mesma rede vê tudo, inclusive o que estiver na 
 | Operação do dia | O que o ONS programou e o que aconteceu: carga, geração por fonte, troca entre as regiões, reservatórios e água vertida, por dia e por hora |
 | Intercâmbio e limites | Quanto passa em cada caminho entre as regiões, quanto podia passar e o que isso fez com o preço |
 | Diagramas das usinas | Cada rio com as usinas na ordem da água: quanto chega, quanto gera, quanto verte e o nível, no dia e nas últimas 24 horas |
-| Mapa 3D das usinas | As usinas no lugar de cada uma, sobre o relevo e os rios: água, reservatório ou geração |
+| Mapa 3D das usinas | As usinas no lugar de cada uma, sobre a imagem de satélite ou o relevo: água, reservatório ou geração, com o contorno das bacias e filtro por bacia |
 | Entenda a operação | O que é cada conceito, com exemplos que você mexe e os números do dia |
 | Hidrologia | EAR e ENA por subsistema, REE e bacia; matriz de ENA desde 2000; reservatórios com volume, vazão e quanto cada um representa do armazenamento do subsistema |
 | ENA | A ENA bruta de cada ano hidrológico sobre os mesmos dias, com filtro de submercado, bacia, usina, mês e ano, em MWmed ou % da MLT; os últimos nove dias, de que bacia veio a mudança e a posição do ano desde 2000 |
@@ -109,6 +109,8 @@ Não há senha: quem estiver na mesma rede vê tudo, inclusive o que estiver na 
 - **O limite é o do plano, e não o do tempo real.** Na operação o ONS o refaz conforme as usinas e as linhas do momento, e por isso o medido pode passar dele por algumas horas.
 - **O máximo de cada usina nas turbinas** é o maior dia dela nos últimos dez anos, sem os casos isolados. Não é o engolimento de projeto.
 - **O mapa 3D** é desenhado no próprio navegador, sem biblioteca nem serviço de mapa. Em computador sem placa de vídeo compatível, abre um mapa plano com os mesmos números. O relevo tem a altura exagerada, para se ver; as posições são as que o ONS publica.
+- **As bacias do mapa.** Treze têm contorno, o do IBGE, e as outras só entram na lista do filtro. A bacia de cada usina é a do cadastro do ONS, com os rios que ele conta à parte na bacia em que correm (Antas no Jacuí; Ijuí no Uruguai; Aripuanã, Comemoração, Guaporé e Jamari no Madeira) e a usina Juruena separada do Teles Pires. O IBGE não separa o Paranaíba do Paraná: a central achou essa divisa pela altura do terreno, e o Paranaíba sai com 224 mil km², perto dos 223 mil da bacia oficial.
+- **A imagem de satélite** é a mediana de 2021 do Sentinel-2, com 450 m por ponto, e não muda com os dados. As represas são pintadas no contorno do Natural Earth, que não acompanha o nível do reservatório.
 
 ### ENA por ano hidrológico
 
@@ -308,7 +310,7 @@ central.bat exportar <pasta>     cópia de leitura, igual ao site, para publicar
 central.bat arquivar             copia para referencias/ o que nenhuma fonte guarda: previsão sazonal, temperatura medida e PLD estimado; no site é automático
 central.bat liberar ccee         encerra a pausa depois que a CCEE liberar o acesso
 central.bat reconstruir          refaz a ENA estimada de 1970 a 1999, se o ONS revisar a vazão antiga
-central.bat relevo <pasta>       refaz o fundo do mapa 3D, com o relevo do ETOPO 2022 e os rios e lagos do Natural Earth (dez segundos)
+central.bat relevo <pasta>       refaz a base do mapa 3D: relevo, rios, imagem de satélite e bacias (quatro minutos; central/relevo.py diz de onde vêm os arquivos)
 central.bat medias <pasta>       refaz o histórico da chuva mensal e a média do GEFS e do ECMWF, se uma das fontes trocar de versão (uma hora, uns 3 GB)
 central.bat ajuste <pasta>       refaz a conta que leva a temperatura dos modelos para cada cidade (uma hora, uns 5 GB)
 central.bat prova <pasta>        refaz a conta do vento e o teste da carga líquida e do PLD estimado (uma hora, uns 3 GB)
@@ -370,4 +372,4 @@ As áreas, a carga e parte da temperatura medida vêm do deck do [PrevCarga-DESS
 
 A chuva observada por mês e a média com que a previsão de chuva de 15 dias se compara vêm do [CHIRPS v3](https://doi.org/10.15780/G2JQ0P) (Climate Hazards Center, UC Santa Barbara, CC BY 4.0), modificado pela central: médias em células de 0,5°, por bacia e por período.
 
-O relevo do mapa 3D vem do [ETOPO 2022](https://www.ncei.noaa.gov/products/etopo-global-relief-model), da NOAA, e os rios e lagos, do [Natural Earth](https://www.naturalearthdata.com), reduzidos pela central. Os dois são de domínio público.
+O relevo do mapa 3D vem do [ETOPO 2022](https://www.ncei.noaa.gov/products/etopo-global-relief-model), da NOAA, e os rios e lagos, do [Natural Earth](https://www.naturalearthdata.com), reduzidos pela central. Os dois são de domínio público. A imagem de satélite é a do [ESA WorldCover 2021](https://esa-worldcover.org/en/data-access): © ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); a central a reduziu, clareou e sombreou, pintou as represas e completou a água da costa, onde a imagem acaba. Os contornos das bacias são os do IBGE, de 2021, simplificados.

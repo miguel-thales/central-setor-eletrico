@@ -28,8 +28,8 @@ def main() -> int:
     j.add_argument("pasta", help="pasta de trabalho: guarda o que já baixou e pode ser apagada no fim")
     v = sub.add_parser("prova", help="refaz a conta do vento e o teste da carga líquida e do PLD estimado em dias passados, quando o GEFS ou o ECMWF trocar de versão ou houver muito parque eólico novo (uma hora, uns 3 GB)")
     v.add_argument("pasta", help="pasta de trabalho: guarda o que já baixou e pode ser apagada no fim")
-    r = sub.add_parser("relevo", help="refaz o chão do mapa 3D das usinas (web/mapa/) a partir de três arquivos públicos (dez segundos; só se a área ou as cores mudarem)")
-    r.add_argument("pasta", help="pasta com etopo.npy, ne_10m_rivers_lake_centerlines.zip e ne_10m_lakes.zip; central/relevo.py diz de onde vêm")
+    r = sub.add_parser("relevo", help="refaz a base do mapa 3D das usinas (web/mapa/): o relevo, a imagem de satélite e as bacias (quatro minutos; só se a área ou as cores mudarem)")
+    r.add_argument("pasta", help="pasta com o relevo, os rios, os lagos, os quadros do satélite e as bacias; central/relevo.py diz o nome de cada arquivo e de onde ele vem")
     sub.add_parser("situacao", help="mostra até quando vai cada série")
     sub.add_parser("arquivar", help="copia para referencias/ o que nenhuma fonte guarda: as rodadas novas da previsão sazonal, a temperatura medida de cada mês e o PLD que a central estimou antes de o preço sair (o robô do site usa)")
     e = sub.add_parser("exportar", help="grava uma cópia estática da central em uma pasta")
@@ -78,9 +78,10 @@ def main() -> int:
     elif o.comando == "relevo":
         from pathlib import Path
 
-        from .relevo import montar as desenhar
+        from . import relevo
 
-        print(desenhar(Path(o.pasta)))
+        for parte in (relevo.montar, relevo.satelite, relevo.bacias):
+            print(parte(Path(o.pasta)))
     elif o.comando == "medias":
         from .atualizacao import montar
         from .medias import ARQUIVO, refazer, refazer_historico

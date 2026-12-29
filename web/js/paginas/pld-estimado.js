@@ -26,7 +26,7 @@ function mapaDosDias(r, oque, emPe) {
   const iguais = dias.every((d) => SUBS.every((s) => Math.abs(valor(d, s) - valor(d, 'SE')) < .05)), v = dias.findIndex((d, k) => k && d.piso !== dias[k - 1].piso);
   return largo(calor({
     titulo: 'PLD médio de cada dia', sub: `Média das 24 horas, em R$/MWh. Publicado pela CCEE até ${data(r.ultimo)}${r.deck?.pld ? ', o último dia pelo resultado do DESSEM' : ''}; daí em diante, ${oque === 'mediana' ? 'pela mediana' : 'pelo valor esperado'} que a central estima para cada hora.`, ref: refDe(r), fonte: fonteDe(r), unidade: 'R$/MWh',
-    nota: [iguais && 'Os quatro submercados estão com o mesmo preço nesses dias.', v > 0 && `Em ${dia(dias[v].dia)} o piso ${dias[v].piso < dias[v - 1].piso ? 'cai' : 'sobe'} de ${reais(dias[v - 1].piso, 2)} para ${reais(dias[v].piso, 2)}.`].filter(Boolean).join(' ') || null,
+    nota: [iguais && 'Os quatro submercados estão com o mesmo preço nesses dias.', v > 0 && `Em ${dia(dias[v].dia)} o piso ${(dias[v].piso < dias[v - 1].piso ? ['cai', 'caiu'] : ['sobe', 'subiu'])[+(dias[v].i == null)]} de ${reais(dias[v - 1].piso, 2)} para ${reais(dias[v].piso, 2)}.`].filter(Boolean).join(' ') || null,
     escala, pontas: [reais(escala.min), `${reais(escala.max)} ou mais`],
     ...(emPe ? { nomeLinhas: 'Dia', linhas: dias.map((d) => ({ nome: diaDa(d.dia), secao: d.i == null ? 'Publicado pela CCEE' : 'Estimativa da central' })), colunas: SUBS.map((s) => ({ nome: CURTOS[s], completo: NOMES[s] })), celula: (i, j) => celula(dias[i], SUBS[j]) }
       : { nomeLinhas: 'Submercado', linhas: SUBS.map((s) => ({ nome: CURTOS[s] })), faixas: [{ nome: 'Publicado pela CCEE', n }, { nome: 'Estimativa da central', n: r.dias.length }], divisa: n, celula: (i, j) => celula(dias[j], SUBS[i]),

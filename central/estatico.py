@@ -15,7 +15,7 @@ import time
 import traceback
 from pathlib import Path
 
-from . import carga_prevista, catalogo, ena, forma, gsf, indices, liquida, mapas, painel, pld_estimado, pmo, previsao, programa, quinzena, radar, referencias, regulatorio, series, similaridade, sobra, temperatura, vento
+from . import carga_prevista, cascatas, catalogo, ena, forma, gsf, indices, intercambio, liquida, mapas, operacao, painel, pld_estimado, pmo, previsao, programa, quinzena, radar, referencias, regulatorio, series, similaridade, sobra, temperatura, vento
 from .atualizacao import situacao
 from .fontes import temperatura as fonte
 from .fontes import vento as fonte_vento
@@ -35,9 +35,11 @@ pronto/vento_* usam a posição e a potência dos parques eólicos do cadastro d
 temperatura, carga-prevista, carga-liquida-prevista, pld-estimado, pronto/temperatura_ecmwf e serie/temperatura.* usam as áreas de carga, a carga e a temperatura do PrevCarga (https://github.com/ONSBR/prevcarga),
 Copyright 2026 Operador Nacional do Sistema Elétrico - ONS, Apache License 2.0 (https://www.apache.org/licenses/LICENSE-2.0), modificadas pela central.
 
-carga-liquida-prevista e pld-estimado usam também o deck do DESSEM, do Acervo da CCEE (https://www.ccee.org.br/web/guest/acervo-ccee), quando o campo "deck" deles está preenchido:
-ele traz a data do deck, a hora em que o modelo rodou e a hora da leitura. O deck não é dado aberto. O que vem dele segue o termo de uso do site da CCEE
+carga-liquida-prevista, pld-estimado e intercambio usam também o deck do DESSEM, do Acervo da CCEE (https://www.ccee.org.br/web/guest/acervo-ccee), quando o campo "deck" deles está preenchido:
+ele traz a data do deck, a hora em que o modelo rodou e a hora da leitura. Em intercambio, vêm dele todos os limites; "limite_de" diz de que deck é o de cada dia. O deck não é dado aberto. O que vem dele segue o termo de uso do site da CCEE
 (https://www.ccee.org.br/web/guest/termos-de-uso), que só permite reproduzir sem fim lucrativo e com a fonte, a data e a hora.
+
+A pasta mapa/ traz o relevo do ETOPO 2022 (NOAA) e os rios e lagos do Natural Earth, reduzidos pela central. Os dois são de domínio público.
 
 Os demais vêm de ONS e CCEE (Creative Commons Atribuição), NOAA (domínio público), ECMWF, Copernicus, CHIRPS e UNIFEI.
 Os créditos completos estão na página Fontes.
@@ -90,6 +92,14 @@ def rotas_ena() -> dict[str, object]:
         return {}
 
 
+def rotas_cascatas() -> dict[str, object]:
+    """Um arquivo por diagrama; se a conta falhar, ficam fora como os da ENA."""
+    try:
+        return {f"cascata/{d['id']}": lambda id=d["id"]: cascatas.diagrama(id) for d in cascatas.resumo()["diagramas"]}
+    except Exception:
+        return {}
+
+
 def rotas() -> dict[str, object]:
     """Caminho em dados/ -> função que devolve o conteúdo."""
     # "ext." é o prefixo de tudo que vem de externos/.
@@ -102,6 +112,7 @@ def rotas() -> dict[str, object]:
         "expansao": regulatorio.expansao, "leiloes": regulatorio.leiloes, "limites": regulatorio.limites_pld,
         "decisoes-filtros": regulatorio.filtros_decisoes, "tarifas-filtros": regulatorio.filtros_tarifas,
         "catalogo": _lista_catalogo, **rotas_aneel(), **rotas_ena(),
+        "operacao": operacao.resumo, "intercambio": intercambio.resumo, "cascatas": cascatas.resumo, "usinas": cascatas.mapa, **rotas_cascatas(),
     }
     for receita in similaridade.RECEITAS:
         for meses in JANELAS:
@@ -139,9 +150,10 @@ def exportar(pasta: str, aviso=print) -> Path:
         raise SystemExit("Escolha uma pasta fora do projeto da central.")
     destino.mkdir(parents=True, exist_ok=True)
     (destino / MARCA).write_text("Gerada por: central.bat exportar\n", "utf-8")
-    for parte in ("js", "dados"):  # só o que esta rotina gravou antes
+    for parte in ("js", "mapa", "dados"):  # só o que esta rotina gravou antes
         shutil.rmtree(destino / parte, ignore_errors=True)
-    shutil.copytree(WEB / "js", destino / "js")
+    for parte in ("js", "mapa"):
+        shutil.copytree(WEB / parte, destino / parte)
     shutil.copy2(WEB / "estilo.css", destino / "estilo.css")
     html = (WEB / "index.html").read_text("utf-8").replace('<html lang="pt-BR">', '<html lang="pt-BR" data-modo="estatico">')
     if 'data-modo="estatico"' not in html:

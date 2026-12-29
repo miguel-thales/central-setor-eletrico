@@ -25,7 +25,9 @@ def test_grava_e_regrava(tmp_path, poucas):
     alvo = tmp_path / "copia"
     estatico.exportar(str(alvo), lambda m: None)
     (alvo / "dados" / "sobra.json").write_text("{}")
+    (alvo / "mapa" / "velho.webp").write_bytes(b"")
     estatico.exportar(str(alvo), lambda m: None)
+    assert sorted(a.name for a in (alvo / "mapa").iterdir()) == ["altura.webp", "linhas.json", "relevo.webp"]  # o chão do mapa 3D vai junto
     assert 'data-modo="estatico"' in (alvo / "index.html").read_text("utf-8") and (alvo / "js" / "paginas" / "mesa.js").exists()
     assert not (alvo / "dados" / "sobra.json").exists()
     assert json.loads((alvo / "dados" / "serie" / "a" / "b.json").read_text()) == {"x": [1, None]}
@@ -129,7 +131,13 @@ def test_decisoes_por_ano_somam_a_busca(bruto):
 
 
 def test_sem_a_aneel_a_copia_sai_sem_essa_parte():
-    assert estatico.rotas_aneel() == {}
+    assert estatico.rotas_aneel() == {} and estatico.rotas_cascatas() == {}
+
+
+def test_um_arquivo_por_diagrama(monkeypatch):
+    monkeypatch.setattr(estatico.cascatas, "resumo", lambda: {"diagramas": [{"id": "grande"}, {"id": "tiete"}]})
+    monkeypatch.setattr(estatico.cascatas, "diagrama", lambda id: {"id": id})
+    assert {r: f()["id"] for r, f in estatico.rotas_cascatas().items()} == {"cascata/grande": "grande", "cascata/tiete": "tiete"}
 
 
 def test_tarifas_por_distribuidora(bruto):

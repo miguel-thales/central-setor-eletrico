@@ -5,7 +5,7 @@ import pandas as pd
 import pytest
 
 from central import config, series
-from central.deposito import Remoto, brutos, con, gravar, ler_parquet, manifesto, podar, salvar_json, sincronizar
+from central.deposito import Relatorio, Remoto, brutos, con, gravar, ler_parquet, manifesto, podar, salvar_json, sincronizar
 from central.fontes import carga, ccee, ons
 from central.rede import AcessoBloqueado, FalhaRede, NaoEncontrado, Politica
 from test_rede import Resposta, cliente
@@ -85,6 +85,18 @@ def test_programa_guarda_60_dias_e_confere_os_ultimos():
     assert len(prog) == 60 and "programa/2026_10_30.parquet" in lista and "programa/2026_10_29.parquet" not in lista
     assert [r.destino for r in prog if r.recente] == [f"programa/2026_12_{d}.parquet" for d in (28, 27, 26)] and all(r.resumo == ons.PROGRAMA for r in prog)
     assert {d: r.recente for d, r in lista.items() if d.startswith("vertida/")} == {"vertida/2026_12.parquet": True, "vertida/2026_11.parquet": True, "vertida/2026_10.parquet": False}
+
+
+def test_vazao_por_hora_guarda_dois_meses(bruto, monkeypatch):
+    """O arquivo por hora só serve às últimas 24 horas e às curvas de três dias; na virada do mês, o anterior ainda entra."""
+    _catalogo(**{"dados_hidrologicos_ho": [f"DADOS_HIDROLOGICOS_HO_{a}_{m:02}" for a, m in ((2025, 12), (2026, 11), (2026, 12), (2027, 1))]})
+    lista = {r.destino: r.recente for r in ons.remotos(date(2027, 1, 1))[0]}
+    assert lista == {"hidro_hora/2027_01.parquet": True, "hidro_hora/2026_12.parquet": True}
+    bruto("hidro_hora", "select 1 a", "2026_11"), bruto("hidro_hora", "select 1 a", "2026_12")
+    monkeypatch.setattr(ons.catalogo, "atualizar", lambda fonte, cliente: None)
+    monkeypatch.setattr(ons, "sincronizar", lambda cliente, lista, aviso: Relatorio("ons"))
+    ons.atualizar()
+    assert [a.stem for a in brutos("hidro_hora")] == ["2026_12"]
 
 
 def test_garantia_fisica_do_ano_nao_se_confere_a_toda_hora():

@@ -23,6 +23,7 @@ class Arquivos:
     resumo: str = ""     # SELECT sobre {origem}: guarda só isto
     ultimos: int = 0     # quantos arquivos conferir sempre; 0: os do ano
     dias: int = 0        # arquivo por dia: quantos dias guardar
+    meses: int = 0       # arquivo por mês: quantos meses guardar
 
 
 def _n(coluna: str) -> str:
@@ -98,6 +99,7 @@ ARQUIVOS = [
     Arquivos("ear_ree", "ear-diario-por-ree-reservatorio-equivalente-de-energia", r"EAR_DIARIO_REE_(\d{4})"),
     Arquivos("ear_usina", "ear-diario-por-reservatorio", r"EAR_DIARIO_RESERVATORIOS_(\d{4})", 2026),
     Arquivos("hidro", "dados-hidrologicos-res", r"DADOS_HIDROLOGICOS_RES_(\d{4})"),
+    Arquivos("hidro_hora", "dados_hidrologicos_ho", r"DADOS_HIDROLOGICOS_HO_(\d{4})_(\d{2})", 2026, meses=2),  # dos agentes, sem consistência, até a última hora
     Arquivos("carga", "carga-energia", r"CARGA_ENERGIA_(\d{4})"),
     Arquivos("balanco", "balanco-energia-subsistema", r"BALANCO_ENERGIA_SUBSISTEMA_(\d{4})"),
     Arquivos("intercambio", "intercambio-nacional", r"INTERCAMBIO_NACIONAL_(\d{4})", 2023),
@@ -135,7 +137,7 @@ def remotos(hoje: date | None = None) -> tuple[list[Remoto], list[str]]:
             achados["_".join(partes) or "atual"] = r["url"]
         if not achados:
             avisos.append(f"{a.conjunto}: nenhum arquivo reconhecido no portal")
-        nomes = sorted(achados, reverse=True)
+        nomes = sorted(achados, reverse=True)[: a.meses or None]
         sempre = nomes[: a.ultimos] if a.ultimos else [n for n in nomes if n == "atual" or int(n[:4]) >= hoje.year - (1 if hoje.month <= 2 else 0)]
         saida += [Remoto(achados[n], f"{a.chave}/{n}.parquet", n in sempre, resumo=a.resumo) for n in nomes]
     return saida, avisos
@@ -148,7 +150,7 @@ def atualizar(aviso=lambda _: None) -> Relatorio:
     lista, avisos = remotos()
     rel = sincronizar(cliente, lista, aviso)
     for a in ARQUIVOS:
-        if a.dias and (nomes := {r.destino.split("/")[1].removesuffix(".parquet") for r in lista if r.destino.startswith(f"{a.chave}/")}):
+        if (a.dias or a.meses) and (nomes := {r.destino.split("/")[1].removesuffix(".parquet") for r in lista if r.destino.startswith(f"{a.chave}/")}):
             podar(a.chave, nomes)
     rel.falhas += [("catálogo", a) for a in avisos]
     return rel

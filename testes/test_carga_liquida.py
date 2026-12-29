@@ -365,7 +365,7 @@ def test_rotas_e_mesa(sistema, balanco, monkeypatch):
     assert {liquida.destaque()["tema"], pld.destaque()["tema"]} <= set(temas)
     da_aneel = estatico.LICENCAS.split("Estes arquivos")[0].split("Todos estes arquivos")[0]
     assert all(nome in da_aneel for nome in ("carga-liquida-prevista", "pld-estimado", "pronto/vento_"))  # levam o lugar e a potência dos parques do cadastro dela
-    assert "carga-liquida-prevista e pld-estimado usam também o deck do DESSEM" in estatico.LICENCAS and "ccee.org.br/web/guest/termos-de-uso" in estatico.LICENCAS  # que não é dado aberto
+    assert "carga-liquida-prevista, pld-estimado e intercambio usam também o deck do DESSEM" in estatico.LICENCAS and "ccee.org.br/web/guest/termos-de-uso" in estatico.LICENCAS  # que não é dado aberto
 
 
 # ---------------------------------------------------------------- o teste em dias passados

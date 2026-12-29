@@ -8,7 +8,7 @@ A central não troca a conta dela pela do deck: mistura as duas, porque juntas e
 de 2026 (prova.py). Conforme o ONS publica programas mais novos do que o deck, ele pesa menos, e depois de três dias sai da conta.
 
 O deck não é dado aberto (ver fontes/acervo.py): o site mostra a conta feita com ele, não a tabela. Sem mistura só aparecem, hora a hora, a solar do SIN
-do segundo ao quarto dia e, enquanto os portais não os trazem, o programa do ONS e o PLD do primeiro dia.
+do segundo ao quarto dia; enquanto os portais não os trazem, o programa do ONS e o PLD do primeiro dia; e o fluxo e o limite de cada caminho entre os submercados (intercambio.py).
 """
 from __future__ import annotations
 

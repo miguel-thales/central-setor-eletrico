@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import mimetypes
 import socket
 import threading
 import time
@@ -23,11 +24,12 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from . import __version__, atualizacao, carga_prevista, catalogo, config, consulta, ena, forma, gsf, indices, liquida, mapas, painel, pld_estimado, pmo, previsao, programa, quinzena, radar, referencias, regulatorio, series, similaridade, sobra, temperatura
+from . import __version__, atualizacao, carga_prevista, cascatas, catalogo, config, consulta, ena, forma, gsf, indices, intercambio, liquida, mapas, operacao, painel, pld_estimado, pmo, previsao, programa, quinzena, radar, referencias, regulatorio, series, similaridade, sobra, temperatura
 from .deposito import manifesto, versao
 from .rede import FalhaRede, liberar
 
 WEB = config.RAIZ / "web"
+mimetypes.add_type("image/webp", ".webp")  # o Windows não conhece
 
 
 def _serializar(v):
@@ -104,6 +106,11 @@ ROTAS = {
     "ena": ena.resumo,
     "ena-local": ena.local,
     "programa": programa.resumo,
+    "operacao": operacao.resumo,
+    "intercambio": intercambio.resumo,
+    "cascatas": cascatas.resumo,
+    "cascata": cascatas.diagrama,
+    "usinas": cascatas.mapa,
     "carga-prevista": carga_prevista.resumo,
     "carga-liquida": lambda dim: liquida.medida(series.resolver("balanco.horario", dim)),
     "carga-liquida-prevista": liquida.prevista,

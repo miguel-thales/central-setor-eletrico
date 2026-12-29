@@ -2,11 +2,11 @@
 
 ### [Abrir a central](https://ta7alo.github.io/central-setor-eletrico/)
 
-Consulta única aos dados abertos de ONS, CCEE e ANEEL para a mesa de trading e o research, com carga líquida e PLD hora a hora estimados para os próximos dias, índices climáticos, previsão de chuva, de temperatura e de carga para 15 dias, previsão de chuva e de temperatura para os próximos meses e a comparação com anos de similaridade.
+Consulta única aos dados abertos de ONS, CCEE e ANEEL para a mesa de trading e o research, com a operação do sistema dia a dia, do intercâmbio à água de cada usina, carga líquida e PLD hora a hora estimados para os próximos dias, índices climáticos, previsão de chuva, de temperatura e de carga para 15 dias, previsão de chuva e de temperatura para os próximos meses e a comparação com anos de similaridade.
 
 O site se refaz sozinho a cada duas horas, no GitHub, sem depender de nenhum computador ligado. O alto da página diz quando foi a última atualização e, se houver, qual fonte falhou. Cada gráfico, mapa e tabela traz a data e a hora da rodada do modelo ou até onde vai o dado.
 
-O raio, no canto da página, abre o menu. O botão **Imagem**, em cada gráfico e mapa, faz um PNG com título, legenda, fonte, data e endereço do site, para copiar, baixar ou enviar.
+O raio, no canto da página, abre o menu, que fica preso à esquerda até você clicar no raio de novo. No celular ele cobre a página e fecha quando você escolhe. O botão **Imagem**, em cada gráfico e mapa, faz um PNG com título, legenda, fonte, data e endereço do site, para copiar, baixar ou enviar.
 
 Página independente, sem vínculo com ONS, CCEE ou ANEEL. Confira na fonte antes de usar em contrato. Nada aqui é recomendação de compra ou venda de energia.
 
@@ -50,6 +50,11 @@ Não há senha: quem estiver na mesma rede vê tudo, inclusive o que estiver na 
 |---|---|
 | Mesa | Fatos do dia por assunto, do PLD à chuva prevista, e a situação de CMO, PLD, ENA, EAR e carga por subsistema, sempre contra uma referência |
 | Fora do comum | Varredura de bacias, reservatórios e séries: o que está nos extremos já vistos nesta época do ano e os recordes dos últimos 30 dias |
+| Operação do dia | O que o ONS programou e o que aconteceu: carga, geração por fonte, troca entre as regiões, reservatórios e água vertida, por dia e por hora |
+| Intercâmbio e limites | Quanto passa em cada caminho entre as regiões, quanto podia passar e o que isso fez com o preço |
+| Diagramas das usinas | Cada rio com as usinas na ordem da água: quanto chega, quanto gera, quanto verte e o nível, no dia e nas últimas 24 horas |
+| Mapa 3D das usinas | As usinas no lugar de cada uma, sobre o relevo e os rios: água, reservatório ou geração |
+| Entenda a operação | O que é cada conceito, com exemplos que você mexe e os números do dia |
 | Hidrologia | EAR e ENA por subsistema, REE e bacia; matriz de ENA desde 2000; reservatórios com volume, vazão e quanto cada um representa do armazenamento do subsistema |
 | ENA | A ENA bruta de cada ano hidrológico sobre os mesmos dias, com filtro de submercado, bacia, usina, mês e ano, em MWmed ou % da MLT; os últimos nove dias, de que bacia veio a mudança e a posição do ano desde 2000 |
 | Carga e geração | Ano contra ano, geração por fonte, dia médio hora a hora e intercâmbio |
@@ -82,6 +87,9 @@ Não há senha: quem estiver na mesma rede vê tudo, inclusive o que estiver na 
 | Página | Dado publicado | Conta da central |
 |---|---|---|
 | ENA | ONS: ENA diária por subsistema e por reservatório, com a MLT | A soma das usinas de cada bacia, o % da MLT de um período e a posição entre os anos |
+| Operação do dia | ONS: balanço de energia, intercâmbio, programação diária, EAR, ENA e dados hidrológicos das usinas, por dia e por hora | A energia da água vertida onde o ONS a deixa em zero, a parte dela que cabia em turbina parada e a comparação com o programa |
+| Intercâmbio e limites | ONS: intercâmbio por hora, medido e programado. CCEE: deck do DESSEM | O uso de cada caminho: o que passou dividido pelo limite do deck |
+| Diagramas e mapa das usinas | ONS: dados hidrológicos, reservatórios e geração por usina | A ordem das usinas no rio, em `referencias/cascata.csv`; a geração das últimas 24 horas, que é vazão vezes rendimento; o máximo de cada usina nas turbinas |
 | Programa do dia | ONS: programação diária, eólica e solar previstas para o programa, API de carga programada e verificada | A fonte de cada conjunto no corte programado: quem tem geração prevista entre 0h e 4h é eólica |
 | Sobra de energia | ONS: energia vertida turbinável e geração não realizada por restrição (constrained-off), desde 2024 | A soma das três parcelas e o cruzamento com o PLD da mesma hora |
 | Forma do preço | CCEE: PLD horário. ONS: balanço de energia por hora | O preço que cada fonte recebe: o PLD de cada hora ponderado pela geração dela |
@@ -91,6 +99,16 @@ Não há senha: quem estiver na mesma rede vê tudo, inclusive o que estiver na 
 | Carga líquida | ONS: balanço de energia por hora, carga programada, eólica e solar previstas para o programa. GEFS e ECMWF: vento. ANEEL: lugar e potência dos parques. CCEE: deck do DESSEM | A subtração e tudo o que vem depois do último programa do ONS |
 | PLD estimado | CCEE: PLD horário e CMO do DESSEM. ANEEL: limites do PLD | A estimativa inteira |
 | Fora do comum | As séries da própria central | A posição entre os anos e os recordes |
+
+### Operação do sistema
+
+- **O que segue do IPDO.** As páginas trazem o que o informativo diário do ONS traz, montado com os dados abertos: programado e verificado, intercâmbios, reservatórios e os diagramas com afluente, defluente e vertimento. O informativo sai de manhã com números provisórios; os dados abertos fecham um ou dois dias depois. Por isso os dois podem diferir.
+- **As últimas 24 horas** vêm do arquivo por hora, que o ONS publica sem conferir. A central descarta leitura repetida e usina que copia o número de outra. Usinas do Sul costumam chegar algumas horas depois das outras.
+- **Água vertida em energia.** O ONS deixa em zero a energia vertida de várias usinas que vertem, como Jupiá e Ilha Solteira. Quando o valor dele fica abaixo de 20% de vazão vezes rendimento, a central usa a própria conta e avisa. Em 26/12/2026 isso levou o total do SIN de 22,3 para 26,1 GWmed.
+- **Os limites vêm do deck do DESSEM,** restrição por restrição, meia hora por meia hora: Norte e Nordeste para o Sudeste, Nordeste para o Sudeste, Norte e Nordeste entre si, Sudeste e Sul, e as linhas de Belo Monte. O portal do ONS não os publica. A central guarda um dia por dia desde a primeira coleta; antes dela, só mostra o limite que não muda ao longo do dia.
+- **O limite é o do plano, e não o do tempo real.** Na operação o ONS o refaz conforme as usinas e as linhas do momento, e por isso o medido pode passar dele por algumas horas.
+- **O máximo de cada usina nas turbinas** é o maior dia dela nos últimos dez anos, sem os casos isolados. Não é o engolimento de projeto.
+- **O mapa 3D** é desenhado no próprio navegador, sem biblioteca nem serviço de mapa. Em computador sem placa de vídeo compatível, abre um mapa plano com os mesmos números. O relevo tem a altura exagerada, para se ver; as posições são as que o ONS publica.
 
 ### ENA por ano hidrológico
 
@@ -174,7 +192,7 @@ A central divide a geração hidráulica do SIN, que o ONS publica todo dia, pel
 
 - **Limites do teste.** São só sábados, em que o deck cobre a semana inteira: cada coluna é sempre o mesmo dia da semana, de domingo a sexta, e os outros dias de partida não foram testados. Os pesos saíram dos mesmos sábados. E o valor esperado do PLD, que já ficava abaixo do preço que saiu, fica mais: no SE/CO, de R$ 4 para R$ 11/MWh em média.
 - **Na virada da semana** ele ajuda pouco: o deck de sexta-feira só tem a própria sexta, e o de sábado, que cobre a semana seguinte, sai na sexta à noite.
-- **Não é dado aberto.** Vale o [termo de uso do site da CCEE](https://www.ccee.org.br/web/guest/termos-de-uso), que só permite reproduzir sem fim lucrativo e com a fonte, a data e a hora. O deck não vai para o site nem para o repositório: o site mostra as contas da central feitas com ele. Só três coisas saem dele sem mistura, hora a hora: a solar do SIN do segundo ao quarto dia; a carga, a eólica e a solar do SIN no primeiro dia, enquanto o ONS não publica o programa nos dados abertos; e o PLD do primeiro dia, enquanto o portal da CCEE não o traz. Quem publicar uma cópia deste site precisa conferir se o seu uso cabe no termo; `deck = false`, em `config.toml`, desliga a coleta e a conta.
+- **Não é dado aberto.** Vale o [termo de uso do site da CCEE](https://www.ccee.org.br/web/guest/termos-de-uso), que só permite reproduzir sem fim lucrativo e com a fonte, a data e a hora. O deck não vai para o site nem para o repositório: o site mostra as contas da central feitas com ele. Quatro coisas saem dele sem mistura, hora a hora: a solar do SIN do segundo ao quarto dia; a carga, a eólica e a solar do SIN no primeiro dia, enquanto o ONS não publica o programa nos dados abertos; o PLD do primeiro dia, enquanto o portal da CCEE não o traz; e, em Intercâmbio e limites, quanto o plano põe em cada caminho entre as regiões e o limite dele, que nenhum dado aberto traz. Quem publicar uma cópia deste site precisa conferir se o seu uso cabe no termo; `deck = false`, em `config.toml`, desliga a coleta e a conta.
 
 ### Sobra de energia e forma do preço
 
@@ -290,6 +308,7 @@ central.bat exportar <pasta>     cópia de leitura, igual ao site, para publicar
 central.bat arquivar             copia para referencias/ o que nenhuma fonte guarda: previsão sazonal, temperatura medida e PLD estimado; no site é automático
 central.bat liberar ccee         encerra a pausa depois que a CCEE liberar o acesso
 central.bat reconstruir          refaz a ENA estimada de 1970 a 1999, se o ONS revisar a vazão antiga
+central.bat relevo <pasta>       refaz o fundo do mapa 3D, com o relevo do ETOPO 2022 e os rios e lagos do Natural Earth (dez segundos)
 central.bat medias <pasta>       refaz o histórico da chuva mensal e a média do GEFS e do ECMWF, se uma das fontes trocar de versão (uma hora, uns 3 GB)
 central.bat ajuste <pasta>       refaz a conta que leva a temperatura dos modelos para cada cidade (uma hora, uns 5 GB)
 central.bat prova <pasta>        refaz a conta do vento e o teste da carga líquida e do PLD estimado (uma hora, uns 3 GB)
@@ -329,7 +348,7 @@ O portal da CCEE bloqueia chamadas em rajada. A central faz uma por vez, espera 
 central/       coleta, contas e servidor
 web/           a tela
 externos/      seus dados
-referencias/   limites do PLD e GSF contabilizado, mantidos à mão; carga programada de cada dia desde 2021; ENA estimada de 1970 a 1999; chuva de cada mês de 1950 a 2025; média dos modelos de chuva; cidades, pesos e temperatura medida desde 2021; conta que leva a temperatura dos modelos para as cidades; conta que leva o vento à geração eólica e os erros da carga líquida e do PLD estimados; rodadas da previsão sazonal; PLD estimado de cada dia; contornos de bacias e estados (IBGE) e da costa (Natural Earth)
+referencias/   limites do PLD, GSF contabilizado e a ordem das usinas nos rios, mantidos à mão; carga programada de cada dia desde 2021; ENA estimada de 1970 a 1999; chuva de cada mês de 1950 a 2025; média dos modelos de chuva; cidades, pesos e temperatura medida desde 2021; conta que leva a temperatura dos modelos para as cidades; conta que leva o vento à geração eólica e os erros da carga líquida e do PLD estimados; rodadas da previsão sazonal; PLD estimado de cada dia; contornos de bacias e estados (IBGE) e da costa (Natural Earth)
 testes/        testes automáticos
 .github/       as rotinas que mantêm o site
 dados/         o que foi baixado, cerca de 320 MB; fica fora do repositório e a central baixa tudo de novo
@@ -350,3 +369,5 @@ A previsão de 15 dias usa dados abertos do ECMWF (Copyright © European Centre 
 As áreas, a carga e parte da temperatura medida vêm do deck do [PrevCarga-DESSEM](https://github.com/ONSBR/prevcarga), Copyright 2026 Operador Nacional do Sistema Elétrico - ONS, [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0), modificados pela central. O resto da temperatura medida vem dos arquivos horários da NOAA e do [arquivo de METAR da Universidade Estadual de Iowa](https://mesonet.agron.iastate.edu/request/download.phtml?network=BR__ASOS); a população, da estimativa de 2026 do IBGE.
 
 A chuva observada por mês e a média com que a previsão de chuva de 15 dias se compara vêm do [CHIRPS v3](https://doi.org/10.15780/G2JQ0P) (Climate Hazards Center, UC Santa Barbara, CC BY 4.0), modificado pela central: médias em células de 0,5°, por bacia e por período.
+
+O relevo do mapa 3D vem do [ETOPO 2022](https://www.ncei.noaa.gov/products/etopo-global-relief-model), da NOAA, e os rios e lagos, do [Natural Earth](https://www.naturalearthdata.com), reduzidos pela central. Os dois são de domínio público.

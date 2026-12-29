@@ -14,6 +14,10 @@ from central.fontes import acervo
 NUMERO = {"SE": 1, "S": 2, "NE": 3, "N": 4}
 EXTENSO = {"SE": "Sudeste", "S": "Sul", "NE": "Nordeste", "N": "Norte"}
 CARGA = {"SE": 40000, "S": 12000, "NE": 12000, "N": 8000}
+# restrição -> fluxo e limite fixo e, quando há, o da reta e o da tabela, em MW, e o peso no custo. O Nordeste manda 5.000: 3.000 ao Sudeste e 2.000 ao nó do Norte,
+# onde o Norte recebe 1.000 e os outros 1.000 seguem para o Sudeste pelo tronco. Belo Monte manda mais 400 pelas linhas dela.
+REDE = {901: (-5000, 11000), 902: (5000, 16000), 905: (-1000, 8000), 907: (1000, 5000), 941: (-2000, 7800), 942: (400, 8000), 959: (-4000, 9000), 960: (-400, 4200),
+        961: (-3000, 6000), 962: (-1000, 5000), 977: (2000, 6800), 981: (4000, 13000), 982: (3000, 99999, 10000, 9000), 987: (4000, 7000)}
 DEPOIS = ((0, 2), (2, 15), (17, 7))  # do segundo dia em diante o modelo junta as horas: começo e duração de cada estágio
 
 
@@ -30,8 +34,26 @@ def estagios(dias: int) -> list[tuple[float, float]]:
     return [(m / 2, 0.5) for m in range(48)] + [(24 * k + a, d) for k in range(1, dias) for a, d in DEPOIS]
 
 
-def deck(dia: date, dias: int = 3, carga=lambda s, h: CARGA[s], usinas=(), cmo=lambda s, h: 100.0, rodou: datetime | None = None, troca=lambda nome, texto: texto) -> tuple[bytes, bytes]:
-    """Os dois zips do dia. carga(s, h) e cmo(s, h): o valor do estágio que começa na hora h. usinas: (nome, submercado, mw(h)), uma por hora. troca: estraga um arquivo."""
+def _limites(rede) -> dict[str, list[str]]:
+    """As três tabelas em que o resultado diz o fluxo e o limite de cada restrição. rede(n, m): o que REDE traz da restrição n na meia hora m."""
+    fixo, reta, tabela = [], [], []
+    for i in range(1, 50):  # a 49ª é do segundo dia
+        for n in REDE:
+            q = rede(n, i - 1)
+            fluxo, teto, da_reta, da_tabela, peso = (*q, *(None, None, 0)[len(q) - 2:])
+            for trecho in sorted(acervo.RESTRICOES[n]):
+                tipo, nome = ("CONT", trecho) if trecho.startswith("M") else ("INTE", f"INTE-{trecho}")
+                for sinal in (1, -1):  # o sentido contrário vem junto, com o sinal trocado
+                    fixo.append(f" OTIMI ;CONJUNTA ; {i:2}  ; MEDIA ;     6 ; {nome if sinal > 0 else 'INTE-X-Y':<12} ;      ; {tipo} ;   RE ;   {n} ; {sinal:7.4f} ;  -   ; {0:12.4f} ; {-99999:12.4f} ; {fluxo:12.4f} ; {teto:12.4f} ; {peso:19.5f} ;")
+            if da_reta is not None:
+                reta.append(f"{i:4} ;    112 ;     0 ;    {n}  ; {fluxo:10.2f} ; {da_reta:10.2f} ;    1   ; {da_reta:10.2f} ;      942   ;   RELE     ; {400:10.2f} ; {0:10.4f} ; {0:18.8f} ;")
+            if da_tabela is not None:
+                tabela.append(f"{i:4} ;   110 ; {'FNESE em funcao do FNXG':<50} ;     0 ;    {n}  ; {fluxo:10.2f} ; {da_tabela:10.2f}  ; {da_tabela:10.2f}  ;    RE   ;   990 ; {702:10.1f} ; {peso:18.8f} ;")
+    return {"PDO_RESTOPER.DAT": ["* RESTRICOES *", *fixo], "PDO_OPER_LPP.DAT": ["* LPP *", *reta], "PDO_OPER_RSTTAB.DAT": ["* TABELAS *", *tabela]}
+
+
+def deck(dia: date, dias: int = 3, carga=lambda s, h: CARGA[s], usinas=(), cmo=lambda s, h: 100.0, rodou: datetime | None = None, rede=lambda n, m: REDE[n], troca=lambda nome, texto: texto) -> tuple[bytes, bytes]:
+    """Os dois zips do dia. carga(s, h) e cmo(s, h): o valor do estágio que começa na hora h. usinas: (nome, submercado, mw(h)), uma por hora. rede: ver _limites. troca: estraga um arquivo."""
     inicio = datetime.combine(dia, datetime.min.time())
     d = lambda h: (inicio + timedelta(hours=h)).day
     e, rodou = estagios(dias), rodou or inicio - timedelta(hours=6, minutes=20)
@@ -48,7 +70,7 @@ def deck(dia: date, dias: int = 3, carga=lambda s, h: CARGA[s], usinas=(), cmo=l
     for s, nome in EXTENSO.items():
         do_dia = [(cmo(s, h) + cmo(s, h + 0.5)) / 2 for h in range(24)]
         pld += [f"Submercado;{nome};"] + [f"{linha:<17};                ;                ;" + "".join(f"{v:<8.2f};" for v in do_dia) for linha in ("CMO_SR_EA", "PLD")]
-    dentro = [{"entdados.dat": tm + dp, "renovaveis.dat": ren}, {"PDO_CMOSIST.DAT": sist, "PLD_CCEE_ITER.txt": pld}]
+    dentro = [{"entdados.dat": tm + dp, "renovaveis.dat": ren}, {"PDO_CMOSIST.DAT": sist, "PLD_CCEE_ITER.txt": pld, **_limites(rede)}]
     return tuple(_zip({n: t for n, x in arquivos.items() if (t := troca(n, "\r\n".join(x) + "\r\n")) is not None}, rodou) for arquivos in dentro)
 
 

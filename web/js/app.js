@@ -5,10 +5,13 @@ import { esconderDica } from './graficos.js';
 // [endereço, nome no menu, ícone]. As previsões se separam pelo horizonte: a de 15 dias sai todo dia; a de meses, uma vez por mês.
 const TEMAS = [
   ['', [['mesa', 'Mesa', 'M3 3h7v9H3zM14 3h7v5h-7zM14 12h7v9h-7zM3 16h7v5H3z'], ['radar', 'Fora do comum', 'M12 3v2M12 19v2M3 12h2M19 12h2M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 5a7 7 0 1 0 0 14 7 7 0 0 0 0-14z']]],
-  ['Operação', [['hidrologia', 'Hidrologia', 'M2 7c2 0 3-2 5-2s3 2 5 2 3-2 5-2 3 2 5 2M2 13c2 0 3-2 5-2s3 2 5 2 3-2 5-2 3 2 5 2M2 19c2 0 3-2 5-2s3 2 5 2 3-2 5-2 3 2 5 2'],
+  ['Água, carga e geração', [['hidrologia', 'Hidrologia', 'M2 7c2 0 3-2 5-2s3 2 5 2 3-2 5-2 3 2 5 2M2 13c2 0 3-2 5-2s3 2 5 2 3-2 5-2 3 2 5 2M2 19c2 0 3-2 5-2s3 2 5 2 3-2 5-2 3 2 5 2'],
     ['ena', 'ENA', 'M3 3v18h18M6 17c2 0 2-7 5-7s3 4 5 4 2-8 5-8M6 19c4 0 5-4 8-4s4 2 7 2'],
     ['carga', 'Carga e geração', 'M2 12h4l3-8 5 16 3-8h5'], ['carga-liquida', 'Carga líquida', 'M3 21V9h4v12M10 21v-7h4v7M17 21v-10h4v10M3 5h4M10 3v6l-2-2M10 9l2-2M17 7h4'], ['programa', 'Programa do dia', 'M4 5h16v16H4zM8 2v5M16 2v5M8 12h8M8 16h5'], ['termicas', 'Térmicas', 'M12 3c1 4 5 6 5 11a5 5 0 0 1-10 0c0-2 1-4 2-5 0 2 1 3 2 3 1-3-1-6 1-9z'],
     ['sobra', 'Sobra de energia', 'M13 2L5 13h5l-1 9 8-12h-5zM3 3l18 18']]],
+  ['Operação do sistema', [['operacao', 'Operação do dia', 'M4 4h6v5H4zM14 4h6v5h-6zM9 15h6v5H9zM10 6.500h4M7 9l4 6M17 9l-4 6'],
+    ['intercambio', 'Intercâmbio e limites', 'M3 8h15M14 4l4 4-4 4M21 16H6M10 12l-4 4 4 4'], ['cascatas', 'Diagramas das usinas', 'M8 3h8l-2.500 5h-3zM12 8v3M8 11h8l-2.500 5h-3zM12 16v2M4 21c2 0 2-2 4-2s2 2 4 2 2-2 4-2 2 2 4 2'],
+    ['mapa-usinas', 'Mapa 3D das usinas', 'M3 17l6-3 6 3 6-3V6l-6 3-6-3-6 3zM9 6v8M15 9v8M12 3v3'], ['entenda', 'Entenda a operação', 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM9.500 9.500a2.500 2.500 0 1 1 3.500 2.300c-.7.300-1 .8-1 1.700M12 16.500v.1']]],
   ['Preço e regulação', [['preco', 'PLD e CMO', 'M3 3v18h18M7 15l4-5 3 3 5-7'], ['pld-estimado', 'PLD estimado', 'M3 3v18h18M6 14l4-4 3 3M15 11l2-2M19 7l1-1M16 16h.01M19 14h.01M13 17h.01'], ['forma', 'Forma do preço', 'M3 3v18h18M6 17h3v-5h3v3h3V7h3v7h2'],
     ['pmo', 'Projeção do PMO', 'M3 3v18h18M6 15l5-3M11 12l9-7M11 12l9 1M11 12l9 6'], ['gsf', 'GSF', 'M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11zM8.500 14h7'],
     ['regulatorio', 'Regulatório', 'M6 2h9l5 5v15H6zM14 2v6h6M9 13h8M9 17h8']]],
@@ -27,39 +30,38 @@ const PAGINAS = TEMAS.flatMap(([tema, itens]) => itens.map(([id, nome]) => ({ id
 const ANTIGOS = { quinzena: 'chuva', chuva: 'chuva-meses', relacao: 'clima-ena' };
 const conteudo = document.getElementById('conteudo'), estado = document.getElementById('estado');
 const menu = document.getElementById('menu'), painel = document.getElementById('painel'), abre = document.getElementById('abre');
-const situacao = document.getElementById('situacao'), acoes = document.getElementById('acoes'), vizinhas = document.querySelectorAll('.vizinhas');
+const situacao = document.getElementById('situacao'), acoes = document.getElementById('acoes');
 
 for (const [tema, itens] of TEMAS) {
   menu.append(h('div', { class: tema ? 'tema' : 'inicio' }, tema ? h('h2', {}, tema) : null,
     itens.map(([id, nome, traco]) => h('a', { href: `#${id}` }, s('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }, s('path', { d: traco })), nome))));
 }
 
-// O raio abre o menu por cima da página, com todos os temas à vista. Fecha ao escolher, ao clicar fora, ao sair dele com o teclado e com Esc.
-document.body.append(h('div', { class: 'veu' }));
+// O menu fica na vertical, ao lado da página. O raio abre, e ele permanece aberto de uma página para outra e na próxima visita, até outro clique no raio.
+// Em tela estreita não cabem os dois: ali o menu cobre a página e fecha também ao escolher.
+const cabe = matchMedia('(min-width: 761px)'), ONDE = 'central.menu';
 const aberto = () => document.body.classList.contains('menu-aberto');
+const guardado = () => { try { return localStorage.getItem(ONDE) === 'aberto'; } catch { return false; } }; // navegador que não deixa guardar: começa fechado
 function abrirMenu(sim) {
   document.body.classList.toggle('menu-aberto', sim);
   abre.setAttribute('aria-expanded', String(sim));
-  if (sim) setTimeout(() => (menu.querySelector('[aria-current]') || menu.querySelector('a')).focus({ preventScroll: true }), 60); // antes disso o menu ainda está invisível, e o foco não entra
+  if (sim) mostrarAtual();
 }
-abre.addEventListener('click', () => abrirMenu(!aberto()));
-menu.addEventListener('click', (e) => { if (e.target.closest('a')) abrirMenu(false); }); // também na página já aberta, em que o endereço não muda
-addEventListener('pointerdown', (e) => { if (aberto() && !painel.contains(e.target) && !abre.contains(e.target)) abrirMenu(false); });
-painel.addEventListener('focusout', (e) => { if (e.relatedTarget && !painel.contains(e.relatedTarget) && e.relatedTarget !== abre) abrirMenu(false); });
-addEventListener('keydown', (e) => { if (e.key === 'Escape' && aberto()) { abrirMenu(false); abre.focus(); } });
+/** Num menu mais alto que a tela, a página aberta aparece sem rolar. */
+function mostrarAtual() {
+  const a = menu.querySelector('[aria-current]');
+  if (a && (a.offsetTop < painel.scrollTop || a.offsetTop + a.offsetHeight > painel.scrollTop + painel.clientHeight)) painel.scrollTop = a.offsetTop - painel.clientHeight / 2;
+}
+abre.addEventListener('click', () => {
+  abrirMenu(!aberto());
+  if (cabe.matches) try { localStorage.setItem(ONDE, aberto() ? 'aberto' : 'fechado'); } catch { /* vale só nesta visita */ }
+});
+menu.addEventListener('click', (e) => { if (!cabe.matches && e.target.closest('a')) abrirMenu(false); });
+cabe.addEventListener('change', () => abrirMenu(cabe.matches && guardado()));
+abrirMenu(cabe.matches && guardado());
 
 // Aqui o que vem depois do # é a página: seguir o link levaria à Mesa.
 document.querySelector('.pular').addEventListener('click', (e) => { e.preventDefault(); conteudo.focus(); });
-
-/** As páginas do mesmo tema, a um clique: na barra do alto ou, em tela estreita, logo abaixo dela. */
-function mostrarVizinhas(id, tema) {
-  const itens = TEMAS.find(([t]) => t === tema)[1];
-  for (const v of vizinhas) {
-    v.replaceChildren(tema ? h('span', {}, tema) : '', ...itens.map(([q, nome]) => h('a', { href: `#${q}`, 'aria-current': q === id ? 'page' : null }, nome)));
-    const a = v.querySelector('[aria-current]');
-    v.scrollLeft = a.offsetLeft - (v.clientWidth - a.offsetWidth) / 2;
-  }
-}
 
 // ---------------------------------------------------------------- páginas
 
@@ -77,9 +79,8 @@ let vez = 0;
 async function abrir({ rolar = true } = {}) {
   const { id, nome, tema: grupo, params } = endereco(), v = ++vez;
   esconderDica();
-  abrirMenu(false);
   for (const a of menu.querySelectorAll('a')) if (a.hash === `#${id}`) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
-  mostrarVizinhas(id, grupo);
+  mostrarAtual();
   document.title = `${grupo.startsWith('Previsão') ? `${nome}, ${grupo.toLowerCase()}` : nome} · Central do Setor Elétrico`;
   conteudo.classList.add('espera');
   let filhos;

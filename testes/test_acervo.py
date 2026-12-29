@@ -9,7 +9,7 @@ from central import atualizacao, config
 from central.deposito import manifesto
 from central.fontes import acervo
 from central.rede import Cliente, FalhaRede, pausa, registrar_pausa
-from deck_falso import CARGA, Acervo, deck, estagios
+from deck_falso import CARGA, REDE, Acervo, deck, estagios
 
 DIA = date(2026, 12, 29)  # terça, da semana que termina em 1º de janeiro
 NOME = "DS_CCEE_012027_SEMREDE_RV0D29.zip"
@@ -59,6 +59,59 @@ def _troca(qual, de, para):
 def test_deck_que_nao_fecha_nao_entra(opcoes, erro):
     with pytest.raises(ValueError, match=erro):
         acervo.ler(*deck(DIA, **opcoes), DIA)
+
+
+# ---------------------------------------------------------------- os limites de troca entre os submercados
+
+def test_vale_o_limite_mais_apertado_dos_tres_lugares():
+    """O fixo, o da reta e o da tabela; 99999 quer dizer que ali não há número. O peso no custo é o maior dos três."""
+    rede = lambda n, m: (3000, 12000, 11000 - 100 * m, 9000, 0.5 if m == 30 else 0) if n == 982 else REDE[n]
+    t = acervo.limites(deck(DIA, rede=rede)[1], DIA)
+    assert sorted(t["restricao"].unique()) == sorted(REDE) and set(t.groupby("restricao").size()) == {48} and set(t["dia"]) == {pd.Timestamp(DIA)}
+    q = t[t["restricao"] == 982].set_index("meia")
+    assert q["limite"].tolist() == [min(9000, 11000 - 100 * m) for m in range(48)] and set(q["fluxo"]) == {3000} and q["preso"][q["preso"] > 0].to_dict() == {30: 0.5}
+    assert set(acervo.limites(deck(DIA)[1], DIA).query("restricao == 982")["limite"]) == {9000} and set(t.query("restricao == 902")["limite"]) == {16000}
+
+
+def _sem(n):
+    return lambda nome, texto: "\r\n".join(l for l in texto.split("\r\n") if f";   {n} ;" not in l) if nome == "PDO_RESTOPER.DAT" else texto
+
+
+def test_restricao_com_outros_trechos_fica_de_fora():
+    """O ONS pode dar o mesmo número a outra coisa. As quatro principais precisam estar lá."""
+    outro = lambda nome, texto: "\r\n".join(l.replace("INTE-SE-NE", "INTE-S-SE ") if ";   961 ;" in l else l for l in texto.split("\r\n")) if nome == "PDO_RESTOPER.DAT" else texto
+    for troca in (outro, _sem(961)):
+        assert sorted(acervo.limites(deck(DIA, troca=troca)[1], DIA)["restricao"].unique()) == sorted({*REDE} - {961})
+    with pytest.raises(ValueError, match="mudaram"):
+        acervo.limites(deck(DIA, troca=_sem(982))[1], DIA)
+
+
+@pytest.mark.parametrize("linha", [(90000, 16000), (5000, 160)])
+def test_limite_absurdo_nao_entra(linha):
+    with pytest.raises(ValueError, match="não fazem sentido"):
+        acervo.limites(deck(DIA, rede=lambda n, m: linha if n == 902 else REDE[n])[1], DIA)
+
+
+def test_limites_vem_com_o_deck_e_a_falha_deles_nao_o_segura(site):
+    site.guardar("2027-01", NOME, *deck(DIA))
+    assert acervo.atualizar(agora=TARDE).falhas == [] and acervo.arquivo_limites(DIA).exists()
+    site.guardar("2027-01", "DS_CCEE_012027_SEMREDE_RV0D30.zip", *deck(date(2026, 12, 30), troca=_sem(902)))
+    r = acervo.atualizar(agora=datetime(2026, 12, 29, 18))
+    assert r.novos == ["dessem/2026-12-30.parquet"] and [f[0] for f in r.falhas] == ["limites de intercâmbio do DESSEM"] and not acervo.arquivo_limites(date(2026, 12, 30)).exists()
+
+
+@pytest.mark.parametrize("le", [True, False])
+def test_quem_ja_guardava_o_deck_busca_os_limites_uma_vez_so(site, le):
+    """O site no ar guardava o deck antes de a central ler os limites: na primeira rodada ele busca o último de novo, e não volta a buscar nem se a leitura falhar."""
+    site.guardar("2027-01", NOME, *(deck(DIA) if le else deck(DIA, troca=_sem(902))))
+    acervo.atualizar(agora=TARDE)
+    if le:
+        acervo.arquivo_limites(DIA).unlink()
+    acervo.arquivo_limites(DIA).parent.rmdir()
+    antes, manha = len(site.pedidos), datetime(2026, 12, 29, 10)
+    r = acervo.atualizar(agora=manha)
+    assert r.novos == ["dessem/2026-12-29.parquet"] and len(site.pedidos) == antes + 4 and acervo.arquivo_limites(DIA).exists() == le and len(r.falhas) == (0 if le else 1)
+    assert acervo.atualizar(agora=manha).iguais == 1 and len(site.pedidos) == antes + 4
 
 
 # ---------------------------------------------------------------- as chamadas

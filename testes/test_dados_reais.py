@@ -5,6 +5,7 @@ from pathlib import Path
 import duckdb
 import pytest
 
+from central import cascatas
 from central.series import SERIES, fatia
 
 PASTA = Path(__file__).resolve().parent.parent / "dados" / "series"
@@ -140,3 +141,27 @@ def test_intercambio_do_norte_bate_com_o_balanco():
     r = sql("""select median(abs(b.intercambio - i.v)) from (select data, sum(verificado) v from {0} where dim in ('N-NE', 'N-SE') group by 1) i
                join {1} b on b.data = i.data and b.dim = 'N' where i.data > (select max(data) from {0}) - 365""", "intercambio.diario", "balanco.diario")
     assert r[0][0] < 50
+
+
+def bruto(texto, *chaves):
+    """O mesmo, dos arquivos como vieram da fonte."""
+    pastas = [PASTA.parent / "bruto" / c for c in chaves]
+    if faltam := [p.name for p in pastas if not any(p.glob("*.parquet"))]:
+        pytest.skip(f"sem dados de {', '.join(faltam)}")
+    return duckdb.connect().execute(texto.format(*(f"read_parquet({[a.as_posix() for a in sorted(p.glob('*.parquet'))[-2:]]}, union_by_name = true)" for p in pastas))).fetchall()
+
+
+def test_vazao_por_hora_bate_com_a_do_dia():
+    """O arquivo por hora não passa pela conferência do ONS. Somado por dia, sem as leituras copiadas, ele dá as vazões do arquivo diário."""
+    r = bruto("""with h as (select cast(din_instante - interval 1 hour as date) dia, trim(id_reservatorio) id, avg(try_cast(val_vazaodefluente as double)) v, avg(try_cast(val_vazaovertida as double)) w from {0} group by all having count(*) = 24),
+                      d as (select cast(din_instante as date) dia, trim(id_reservatorio) id, try_cast(val_vazaodefluente as double) v, try_cast(val_vazaovertida as double) w from {1})
+                 select median(sv), median(sw), count(*) from (select dia, sum(abs(h.v - d.v)) / sum(d.v) sv, sum(abs(h.w - d.w)) / sum(d.w) sw from h join d using (dia, id) where d.v > 0 group by 1)""", "hidro_hora", "hidro")
+    assert r[0][2] >= 5 and r[0][0] < 0.05 and r[0][1] < 0.10
+
+
+def test_toda_usina_do_ons_esta_em_um_diagrama():
+    """Usina nova precisa entrar em referencias/cascata.csv; até lá, a página dos diagramas avisa que ela ficou de fora."""
+    tabela = {l["id"] for l in cascatas.tabela()}
+    informa = {i: t for i, t in bruto("select distinct trim(id_reservatorio), trim(tip_reservatorio) from {0} where din_instante >= (select max(din_instante) from {0}) - interval 7 day and try_cast(val_vazaodefluente as double) > 0", "hidro")}
+    assert not {i for i, t in informa.items() if t in ("RCU", "FIO")} - tabela
+    assert len(tabela & set(informa)) > 150

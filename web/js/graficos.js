@@ -5,7 +5,7 @@ import { h, s, num, data, dia, hora, mes, ms, MESES, botoesExportar, carimboText
 const DIA = 864e5;
 const fonteTexto = '11px system-ui, "Segoe UI", sans-serif';
 const _tela = document.createElement('canvas').getContext('2d');
-const largura = (t, f = fonteTexto) => { _tela.font = f; return _tela.measureText(t).width; };
+export const largura = (t, f = fonteTexto) => { _tela.font = f; return _tela.measureText(t).width; };
 
 // ---------------------------------------------------------------- escalas
 
@@ -113,8 +113,8 @@ export const botaoImagem = (dica) => (solta ? h('button', { type: 'button', clas
 /** Título de um painel com vários gráficos ou mapas, com a imagem de todos juntos. */
 export const cabecaDePainel = (titulo, sub) => h('div', { class: 'cab dividido' }, h('div', {}, h('h2', {}, titulo), sub ? h('p', { class: 'fino' }, sub) : null), h('div', { class: 'ferramentas' }, botaoImagem('Imagem com todos juntos')));
 
-/** Figura com título, legenda, desenho, a troca para tabela, a imagem e, no pé, a referência de data e hora e a fonte. `antes`: o que vai entre o título e o desenho. */
-export function moldura({ titulo, sub, itens = [], antes, desenho, fonte, nome, pegar, mini, nota, ref, tag = 'h2', recentePrimeiro = true, semTabela }) {
+/** Figura com título, legenda, desenho, a troca para tabela, a imagem e, no pé, a referência de data e hora e a fonte. `antes` e `embaixo`: o que vai entre o título e o desenho e logo depois dele. */
+export function moldura({ titulo, sub, itens = [], antes, embaixo, desenho, fonte, nome, pegar, mini, nota, ref, tag = 'h2', recentePrimeiro = true, semTabela }) {
   const alvo = Object.assign(h('div', { class: 'alvo' }, desenho), { desenho });
   let tab = null;
   const troca = h('button', { type: 'button', class: 'liga', 'aria-pressed': 'false', onclick: () => {
@@ -132,7 +132,7 @@ export function moldura({ titulo, sub, itens = [], antes, desenho, fonte, nome, 
   if (mini) return h('figure', { class: 'mini' }, h('figcaption', { class: 'cab' }, cab), legenda(itens), alvo, depois, h('div', { class: 'pe' }, h('span', { class: 'fonte' }), troca, botaoImagem('Imagem só deste')));
   return h('figure', { class: 'quadro' },
     h('div', { class: 'cab dividido' }, h('figcaption', {}, cab), h('div', { class: 'ferramentas' }, semTabela ? null : troca, botoesExportar(nome || titulo, pegar, texto), botaoImagem('Copiar, baixar ou enviar como imagem'))),
-    antes, legenda(itens), alvo, depois, pe(ref, fonte && `Fonte: ${fonte}`));
+    antes, legenda(itens), alvo, depois, embaixo, pe(ref, fonte && `Fonte: ${fonte}`));
 }
 
 // ---------------------------------------------------------------- linhas e colunas
@@ -485,7 +485,7 @@ export function pilha({ titulo, sub, itens, fonte, ref, refs = [] }) {
  * celula(i, j) devolve { cor, valor, dica: [[valor, nome]], texto } ou null. `divisa`: coluna a partir da qual é previsão. `curtas`: títulos para tela estreita.
  * `grupos`: [{ nome, sub, n }], título e linha para cada n colunas seguidas; `completas`: nome de cada coluna na tabela, quando o título se repete.
  */
-export function matriz({ titulo, sub, fonte, ref, linhas, colunas, curtas = colunas.map((c) => c[0]), celula, classes, tipo = 'numero', casas = 0, nota, nomeLinhas = 'Ano', tituloCelula = (i, j) => `${colunas[j]}/${linhas[i]}`, destaque, divisa, grupos, completas = colunas, alt = linhas.length > 16 ? 15 : 20 }) {
+export function matriz({ titulo, sub, fonte, ref, linhas, colunas, curtas = colunas.map((c) => c[0]), celula, classes, tipo = 'numero', casas = 0, nota, nomeLinhas = 'Ano', tituloCelula = (i, j) => `${colunas[j]}/${linhas[i]}`, destaque, divisa, grupos, completas = colunas, alt = linhas.length > 16 ? 15 : 20, folga = 6 }) {
   const topo = grupos ? (grupos.some((g) => g.sub) ? 52 : 38) : divisa ? 36 : 20;
   function desenhar(larg) {
     const esq = Math.ceil(Math.max(...linhas.map((l) => largura(String(l))))) + 10, lc = (larg - esq) / colunas.length, altura = topo + linhas.length * alt;
@@ -498,7 +498,7 @@ export function matriz({ titulo, sub, fonte, ref, linhas, colunas, curtas = colu
       const c = celula(i, j);
       if (!c) return;
       svg.append(s('rect', { x: esq + lc * j + 1, y: topo + alt * i + 1, width: Math.max(1, lc - 2), height: alt - 2, rx: 2, fill: c.cor }));
-      if (c.texto && lc > largura(c.texto) + 6) svg.append(s('text', { x: esq + lc * (j + 0.5), y: topo + alt * (i + 0.5) + 4, 'text-anchor': 'middle', style: { fill: c.tinta || 'var(--tinta)' } }, c.texto));
+      if (c.texto && lc > largura(c.texto) + folga) svg.append(s('text', { x: esq + lc * (j + 0.5), y: topo + alt * (i + 0.5) + 4, 'text-anchor': 'middle', style: { fill: c.tinta || 'var(--tinta)' } }, c.texto));
     }));
     let ini = 0;
     for (const g of grupos || []) {

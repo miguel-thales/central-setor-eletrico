@@ -5,13 +5,14 @@ Rodada diária leva a data e a hora do modelo (00Z). A sazonal sai uma vez por m
 """
 from __future__ import annotations
 
+import sys
 from datetime import date, datetime, timedelta, timezone
 
 import pandas as pd
 
-from . import catalogo, config, grades, regulatorio, series, temperatura
+from . import cascatas, catalogo, config, dessem, grades, intercambio, regulatorio, series, temperatura
 from .deposito import brutos, con, ler_parquet, manifesto
-from .fontes import chuva
+from .fontes import acervo, chuva
 from .fontes import temperatura as fonte
 from .fontes import vento
 
@@ -94,9 +95,31 @@ def _das_tabelas(lidos: dict[str, str]) -> dict[str, dict]:
     return saida
 
 
+def _da_operacao(lidos: dict[str, str]) -> dict[str, dict]:
+    """As vazões das usinas, que fecham por dia e chegam por hora, a geração de cada uma e o deck de onde vêm os limites de intercâmbio."""
+    saida = {}
+    if brutos("hidro"):
+        saida["usinas.dia"] = {"nome": "ONS, vazões das usinas", "ate": cascatas.diarias()["quando"].max().date().isoformat(), "lido": lidos.get("hidro")}
+        if (h := cascatas.horarias()) is not None:
+            saida["usinas.hora"] = {"nome": "ONS, vazões por hora", "ate": h["quando"].max().isoformat(), "lido": lidos.get("hidro_hora")}
+        saida["usinas.geracao"] = {"nome": "ONS, geração por usina", "ate": cascatas.energia_ate(), "lido": lidos.get("vertida")}
+    if (decks := intercambio.guardados()) and acervo.arquivo(decks[-1]).exists():
+        saida["dessem.limites"] = {"nome": "Deck do DESSEM, CCEE", "deck": dessem.ler(decks[-1]).carimbo()}
+    return saida
+
+
+def _sem_derrubar(parte, lidos: dict[str, str]) -> dict[str, dict]:
+    """As datas saem em todas as páginas: um arquivo novo do ONS fora do padrão tira as da operação, e não o site inteiro. A página dele mostra o erro."""
+    try:
+        return parte(lidos)
+    except Exception as e:
+        print(f"Sem as datas da operação do sistema: {type(e).__name__}: {e}", file=sys.stderr)
+        return {}
+
+
 def referencias() -> dict[str, dict]:
     lidos = _lidos()
-    saida = {**_das_series(lidos), **_das_rodadas(lidos), **_do_monitor(lidos), **_das_tabelas(lidos)}
+    saida = {**_das_series(lidos), **_das_rodadas(lidos), **_do_monitor(lidos), **_das_tabelas(lidos), **_sem_derrubar(_da_operacao, lidos)}
     if len(med := temperatura.medida(f"{date.today() - timedelta(days=60)}")["media"]["SIN"].dropna()):
         saida["temperatura.aeroportos"] = {"nome": "Aeroportos (METAR)", "ate": pd.Timestamp(med.index[-1]).date().isoformat(), "lido": lidos.get("metar") or _do_disco("metar")}
         saida["temperatura.medida"] = saida["temperatura.aeroportos"]

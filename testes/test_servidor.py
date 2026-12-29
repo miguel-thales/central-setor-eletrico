@@ -21,13 +21,14 @@ def test_sem_dados_a_tela_explica():
 
 @pytest.mark.parametrize("rota", ["dados/expansao.json", "dados/leiloes.json", "dados/decisoes-filtros.json", "dados/tarifas-filtros.json", "consulta/decisoes?texto=x", "consulta/similares", "dados/similares.json", "dados/similares/hidrologia.json", "dados/clima.json",
                                   "dados/previsao.json", "dados/mapa/mar.json", "dados/mapa/meses.json", "dados/mapa/series.json", "dados/quinzena.json", "dados/mapa/quinzena.json",
-                                  "dados/radar.json", "dados/ena.json", "dados/ena-local/sin.json", "dados/programa.json", "dados/carga-prevista.json", "dados/sobra.json", "dados/forma.json", "dados/pmo.json", "dados/gsf.json"])
+                                  "dados/radar.json", "dados/ena.json", "dados/ena-local/sin.json", "dados/programa.json", "dados/carga-prevista.json", "dados/sobra.json", "dados/forma.json", "dados/pmo.json", "dados/gsf.json",
+                                  "dados/operacao.json", "dados/intercambio.json", "dados/cascatas.json", "dados/cascata/grande.json", "dados/usinas.json"])
 def test_sem_dados_nenhuma_rota_da_erro_interno(rota):
     r = web.get("/" + rota)
     assert r.status_code == 404 and r.json()["erro"].startswith("Ainda sem dados")
 
 
-@pytest.mark.parametrize("rota", ["nada", "serie/ena.subsistema/marte", "serie", "conjunto/ons/x", "conjunto/../x", "similares/astrologia", "similares/clima", "mapa", "mapa/lua"])
+@pytest.mark.parametrize("rota", ["nada", "serie/ena.subsistema/marte", "serie", "conjunto/ons/x", "conjunto/../x", "similares/astrologia", "similares/clima", "mapa", "mapa/lua", "cascata", "cascata/nilo"])
 def test_rota_errada_e_404_com_mensagem(hidrologia, rota):
     r = web.get(f"/dados/{rota}.json")
     assert r.status_code == 404
@@ -102,6 +103,7 @@ def test_links_da_tela_levam_a_paginas_que_existem():
 def test_paginas_abrem():
     assert "Central do Setor Elétrico" in web.get("/").text
     assert web.get("/js/app.js").status_code == 200 and web.get("/central/config.py").status_code == 404
+    assert web.get("/mapa/relevo.webp").headers["content-type"] == "image/webp" and web.get("/mapa/linhas.json").json()["ufs"]
 
 
 @pytest.mark.parametrize("corpo, esperado", [('{"fontes": []}', "central"), ('{"fontes": [], "copia": true}', "outro"), ("[1]", "outro"), ("<html>", "outro")])

@@ -1,5 +1,5 @@
 """O deck do DESSEM de cada dia, do Acervo da CCEE: a carga, a eólica e a solar que entraram no modelo e o CMO que saiu dele, até a sexta-feira, com o PLD
-do primeiro dia.
+do primeiro dia e o limite de cada troca de energia entre submercados.
 
 A CCEE junta em um pacote por mês de operação a entrada (DS_CCEE_...) e o resultado (Resultado_DS_CCEE_...) do DESSEM que formou o PLD de cada
 dia. O pacote cresce toda tarde e passa de 200 MB no fim do mês. A central lê o índice dele, que fica nos últimos 64 kB, e pede só o pedaço dos dois
@@ -37,6 +37,11 @@ MAXIMO_DENTRO = 200_000_000      # e de cada arquivo dentro dele; o das renováv
 SUBS = ("SE", "S", "NE", "N")
 NUMERO = {1: "SE", 2: "S", 3: "NE", 4: "N"}                                 # do submercado no registro da carga
 NOME = {"sudeste": "SE", "sul": "S", "nordeste": "NE", "norte": "N"}         # e no arquivo do PLD
+# As restrições do DESSEM que limitam a troca entre submercados e os trechos que cada uma soma. FC é o nó em que Norte, Nordeste e Sudeste se encontram
+# (Imperatriz e Colinas); IV, o de Ivaiporã, entre o Sul e o Sudeste. A 985 e a 986 descontam a geração que o esquema de proteção corta no Nordeste.
+RESTRICOES = {901: {"FC-NE", "SE-NE"}, 902: {"NE-FC", "NE-SE"}, 905: {"N-FC"}, 907: {"FC-SE"}, 941: {"FC-NE"}, 942: {f"MBXNG{i}-E-F" for i in range(1, 5)}, 959: {"IV-S"}, 960: {"MDEST1-E-F", "MDEST2-E-F", "MDRIO1-E-F", "MDRIO2-E-F"},
+              961: {"SE-NE"}, 962: {"SE-FC"}, 977: {"NE-FC"}, 981: {"FC-SE", "NE-SE"}, 982: {"NE-SE"}, 985: {"FC-SE", "NE-SE"}, 986: {"NE-SE"}, 987: {"S-IV"}}
+SEM_LIMITE = 99_999              # MW: é assim que o deck diz que a restrição não tem número fixo
 TIPO = {"UEE": "eolica", "UFV": "solar", "MGD": "solar"}                    # o fim do nome da usina; as outras fontes pequenas a carga líquida não abate
 
 
@@ -54,6 +59,10 @@ def arquivo(dia: date) -> Path:
 
 def guardados() -> list[date]:
     return sorted(date.fromisoformat(a.stem) for a in pasta().glob("????-??-??.parquet"))
+
+
+def arquivo_limites(dia: date) -> Path:
+    return config.BRUTO / "limites" / f"{dia}.parquet"
 
 
 # ---------------------------------------------------------------- o que há no Acervo
@@ -189,6 +198,44 @@ def _conferir(t: pd.DataFrame, da_ccee: dict[tuple[str, str], list[float]]) -> N
         raise ValueError("a carga e a geração lidas do deck do DESSEM não fazem sentido")
 
 
+def _mw(t: str) -> float | None:
+    """Um número do resultado; o traço quer dizer que ali não há."""
+    return float(t) if (t := t.strip()) not in ("", "-") else None
+
+
+def limites(resultado: bytes, dia: date) -> pd.DataFrame:
+    """meia (0 a 47), restricao, fluxo, limite e preso, do primeiro dia, em MW. `preso`: quanto o custo cairia com 1 MW a mais de limite.
+
+    O limite de cada meia hora pode estar em três lugares: fixo na restrição, em uma reta que depende da carga e de outros fluxos ou em uma tabela. Vale o menor.
+    """
+    r = zipfile.ZipFile(io.BytesIO(resultado))
+    fluxo, limite, preso, trechos = {}, {}, {}, {}
+
+    def anotar(k: tuple[int, int], teto: str, peso: str) -> None:
+        if (v := _mw(teto)) and abs(v) < SEM_LIMITE:
+            limite[k] = min(limite.get(k, np.inf), v)
+        preso[k] = max(preso.get(k, 0.0), abs(_mw(peso) or 0.0))
+
+    for l in _linhas(r, "pdo_restoper.dat"):
+        p = l.split(";")
+        if len(p) > 16 and p[8].strip() == "RE" and (n := int(p[9])) in RESTRICOES and (i := int(p[2])) <= 48:
+            fluxo[n, i] = _mw(p[14])
+            anotar((n, i), p[15], p[16])
+            if p[7].strip() in ("INTE", "CONT") and float(p[10]) > 0:  # contratos: são assim as linhas de corrente contínua de Belo Monte
+                trechos.setdefault(n, set()).add(p[5].replace("INTE-", "").replace(" ", ""))
+    for nome_, qual, teto, peso in (("pdo_oper_lpp.dat", 3, 5, 12), ("pdo_oper_rsttab.dat", 4, 7, 11)):
+        for p in map(_campos, _linhas(r, nome_)):
+            if p[0].isdigit() and int(p[0]) <= 48 and (n := int(p[qual])) in RESTRICOES:
+                anotar((n, int(p[0])), p[teto], p[peso])
+    certas = [n for n, q in RESTRICOES.items() if trechos.get(n) == q and all((n, i) in fluxo for i in range(1, 49))]  # o ONS pode trocar o número de uma restrição
+    if not {902, 905, 982, 987} <= set(certas):
+        raise ValueError("as restrições de intercâmbio do DESSEM mudaram")
+    t = pd.DataFrame([{"meia": i - 1, "restricao": n, "fluxo": fluxo[n, i], "limite": limite.get((n, i), np.nan), "preso": preso[n, i]} for n in certas for i in range(1, 49)])
+    if not (t["limite"].dropna().between(300, 50e3).all() and (t["fluxo"].abs() < 50e3).all()):
+        raise ValueError("os limites de intercâmbio lidos do DESSEM não fazem sentido")
+    return t.assign(dia=pd.Timestamp(dia))
+
+
 # ---------------------------------------------------------------- a atualização
 
 def atualizar(aviso=lambda _: None, agora: datetime | None = None) -> Relatorio:
@@ -198,7 +245,8 @@ def atualizar(aviso=lambda _: None, agora: datetime | None = None) -> Relatorio:
         rel.bloqueio = f"Em pausa até {p['ate'][:16].replace('T', ' ')} após bloqueio da CCEE."
         return rel
     ate = agora.date() + timedelta(days=int(agora.hour >= SAI))
-    if arquivo(ate).exists():
+    primeira = not arquivo_limites(ate).parent.exists()  # quem guardava o deck antes de a central ler os limites busca o último de novo, uma vez só, para não esperar o de amanhã
+    if arquivo(ate).exists() and not primeira:
         rel.iguais = 1
         return rel
     aviso(f"CCEE: procurando o DESSEM de {ate:%d/%m}")
@@ -207,15 +255,20 @@ def atualizar(aviso=lambda _: None, agora: datetime | None = None) -> Relatorio:
     def buscar():
         pacotes, indices = _pacotes(cliente, agora.date()), {}
         for dia in (ate, ate - timedelta(days=1)):
-            if arquivo(dia).exists():
+            if arquivo(dia).exists() and not primeira:
                 return None  # o novo ainda não saiu, e o de antes já está aqui
             mes, deck = nome(dia)
             if mes in pacotes and mes not in indices:
                 indices[mes] = _indice(cliente, pacotes[mes])
             if {deck, f"Resultado_{deck}"} <= indices.get(mes, {}).keys():
                 aviso(f"CCEE: baixando o DESSEM de {dia:%d/%m}")
-                t = ler(*(_arquivo(cliente, *indices[mes][x], pacotes[mes]) for x in (deck, f"Resultado_{deck}")), dia)
-                gravar_tabela(t, arquivo(dia), dias=False)
+                entrada, resultado = (_arquivo(cliente, *indices[mes][x], pacotes[mes]) for x in (deck, f"Resultado_{deck}"))
+                gravar_tabela(ler(entrada, resultado, dia), arquivo(dia), dias=False)
+                arquivo_limites(dia).parent.mkdir(parents=True, exist_ok=True)  # com a pasta no lugar, uma leitura que falhe não faz baixar o mesmo deck a cada rodada
+                try:  # sem os limites, a carga e o CMO do dia continuam valendo
+                    gravar_tabela(limites(resultado, dia), arquivo_limites(dia), dias=False)
+                except (ValueError, IndexError) as e:
+                    rel.falhas.append(("limites de intercâmbio do DESSEM", str(e)))
                 return f"dessem/{dia}.parquet", _registro(pacotes[mes])
         raise ValueError(f"o Acervo da CCEE não traz o DESSEM de {ate:%d/%m} nem o da véspera")
 

@@ -63,7 +63,7 @@ Não há senha: quem estiver na mesma rede vê tudo, inclusive o que estiver na 
 | Térmicas | Ordem de mérito, motivo do despacho e CVU por usina |
 | Sobra de energia | Água vertida com máquina disponível e corte de eólicas e solares: quanto, em que hora, por quê, onde e o efeito no PLD |
 | PLD e CMO | PLD por dia e por hora, CMO semi-horário (DESSEM) e semanal (DECOMP), contra o piso e o teto |
-| PLD estimado | O PLD de cada hora dos próximos dias em cada submercado, tirado da carga líquida e do custo marginal do DESSEM: mediana, valor esperado, faixa e chance de sair do piso; e o quanto a conta costuma errar |
+| PLD estimado | O PLD dos próximos dias em cada submercado, por hora e na média do dia, tirado da carga líquida e do custo marginal do DESSEM: mediana, valor esperado, faixa e chance de sair do piso; e o quanto a conta costuma errar |
 | Forma do preço | PLD por hora e mês, horas caras e baratas, horas no piso, o preço que cada fonte recebe e a diferença entre submercados |
 | Projeção do PMO | PLD esperado nos cenários do NEWAVE até 2030, o que mudou de uma edição para outra, as premissas e quanto a projeção errou |
 | GSF | GSF do MRE por mês, inclusive o corrente, e quanto custa a quem vendeu toda a garantia física |
@@ -162,7 +162,7 @@ A central divide a geração hidráulica do SIN, que o ONS publica todo dia, pel
 ### PLD estimado
 
 - **A conta:** com pouca carga líquida o preço fica no piso; de certo ponto em diante, sobe depressa. Esse ponto anda com a chuva, os reservatórios e as térmicas, e por isso a curva sai sempre dos últimos 45 dias, com mais peso para os recentes. Para cada hora à frente, a central lê o preço das horas passadas de carga líquida parecida. Quanto mais longe o dia, mais ela olha também cargas líquidas acima e abaixo da estimada, porque a própria estimativa pode errar.
-- **Mediana e valor esperado.** A mediana é o palpite que menos erra uma hora. O valor esperado é a média de tudo o que pode acontecer: fica acima dela quando a hora pode sair do piso e o preço, disparar.
+- **Mediana e valor esperado.** A mediana é o palpite que menos erra uma hora. O valor esperado é a média de tudo o que pode acontecer: fica acima dela quando a hora pode sair do piso e o preço, disparar. O mapa da média do dia abre no valor esperado porque, com o preço no piso, a mediana é o próprio piso todos os dias.
 - **Quanto confiar.** Erro médio por hora no SE/CO, em R$/MWh, nos mesmos dias do teste da carga líquida, com PLD médio de R$ 207:
 
 | | 1 dia | 3 dias | 6 dias | 10 dias | 14 dias |

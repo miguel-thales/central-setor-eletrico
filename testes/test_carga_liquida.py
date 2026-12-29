@@ -252,6 +252,9 @@ def test_pld_estimado_dos_proximos_dias(sistema):
     for s in r["submercados"].values():
         for a, b, c in zip(s["p10"], s["p50"], s["p90"]):
             assert all(x <= y <= z for x, y, z in zip(a, b, c)) and min(a) >= 46.3
+        assert [x["esperado"] for x in s["tabela"]] == pytest.approx([np.mean(h) for h in s["esperado"]], abs=.11)  # a média do dia é a das 24 horas
+    for s, medias in r["real"]["medias"].items():
+        assert medias == pytest.approx([np.mean(h) for h in r["real"]["submercados"][s]], abs=.06) and medias[-1] > PISO
     assert f["Próximo dia sem preço"].startswith("Na terça, 29/12, com a carga líquida que a central estima, o PLD de SE/CO deve ficar em R$ ") and "A mediana sai do piso das 1" in f["Próximo dia sem preço"]
     assert f["Onde o preço sai do piso"].startswith("O PLD de SE/CO vem saindo do piso quando a carga líquida do SIN passa de 80 GW.") or "passa de 81 GW" in f["Onde o preço sai do piso"]
     assert f["Submercados"] == "Nos próximos sete dias, as medianas dos quatro submercados andam juntas, a menos de R$ 5/MWh na média do dia."
@@ -282,7 +285,9 @@ def test_dia_da_semana_no_genero_certo(dia, antes, texto):
 def test_frases_perto_do_fim_de_semana(sistema, ate):
     """O primeiro dia sem preço cai no sábado, no domingo ou na virada do ano: a frase continua em português."""
     sistema(fim=ate, preco_ate=ate, limiar=70.0)
-    frases = " ".join(f["texto"] for f in pld.resumo()["fatos"])
+    r = pld.resumo()
+    frases = " ".join(f["texto"] for f in r["fatos"])
+    assert r["real"]["pisos"] == [PISO if d < "2027" else 46.32 for d in r["real"]["dias"]]
     assert not re.search(r"\b(a|na|Na) (sábado|domingo)|\b(o|no|No) (segunda|terça|quarta|quinta|sexta)", frases), frases
 
 

@@ -14,7 +14,8 @@
   /* Chuva: marrom para seco, verde-azulado para úmido. Mar: vermelho para quente, azul para frio. */
   --seco3: #875210; --seco2: #cb8f3e; --seco1: #f2d09a; --umido1: #ade0e4; --umido2: #3ba5ab; --umido3: #075f69; --quente4: #6e0f1c; --terra: #f5f7fa; --costa: #8a8a8a;
   --chuva0: #efefef; --chuva1: #d3e6fc; --chuva2: #9cc6f6; --chuva3: #4f95e8; --chuva4: #1b5fb5; --chuva5: #0b2f63; --chuva0-t: #191919; --chuva1-t: #191919; --chuva2-t: #191919; --chuva3-t: #0b0b0b; --chuva4-t: #ffffff; --chuva5-t: #ffffff;
-  --menu: 232px; --foco: #1b64be; --sombra: 0 6px 20px rgb(15 29 49 / .16); --relevo: 0 1px 2px rgb(15 29 49 / .05);
+  --menu: 232px; --menu-fundo: #1857a8; --menu-linha: rgb(255 255 255 / .2); --menu-tinta2: #c9dcf6; /* o azul da água da logo; todo texto sobre ele passa de 4,5:1 */
+  --foco: #1b64be; --sombra: 0 6px 20px rgb(15 29 49 / .16); --relevo: 0 1px 2px rgb(15 29 49 / .05);
   --quente1-t: #191919; --quente2-t: #191919; --quente3-t: #ffffff;
 }
 
@@ -46,20 +47,23 @@ html { scroll-padding-top: 72px; } /* o que a página rola até a vista para emb
 .situacao a > span { overflow: hidden; text-overflow: ellipsis; }
 .situacao a:hover { color: var(--tinta); }
 .acoes:empty { display: none; }
-.painel { position: fixed; z-index: 10; top: 56px; bottom: 0; left: 0; width: var(--menu); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: transparent transparent; padding: 10px 10px 14px; background: var(--quadro); border-right: 1px solid var(--borda); visibility: hidden; transform: translateX(-100%); transition: transform .16s ease-out, visibility .16s; }
-.painel:hover, .painel:focus-within { scrollbar-color: var(--eixo) transparent; }
+.painel { position: fixed; z-index: 10; top: 56px; bottom: 0; left: 0; width: var(--menu); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: transparent transparent; padding: 10px 10px 14px; background: var(--menu-fundo); color: #fff; visibility: hidden; transform: translateX(-100%); transition: transform .16s ease-out, visibility .16s; }
+.painel:hover, .painel:focus-within { scrollbar-color: rgb(255 255 255 / .45) transparent; }
+.painel :focus-visible { outline-color: #fff; }
 .menu-aberto .painel { visibility: visible; transform: none; }
 .menu-aberto .folha { margin-left: var(--menu); }
-#menu .tema { margin-top: 8px; padding-top: 10px; border-top: 1px solid var(--grade); }
-#menu h2 { margin: 0 10px 3px; font-size: 12px; font-weight: 600; color: var(--tinta3); }
+#menu .tema { margin-top: 8px; padding-top: 10px; border-top: 1px solid var(--menu-linha); }
+#menu h2 { margin: 0 10px 3px; font-size: 12px; font-weight: 600; color: var(--menu-tinta2); }
 #menu a { display: flex; align-items: center; gap: 10px; padding: 5px 10px; border-radius: 8px; font-size: 13.5px; line-height: 1.4; text-decoration: none; }
-#menu a svg { width: 16px; height: 16px; flex: none; fill: none; stroke: var(--tinta3); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
-#menu a:hover { background: var(--leve); }
-#menu a[aria-current] { background: var(--destaque-leve); color: var(--destaque); font-weight: 600; }
+#menu a svg { width: 16px; height: 16px; flex: none; fill: none; stroke: var(--menu-tinta2); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+#menu a:hover { background: rgb(255 255 255 / .14); }
+#menu a[aria-current] { background: var(--quadro); color: var(--destaque); font-weight: 600; }
 #menu a[aria-current] svg { stroke: var(--destaque); }
-.estado { display: grid; gap: 5px; margin-top: 10px; padding: 12px 10px 0; border-top: 1px solid var(--grade); font-size: 12.5px; line-height: 1.4; color: var(--tinta2); }
+.estado { display: grid; gap: 5px; margin-top: 10px; padding: 12px 10px 0; border-top: 1px solid var(--menu-linha); font-size: 12.5px; line-height: 1.4; color: var(--menu-tinta2); }
 .estado > * { display: flex; align-items: center; gap: 7px; text-decoration: none; }
-.estado a:hover { color: var(--tinta); }
+.estado a:hover { color: #fff; }
+.estado .icone { overflow: visible; }
+.estado .icone circle { stroke: #fff; stroke-width: 1.5; } /* o verde e o vermelho somem no azul sem o aro */
 
 /* A página se arruma pela largura que sobra para ela, e não pela da tela: com o menu aberto, sobra menos. */
 .folha { container: folha / inline-size; }
@@ -461,7 +465,7 @@ a.placa:focus-visible { outline-offset: -3px; border-radius: 10px; }
 }
 @media (max-width: 760px) { /* sem lugar para os dois, o menu cobre a página e fecha também ao escolher */
   .barra { padding: 0 14px 0 8px; }
-  .painel { width: 100%; border-right: 0; }
+  .painel { width: 100%; }
   .menu-aberto { overflow: hidden; }
   .menu-aberto .folha { margin-left: 0; }
   #menu { columns: 2 150px; column-gap: 8px; }

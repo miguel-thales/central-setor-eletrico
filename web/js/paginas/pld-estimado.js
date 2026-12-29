@@ -1,4 +1,4 @@
-// PLD estimado: o preço de cada hora dos próximos dias, tirado da carga líquida e do custo marginal do DESSEM, com a faixa, a chance de sair do piso e o quanto a conta costuma errar.
+// PLD estimado: o preço dos próximos dias, por hora e na média do dia, tirado da carga líquida e do custo marginal do DESSEM, com a faixa, a chance de sair do piso e o quanto a conta costuma errar.
 import { h, dados, num, sinal, ms, data, dia, iso, NOMES, CURTOS, SUBS, doDeck, segmentos, cabeca, secao, tabela, trocar, gravar, aviso, estatico } from '../nucleo.js';
 import { grafico, dispersao } from '../graficos.js';
 import { calor, sequencial } from '../calor.js';
@@ -9,6 +9,30 @@ const HORA = 36e5, DIA = 864e5, SEMANA = ['dom', 'seg', 'ter', 'qua', 'qui', 'se
 const refDe = (r) => ['pld.horario', doDeck(r?.deck), 'programa.diario', 'carga.programada', 'vento.gefs', 'vento.ecmwf', 'temperatura.gefs', 'temperatura.ecmwf'], fonteDe = (r) => `cálculo da central com PLD da CCEE, ${r.deck ? 'deck e CMO do DESSEM (CCEE), ' : ''}programa do ONS e carga líquida prevista`;
 const diaDa = (d) => `${SEMANA[new Date(typeof d === 'string' ? ms(d) : d).getUTCDay()]}, ${dia(d)}`, reais = (v, casas = 0) => `R$ ${num(v, casas)}`, faixaDaHora = (k) => `das ${k}h às ${k + 1}h`;
 const FAIXAS = ['menos de 5%', '5% a 25%', '25% a 50%', '50% a 75%', '75% a 95%', 'mais de 95%'];
+
+/** A média de cada dia nos quatro submercados: a última semana, como saiu, e os dias à frente, como a central estima. `emPe`: um dia por linha, para tela estreita. */
+const PASSADOS = 7;
+function mapaDosDias(r, oque, emPe) {
+  const n = Math.min(PASSADOS, r.real.dias.length), desde = r.real.dias.length - n, campo = oque === 'mediana' ? 'media' : 'esperado';
+  const dias = [...r.real.dias.slice(-n).map((d, k) => ({ dia: d, piso: r.real.pisos[desde + k], real: desde + k })), ...r.dias.map((d, i) => ({ dia: d.dia, piso: d.piso, i }))];
+  const valor = (d, s, c = campo) => (d.i == null ? r.real.medias[s][d.real] : r.submercados[s].tabela[d.i][c]);
+  const celula = (d, s) => {
+    const v = valor(d, s), l = r.submercados[s].tabela[d.i], horas = r.real.submercados[s][d.real], piso = [reais(d.piso, 2), 'piso do dia'];
+    return { valor: v, texto: num(v), titulo: `${CURTOS[s]}, ${diaDa(d.dia)}`, dica: d.i == null ? [[reais(v, 2), 'PLD médio publicado, por MWh'], [`${num(Math.min(...horas))} a ${num(Math.max(...horas))}`, 'da hora mais barata à mais cara'], piso]
+      : [[reais(l.esperado, 1), 'valor esperado, por MWh'], [reais(l.media, 1), 'mediana, por MWh'], [`${num(l.p10)} a ${num(l.p90)}`, 'oito em cada dez casos'], piso, [`${num(l.chance)}%`, `maior chance de sair do piso, às ${l.hora_chance}h`], [`${num(l.liquida / 1000, 1)} GW`, 'carga líquida média do SIN']] };
+  };
+  const tudo = dias.flatMap((d) => SUBS.flatMap((s) => [valor(d, s, 'media'), valor(d, s, 'esperado')])), base = Math.floor(Math.min(...tudo) / 10) * 10;
+  const escala = sequencial(base, Math.max(Math.ceil(Math.max(...tudo) / 10) * 10, base + 50)); // a mesma para mediana e valor esperado
+  const iguais = dias.every((d) => SUBS.every((s) => Math.abs(valor(d, s) - valor(d, 'SE')) < .05)), v = dias.findIndex((d, k) => k && d.piso !== dias[k - 1].piso);
+  return largo(calor({
+    titulo: 'PLD médio de cada dia', sub: `Média das 24 horas, em R$/MWh. Publicado pela CCEE até ${data(r.ultimo)}${r.deck?.pld ? ', o último dia pelo resultado do DESSEM' : ''}; daí em diante, ${oque === 'mediana' ? 'pela mediana' : 'pelo valor esperado'} que a central estima para cada hora.`, ref: refDe(r), fonte: fonteDe(r), unidade: 'R$/MWh',
+    nota: [iguais && 'Os quatro submercados estão com o mesmo preço nesses dias.', v > 0 && `Em ${dia(dias[v].dia)} o piso ${dias[v].piso < dias[v - 1].piso ? 'cai' : 'sobe'} de ${reais(dias[v - 1].piso, 2)} para ${reais(dias[v].piso, 2)}.`].filter(Boolean).join(' ') || null,
+    escala, pontas: [reais(escala.min), `${reais(escala.max)} ou mais`],
+    ...(emPe ? { nomeLinhas: 'Dia', linhas: dias.map((d) => ({ nome: diaDa(d.dia), secao: d.i == null ? 'Publicado pela CCEE' : 'Estimativa da central' })), colunas: SUBS.map((s) => ({ nome: CURTOS[s], completo: NOMES[s] })), celula: (i, j) => celula(dias[i], SUBS[j]) }
+      : { nomeLinhas: 'Submercado', linhas: SUBS.map((s) => ({ nome: CURTOS[s] })), faixas: [{ nome: 'Publicado pela CCEE', n }, { nome: 'Estimativa da central', n: r.dias.length }], divisa: n, celula: (i, j) => celula(dias[j], SUBS[i]),
+        colunas: dias.map((d) => { const semana = new Date(ms(d.dia)).getUTCDay(); return { nome: [SEMANA[semana], h('br'), dia(d.dia)], completo: diaDa(d.dia), leve: semana % 6 === 0 }; }) }),
+  }));
+}
 
 /** Os últimos dias com preço e os `quantos` próximos, hora a hora. Dia que falte abre um buraco na linha. */
 function horaAHora(r, s, quantos) {
@@ -121,22 +145,28 @@ function conferido(r, s) {
 export default async function pldEstimado(params) {
   const r = await (estatico ? opcional : dados)('pld-estimado'); // no computador, o erro já diz o que falta baixar
   const comCMO = r?.dias.some((d) => d.do_deck); // o deck pode faltar, ou não cobrir nenhum dos dias à frente
-  const topo = cabeca('PLD estimado', `O PLD de cada hora dos próximos dias, estimado pela central a partir da carga líquida do SIN${comCMO ? ' e do custo marginal que o DESSEM já calculou' : ''}. Não é o preço oficial, que a CCEE publica na véspera.`, refDe(r));
+  const topo = cabeca('PLD estimado', `O PLD dos próximos dias, por hora e na média do dia, estimado pela central a partir da carga líquida do SIN${comCMO ? ' e do custo marginal que o DESSEM já calculou' : ''}. Não é o preço oficial, que a CCEE publica na véspera.`, refDe(r));
   if (!r) return [topo, aviso('neutro', 'A estimativa volta quando houver PLD recente da CCEE e a carga líquida dos próximos dias.'), veja(['preco', 'PLD e CMO'], ['carga-liquida', 'Carga líquida'])];
-  let s = SUBS.includes(params.sub) ? params.sub : 'SE', quantos = params.dias === '7' ? 7 : r.dias.length, oque = ['mediana', 'esperado'].includes(params.mapa) ? params.mapa : 'chance';
-  const guardar = () => gravar({ sub: s === 'SE' ? null : s, dias: quantos === 7 ? 7 : null, mapa: oque === 'chance' ? null : oque });
-  const alvos = Object.fromEntries(['horas', 'mapa', 'dias', 'curva', 'erro', 'chance', 'placar'].map((k) => [k, h('div')]));
+  let s = SUBS.includes(params.sub) ? params.sub : 'SE', quantos = params.dias === '7' ? 7 : r.dias.length, oque = ['mediana', 'esperado'].includes(params.mapa) ? params.mapa : 'chance', doDia = params.media === 'mediana' ? 'mediana' : 'esperado';
+  const guardar = () => gravar({ sub: s === 'SE' ? null : s, dias: quantos === 7 ? 7 : null, mapa: oque === 'chance' ? null : oque, media: doDia === 'esperado' ? null : doDia });
+  const alvos = Object.fromEntries(['diario', 'horas', 'mapa', 'dias', 'curva', 'erro', 'chance', 'placar'].map((k) => [k, h('div')]));
   alvos.curva.className = alvos.placar.className = 'grade';
-  const asHoras = () => trocar(alvos.horas, async () => horaAHora(r, s, quantos)), oMapa = () => trocar(alvos.mapa, async () => mapa(r, s, oque));
+  const asHoras = () => trocar(alvos.horas, async () => horaAHora(r, s, quantos)), oMapa = () => trocar(alvos.mapa, async () => mapa(r, s, oque)), oDiario = () => trocar(alvos.diario, async () => mapaDosDias(r, doDia, emPe));
+  // O mapa por dia fica em pé quando os dias não cabem lado a lado. A largura livre muda com a janela e com o menu.
+  const folha = document.querySelector('main'), cabem = (PASSADOS + r.dias.length) * 36 + 130;
+  let emPe = folha.clientWidth - 2 * parseFloat(getComputedStyle(folha).paddingLeft) < cabem;
+  new ResizeObserver(([e]) => { const l = e.contentRect.width; if (l && l < cabem !== emPe) { emPe = !emPe; requestAnimationFrame(oDiario); } }).observe(alvos.diario);
   const desenhar = () => Promise.all([asHoras(), oMapa(), trocar(alvos.dias, async () => porDia(r, s)), trocar(alvos.curva, async () => [curva(r, s), ponto(r, s)]), trocar(alvos.erro, async () => [acerto(r, s), r.deck && r.erro_deck ? h('div', { style: { 'margin-top': '20px' } }, comTitulo('O mesmo teste com o deck do DESSEM', acertoDoDeck(r, s))) : null]), trocar(alvos.chance, async () => calibragem(r, s)), trocar(alvos.placar, async () => conferido(r, s))]);
-  await desenhar();
+  await Promise.all([oDiario(), desenhar()]);
   return [
     topo,
     fatos(r.fatos),
-    h('div', { class: 'filtros', style: { 'margin-top': '0' } }, segmentos({ rotulo: 'Submercado', valor: s, opcoes: SUBS.map((q) => [q, CURTOS[q]]), aoMudar: (v) => { s = v; guardar(); desenhar(); } }),
+    h('div', { class: 'filtros', style: { 'margin-top': '0' } }, segmentos({ rotulo: 'No mapa por dia', valor: doDia, opcoes: [['esperado', 'Valor esperado'], ['mediana', 'Mediana']], aoMudar: (v) => { doDia = v; guardar(); oDiario(); } })),
+    alvos.diario,
+    h('div', { class: 'filtros' }, segmentos({ rotulo: 'Submercado', valor: s, opcoes: SUBS.map((q) => [q, CURTOS[q]]), aoMudar: (v) => { s = v; guardar(); desenhar(); } }),
       r.dias.length > 7 ? segmentos({ rotulo: 'Dias à frente', valor: quantos, opcoes: [[r.dias.length, `${r.dias.length} dias`], [7, '7 dias']], aoMudar: (v) => { quantos = v; guardar(); asHoras(); } }) : null),
     alvos.horas,
-    h('div', { class: 'filtros' }, segmentos({ rotulo: 'No mapa', valor: oque, opcoes: [['chance', 'Chance de sair do piso'], ['mediana', 'Mediana'], ['esperado', 'Valor esperado']], aoMudar: (v) => { oque = v; guardar(); oMapa(); } })),
+    h('div', { class: 'filtros' }, segmentos({ rotulo: 'No mapa por hora', valor: oque, opcoes: [['chance', 'Chance de sair do piso'], ['mediana', 'Mediana'], ['esperado', 'Valor esperado']], aoMudar: (v) => { oque = v; guardar(); oMapa(); } })),
     alvos.mapa,
     secao('Dia a dia', 'Mediana é o palpite que menos erra; esperado, a média de tudo o que pode acontecer. Horas fora do piso: a soma das chances de cada hora.', alvos.dias),
     secao('De onde sai a estimativa', 'Com pouca carga líquida o preço fica no piso; de certo ponto em diante, sobe depressa. Esse ponto anda com a chuva, os reservatórios e as térmicas.', alvos.curva),
@@ -147,6 +177,7 @@ export default async function pldEstimado(params) {
       'Para cada hora à frente, a conta procura nos últimos 45 dias as horas com carga líquida parecida, dando mais peso às mais recentes, e lê nelas o preço. Quanto mais longe o dia, mais ela olha também cargas líquidas acima e abaixo da estimada, porque a própria carga líquida pode errar.',
       r.usa_deck ? ['Até a sexta-feira, o DESSEM já calculou o custo marginal (CMO) de cada hora com a rede, as usinas em manutenção e o valor da água. As horas do deck, que sai no ', acervo(), ' na véspera de cada dia, entram na mesma procura: as do próprio dia estimado valem quatro vezes uma hora de hoje; as dos outros dias, metade. Conforme o deck envelhece, elas pesam menos. O resultado dele já traz o PLD do primeiro dia.', r.deck ? '' : ' Agora a central não tem um deck recente, e a conta saiu sem ele.'] : null,
       'A mediana é o palpite que menos erra uma hora. O valor esperado é a média de tudo o que pode acontecer: fica acima da mediana quando a hora pode sair do piso e o preço, disparar.',
+      'A média do dia é a das 24 horas. O valor esperado dela já conta a chance de uma hora disparar; a mediana, não.',
       'O último dia com preço acerta o nível da curva. O piso e o teto são os do ano de cada dia: na virada, as horas que ficaram no piso passam a valer o piso novo.',
       `${comCMO ? 'Depois da sexta-feira, a' : 'A'} conta não enxerga restrição de transmissão, manutenção de usinas nem o valor da água que uma revisão do PMO ainda vai trazer. Quando ele muda, a curva só acompanha depois que o preço novo aparece.`,
       'Cada submercado tem a própria curva, sempre contra a carga líquida do SIN.',

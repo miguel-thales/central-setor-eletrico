@@ -1,4 +1,4 @@
-# Central do Setor Elétrico
+# Mileto, a Central do Setor Elétrico
 
 ### [Abrir a central](https://ta7alo.github.io/central-setor-eletrico/)
 

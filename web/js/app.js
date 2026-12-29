@@ -81,7 +81,7 @@ async function abrir({ rolar = true } = {}) {
   esconderDica();
   for (const a of menu.querySelectorAll('a')) if (a.hash === `#${id}`) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
   mostrarAtual();
-  document.title = `${grupo.startsWith('Previsão') ? `${nome}, ${grupo.toLowerCase()}` : nome} · Central do Setor Elétrico`;
+  document.title = `${grupo.startsWith('Previsão') ? `${nome}, ${grupo.toLowerCase()}` : nome} · Mileto`;
   conteudo.classList.add('espera');
   let filhos;
   try {

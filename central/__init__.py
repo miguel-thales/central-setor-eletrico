@@ -1,4 +1,4 @@
-"""Central do Setor Elétrico: dados abertos de ONS, CCEE e ANEEL em um só lugar.
+"""Mileto, a Central do Setor Elétrico: dados abertos de ONS, CCEE e ANEEL em um só lugar.
 
 Uso em notebook:
 

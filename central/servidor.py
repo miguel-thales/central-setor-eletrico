@@ -157,7 +157,7 @@ def corpo_de(caminho: str) -> bytes:
 
 # ---------------------------------------------------------------- aplicação
 
-app = FastAPI(title="Central do Setor Elétrico", version=__version__, docs_url="/api", redoc_url=None)
+app = FastAPI(title="Mileto, a Central do Setor Elétrico", version=__version__, docs_url="/api", redoc_url=None)
 app.add_middleware(GZipMiddleware, minimum_size=2000, compresslevel=5)
 if not config.CFG["servidor"]["rede_local"]:
     # Só esta máquina: recusa outros nomes de host, para uma página externa não ler dados locais.

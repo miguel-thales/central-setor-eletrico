@@ -3,10 +3,28 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Central do Setor Elétrico</title>
-<meta name="description" content="ENA, reservatórios, carga, PLD, CMO, regulação da ANEEL, clima e previsão de chuva e temperatura para 15 dias e para os próximos meses, a partir dos dados abertos de ONS, CCEE, ANEEL, NOAA e ECMWF.">
+<title>Mileto · Central do Setor Elétrico</title>
+<meta name="description" content="Mileto, a Central do Setor Elétrico: ENA, reservatórios, carga, PLD, CMO, regulação da ANEEL, clima e previsão de chuva e temperatura para 15 dias e para os próximos meses, a partir dos dados abertos de ONS, CCEE, ANEEL, NOAA e ECMWF.">
 <meta name="color-scheme" content="only light">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231f6fd0'/%3E%3Cpath d='M18 4 8 18h6l-1 10 11-15h-7z' fill='%23fff'/%3E%3C/svg%3E">
+<style>
+/* Abertura: a gota enche de água enquanto a primeira página carrega, e o raio aparece dentro dela. Parada, é a logo inteira.
+   O estilo e o roteiro dela ficam aqui, e não nos arquivos gerais: ela cobre o site, e uma versão antiga deles, guardada no navegador, não saberia tirá-la da frente. */
+.abertura { position: fixed; z-index: 30; top: 0; bottom: 0; left: 0; width: 100vw; display: grid; place-content: center; justify-items: center; padding: 0 20px; background: #fff; color: #55606f; text-align: center; transition: opacity .3s .25s; }
+.abertura.pronta { opacity: 0; pointer-events: none; }
+html:has(.abertura) { overflow: hidden; scrollbar-gutter: stable; } /* a barra de rolagem espera, com o lugar guardado */
+.abertura .gota { width: 96px; height: 128px; }
+.abertura .letras { width: 179px; height: 50px; margin: 24px 0 12px; overflow: visible; color: #172130; }
+.abertura .demora { margin-top: 14px; font-size: 12.5px; visibility: hidden; opacity: 0; animation: surgir .4s 7s forwards; }
+.agua { animation: encher 9s cubic-bezier(.05, .75, .2, 1) forwards; will-change: transform; }
+.onda { animation: ondular 1.5s linear infinite; }
+.onda.volta { animation: ondular 2.3s linear infinite reverse; }
+@keyframes encher { from { transform: translateY(112px); } to { transform: translateY(30px); } }
+@keyframes ondular { to { transform: translateX(68px); } }
+@keyframes surgir { to { visibility: visible; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .agua, .onda, .onda.volta { animation: none; } .abertura { transition: none; } }
+@media (scripting: none) { .abertura { display: none; } }
+</style>
 <link rel="stylesheet" href="estilo.css">
 <script type="module" src="js/app.js"></script>
 </head>
@@ -17,7 +35,10 @@
     <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#1f6fd0"/><path d="M18 4 8 18h6l-1 10 11-15h-7z" fill="#fff"/></svg>
     <svg class="seta" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5"/></svg>
   </button>
-  <a class="nome" href="#mesa">Central do Setor Elétrico</a>
+  <a class="nome" href="#mesa">
+    <svg viewBox="0 0 540 151" width="61" height="17" role="img" aria-label="Mileto"><g id="mileto"><path d="M10.5 139.5v-121L64 100l53.5-81.5v121M168.5 60v79.5M219.5 12v127.5M264.5 100h80a40 40 0 1 0-13 29.5M398 26v90q0 23.5 23.5 23.5h3M379.5 60.5h45M449 100a40 40 0 1 1 80 0 40 40 0 1 1-80 0" fill="none" stroke="currentColor" stroke-width="21" stroke-linecap="round" stroke-linejoin="round"/><path d="M168.5-1c4 8 13 14 13 23a13 13 0 0 1-26 0c0-9 9-15 13-23z" fill="#1f6fd0"/></g></svg>
+    Central do Setor Elétrico
+  </a>
   <div class="situacao" id="situacao" aria-live="polite"></div>
   <div class="acoes" id="acoes"></div>
 </header>
@@ -28,5 +49,31 @@
 <div class="folha"><main id="conteudo" tabindex="-1"></main></div>
 <div id="dica" role="status" hidden></div>
 <noscript>A central precisa de JavaScript.</noscript>
+<div class="abertura" id="abertura" role="status">
+  <svg class="gota" viewBox="6 4 84 112" aria-hidden="true">
+    <clipPath id="contorno-da-gota"><path d="M45.2 9.4C46.5 7.4 49.5 7.4 50.8 9.4 60 24 86 50 86 75a38 38 0 0 1-76 0C10 50 36 24 45.2 9.4z"/></clipPath>
+    <g clip-path="url(#contorno-da-gota)">
+      <path d="M0 0h96v120H0z" fill="#dbe8fa"/>
+      <g class="agua"><path class="onda volta" d="M-72-16q17-9 34 0t34 0 34 0 34 0 34 0 34 0 34 0 34 0v150h-272z" fill="#7db3f3"/><path class="onda" d="M-89-12q17-9 34 0t34 0 34 0 34 0 34 0 34 0 34 0 34 0v150h-272z" fill="#1f6fd0"/><path d="M-20 84q17-9 34 0t34 0 34 0 34 0 34 0 34 0 34 0 34 0v40H-20z" fill="#1857a8"/></g>
+    </g>
+    <path d="M18 4 8 18h6l-1 10 11-15h-7z" transform="translate(15.2 42.2) scale(2.05)" fill="#fff"/>
+  </svg>
+  <svg class="letras" viewBox="0 0 540 151" role="img" aria-label="Mileto"><use href="#mileto"/></svg>
+  <p>Central do Setor Elétrico</p>
+  <p class="demora">Está demorando mais que o normal. Se a página não abrir, recarregue.</p>
+</div>
+<script>
+{ // Sai da frente quando a primeira página aparece. A logo fica ao menos um segundo: em computador rápido, seria só um piscar.
+  const tela = document.getElementById('abertura'), agua = tela.querySelector('.agua'), desde = performance.now();
+  new MutationObserver((_, vigia) => {
+    vigia.disconnect();
+    setTimeout(() => {
+      setTimeout(() => tela.remove(), 560);
+      tela.classList.add('pronta');
+      agua.animate([{ transform: getComputedStyle(agua).transform }, { transform: 'none' }], { duration: 320, easing: 'ease-in-out', fill: 'forwards' });
+    }, Math.max(0, desde + 1000 - performance.now()));
+  }).observe(document.getElementById('conteudo'), { childList: true });
+}
+</script>
 </body>
 </html>

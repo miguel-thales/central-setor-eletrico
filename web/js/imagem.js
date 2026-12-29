@@ -111,7 +111,7 @@ const agora = () => { const t = new Date(), d = (n) => String(n).padStart(2, '0'
 /** De onde veio a imagem, para quem a recebe achar a página. */
 function assinatura() {
   const [dia, hora] = agora();
-  return h('div', { class: 'assinatura' }, document.querySelector('.raio svg').cloneNode(true), h('b', {}, 'Central do Setor Elétrico'), estatico ? h('span', {}, `${location.host}${location.pathname.replace(/(index\.html)?$/, '').replace(/\/$/, '')}`) : null, h('span', { class: 'gerada' }, `Imagem de ${data(dia)}, ${hora}`));
+  return h('div', { class: 'assinatura' }, document.querySelector('.raio svg').cloneNode(true), h('b', {}, 'Mileto'), h('span', {}, 'Central do Setor Elétrico'), estatico ? h('span', {}, `${location.host}${location.pathname.replace(/(index\.html)?$/, '').replace(/\/$/, '')}`) : null, h('span', { class: 'gerada' }, `Imagem de ${data(dia)}, ${hora}`));
 }
 
 /** Monta o quadro na página, longe da vista. `so`: um gráfico só, de um painel com vários. Quem chama tira. */

@@ -12,7 +12,7 @@ def main() -> int:
     for fluxo in (sys.stdout, sys.stderr):
         if hasattr(fluxo, "reconfigure"):
             fluxo.reconfigure(encoding="utf-8", errors="replace")
-    p = argparse.ArgumentParser(prog="central.bat", description="Central do Setor Elétrico")
+    p = argparse.ArgumentParser(prog="central.bat", description="Mileto, a Central do Setor Elétrico")
     sub = p.add_subparsers(dest="comando", required=True)
     s = sub.add_parser("servir", help="abre a central no navegador")
     s.add_argument("--porta", type=int)

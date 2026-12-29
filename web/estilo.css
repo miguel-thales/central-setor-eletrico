@@ -38,7 +38,8 @@ html { scroll-padding-top: 72px; } /* o que a página rola até a vista para emb
 .raio:hover, .menu-aberto .raio { background: var(--destaque-leve); }
 .raio:hover .seta, .menu-aberto .seta { stroke: var(--destaque); }
 .menu-aberto .seta { transform: rotate(90deg); }
-.barra .nome { flex: none; font-size: 15px; font-weight: 650; letter-spacing: -.01em; text-decoration: none; }
+.barra .nome { flex: none; display: grid; gap: 3px; font-size: 11.5px; line-height: 1.2; color: var(--tinta2); text-decoration: none; }
+.barra .nome svg { display: block; width: 61px; height: 17px; margin-left: 1px; overflow: visible; color: var(--tinta); }
 .situacao { margin-left: auto; min-width: 0; font-size: 12.5px; color: var(--tinta2); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .situacao > * { display: flex; align-items: center; gap: 7px; overflow: hidden; text-overflow: ellipsis; text-decoration: none; }
 .situacao > span { display: block; max-width: 340px; }
@@ -472,7 +473,6 @@ a.placa:focus-visible { outline-offset: -3px; border-radius: 10px; }
 @media (max-width: 400px) {
   .barra { gap: 6px; padding: 0 10px; }
   .raio { padding: 5px 4px; }
-  .barra .nome { font-size: 14px; }
   .situacao { font-size: 12px; }
   .situacao > * { gap: 5px; }
 }

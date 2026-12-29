@@ -101,10 +101,17 @@ def test_links_da_tela_levam_a_paginas_que_existem():
 
 
 def test_paginas_abrem():
-    assert "Central do Setor Elétrico" in web.get("/").text
+    assert "<title>Mileto · Central do Setor Elétrico</title>" in web.get("/").text
     assert web.get("/js/app.js").status_code == 200 and web.get("/central/config.py").status_code == 404
     assert web.get("/mapa/relevo.webp").headers["content-type"] == "image/webp" and web.get("/mapa/linhas.json").json()["ufs"]
     assert web.get("/mapa/perto/10-10.webp").status_code == 200 and web.get("/mapa/perto/0-19.webp").status_code == 404
+
+
+def test_abertura_vai_inteira_na_pagina():
+    """Ela cobre o site: com o estilo ou a saída em outro arquivo, uma versão antiga dele, guardada no navegador, deixaria o site coberto."""
+    cabeca, corpo = web.get("/").text.split("</head>")
+    assert ".abertura {" in cabeca and ".abertura.pronta {" in cabeca and "(scripting: none)" in cabeca
+    assert corpo.index('id="conteudo"') < corpo.index('id="abertura"') < corpo.index("getElementById('conteudo')") and "tela.remove()" in corpo
 
 
 @pytest.mark.parametrize("corpo, esperado", [('{"fontes": []}', "central"), ('{"fontes": [], "copia": true}', "outro"), ("[1]", "outro"), ("<html>", "outro")])

@@ -1,6 +1,6 @@
 # Mileto, a Central do Setor Elétrico
 
-### [Abrir a central](https://ta7alo.github.io/central-setor-eletrico/)
+### [Abrir a central](https://miguel-thales.github.io/central-setor-eletrico/)
 
 Consulta única aos dados abertos de ONS, CCEE e ANEEL para a mesa de trading e o research, com a operação do sistema dia a dia, do intercâmbio à água de cada usina, carga líquida e PLD hora a hora estimados para os próximos dias, índices climáticos, previsão de chuva, de temperatura e de carga para 15 dias, previsão de chuva e de temperatura para os próximos meses e a comparação com anos de similaridade.
 
@@ -209,7 +209,7 @@ A central divide a geração hidráulica do SIN, que o ONS publica todo dia, pel
 | Origem | O que traz |
 |---|---|
 | NOAA, direto | RONI, ONI, regiões Niño por mês e por semana, SOI, Atlântico tropical, PDO e AAO |
-| [Monitor de teleconexões](https://ta7alo.github.io/monitor-teleconexoes) | Temperatura do mar em grade desde 1950; previsão de chuva e temperatura do NMME e dos modelos europeus; AAO prevista pelo GEFS; MJO; e os índices que faltavam: DMI, AMO, MEI, TNI, QBO, calor do Pacífico, Atl3, SAODI e padrões do Hemisfério Norte |
+| [Monitor de teleconexões](https://miguel-thales.github.io/monitor-teleconexoes) | Temperatura do mar em grade desde 1950; previsão de chuva e temperatura do NMME e dos modelos europeus; AAO prevista pelo GEFS; MJO; e os índices que faltavam: DMI, AMO, MEI, TNI, QBO, calor do Pacífico, Atl3, SAODI e padrões do Hemisfério Norte |
 | NOAA, GEFS | Chuva, temperatura e vento previstos dia a dia até 15 dias, média de 31 cenários. Só a rodada das 00Z, que fica pronta de madrugada |
 | [ECMWF](https://www.ecmwf.int/en/forecasts/datasets/open-data) | Chuva prevista por semana operativa até 14 dias e temperatura dia a dia até 15, 50 cenários; vento de 6 em 6 horas até 15 dias, um cenário. Só a rodada das 00Z. A chuva são cerca de 110 MB por dia; a temperatura, 800 MB; o vento, com o do GEFS, uns 120 MB. Temperatura e vento só o robô do site baixa: a versão local lê dele o resultado pronto. `ecmwf = false` em `config.toml` desliga as três |
 | NOAA, boletins dos aeroportos (METAR) | Temperatura medida de hora em hora em 28 aeroportos |
@@ -285,7 +285,7 @@ Direto do site, só com pandas e requests. O endereço de cada série está em S
 ```python
 import pandas as pd, requests
 
-d = requests.get("https://ta7alo.github.io/central-setor-eletrico/dados/serie/ena.subsistema/se.json").json()
+d = requests.get("https://miguel-thales.github.io/central-setor-eletrico/dados/serie/ena.subsistema/se.json").json()
 ena = pd.DataFrame(d["campos"], index=pd.to_datetime(d["datas"]))
 ```
 
@@ -364,7 +364,7 @@ Decisões, expansão, leilões, tarifas e bandeiras contêm informação dos [da
 
 O repositório [Dados-Abertos-Setor-Eletrico-Brasileiro](https://github.com/diegonerii/Dados-Abertos-Setor-Eletrico-Brasileiro) serviu de mapa das fontes. Os conectores daqui são próprios.
 
-O [monitor de teleconexões](https://github.com/ta7alo/monitor-teleconexoes) (licença MIT) trata os dados de NOAA e Copernicus que a central mostra em Clima e nas previsões para meses. Contém informação modificada do Copernicus Climate Change Service; nem a Comissão Europeia nem o ECMWF respondem pelo uso feito aqui.
+O [monitor de teleconexões](https://github.com/miguel-thales/monitor-teleconexoes) (licença MIT) trata os dados de NOAA e Copernicus que a central mostra em Clima e nas previsões para meses. Contém informação modificada do Copernicus Climate Change Service; nem a Comissão Europeia nem o ECMWF respondem pelo uso feito aqui.
 
 A previsão de 15 dias usa dados abertos do ECMWF (Copyright © European Centre for Medium-Range Weather Forecasts, www.ecmwf.int, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)) e do GEFS (NOAA), modificados pela central: médias por bacia, por cidade, por região de parques eólicos e por período. O ECMWF não responde por erro ou omissão nos dados.
 

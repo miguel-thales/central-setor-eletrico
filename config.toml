@@ -25,13 +25,13 @@ pausa_apos_bloqueio_horas = 12
 [monitor]
 # De onde vêm as teleconexões, as grades do mar e as previsões por mês: o site do monitor de teleconexões,
 # ou a pasta site/data dele, se você rodar o monitor nesta máquina.
-endereco = "https://ta7alo.github.io/monitor-teleconexoes/data"
+endereco = "https://miguel-thales.github.io/monitor-teleconexoes/data"
 
 [previsao]
 # Previsão de chuva e de temperatura do ECMWF, 50 cenários: cerca de 110 MB por dia. false desliga só ela; o GEFS continua.
 ecmwf = true
 # De onde vem a temperatura do ECMWF já calculada: são 800 MB por rodada, e quem faz a conta é o robô do site. "" faz a conta nesta máquina.
-site = "https://ta7alo.github.io/central-setor-eletrico"
+site = "https://miguel-thales.github.io/central-setor-eletrico"
 
 [dados]
 # Pasta dos dados baixados (relativa ao projeto ou caminho completo).

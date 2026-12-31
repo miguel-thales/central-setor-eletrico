@@ -157,7 +157,7 @@ export default async function cargaLiquida(params) {
       secao('Dia a dia', 'A folga é o quanto a estimativa pode errar para cada lado em oito de cada dez casos.', porDia(p)),
       secao('Quanto confiar', 'O teste refez a estimativa em dias passados, cada uma só com o que se sabia no dia.', h('div', { class: 'pilha' }, ventoPorModelo(p), acerto(p.erro), p.deck && p.erro_deck ? comTitulo('O mesmo teste com o deck do DESSEM', acertoDoDeck(p.erro_deck)) : null))] : h('p', { class: 'aviso' }, 'A estimativa dos próximos dias volta quando houver programa do ONS, vento e temperatura previstos.'),
     secao('O que já se mediu', 'Do balanço de energia do ONS, hora a hora e por subsistema.', h('div', { class: 'filtros', style: { 'margin-top': '0' } }, segmentos({ rotulo: 'Subsistema', valor: dim, opcoes: TODOS.map((q) => [q, CURTOS[q]]), aoMudar: (v) => { dim = v; guardar(); desenharMedido(); } })), alvoMedido,
-      sin ? h('div', { style: { 'margin-top': '20px' } }, porSubsistema(sin)) : null),
+      sin ? h('div', { style: { 'margin-top': '36px' } }, porSubsistema(sin)) : null),
     secao('Como a conta é feita', null, notas([
       'Programa do ONS: a carga programada do SIN menos a eólica e a solar previstas para o dia, antes dos cortes. Entre as medidas testadas, é a que mais acompanha o PLD hora a hora. Sai à noite, para o dia seguinte.',
       ['Carga dos dias seguintes: a previsão de ', h('a', { href: '#carga-prevista' }, 'Carga em 15 dias'), ', levada ao nível em que o ONS costuma programar, com a forma dos últimos três dias iguais. Feriado segue a forma do domingo.'],

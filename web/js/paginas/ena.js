@@ -2,7 +2,7 @@
 // A série inteira de cada local vem pronta (central/ena.py). A conta do que a pessoa escolhe é feita aqui.
 import { h, dados, num, sinal, ms, data, dia, MESES, CURTOS, SUBS, titulo, segmentos, alternar, escolhas, cabeca, secao, tabela, aviso, trocar, gravar } from '../nucleo.js';
 import { grafico } from '../graficos.js';
-import { largo, veja } from '../partes.js';
+import { cartao, largo, veja } from '../partes.js';
 import { de, fatos, notas } from '../clima/comum.js';
 
 const DIA = 864e5, TODOS = ['SIN', ...SUBS];
@@ -88,20 +88,25 @@ async function preparar(ids, meses, suave) {
 
 // ---------------------------------------------------------------- partes da página
 
-function placas({ s, anos, base, linhas, ordem, periodo }, { casas, falta }) {
+/** O último dia da série, no alto do gráfico, na medida que a pessoa escolheu. Fica no dia, mesmo com a linha em média de sete. */
+function maisRecente({ s, anos, suave }, { casas, pct }, ao) {
+  const i = s.v.length - 1, v = s.v[i], umAno = anos.get(anoDe(s.ate) - 1)?.v[lugarDe(s.ate)], mw = `${num(v, casas)} MWmed`, daMLT = parte(v, s.mlt[i]);
+  return cartao({ nome: `${suave ? 'Só o dia mais recente' : 'Mais recente'}, ${data(s.ate)}`, valor: pct ? num(daMLT) : num(v, casas), unidade: pct ? '% da MLT' : 'MWmed', contra: `${pct ? mw : `${num(daMLT)}% da MLT`}${umAno ? `. Um ano antes: ${num(umAno, casas)}${pct ? ' MWmed' : ''} (${sinal(100 * (v / umAno - 1))}%)` : ''}` }, ao);
+}
+
+function placas({ s, base, linhas, ordem, periodo }, { casas, falta }) {
   const placa = (nome, valor, unidade, contra) => h('div', { class: 'placa' }, h('span', { class: 'nome' }, nome), h('span', { class: 'valor' }, valor, ' ', h('small', {}, unidade)), h('span', { class: 'contra' }, contra));
-  const i = s.v.length - 1, v = s.v[i], antes = s.v[i - 7], umAno = anos.get(anoDe(s.ate) - 1)?.v[lugarDe(s.ate)], agora = linhas?.find((l) => l.a === base), outro = linhas?.find((l) => l.a === base - 1);
+  const i = s.v.length - 1, v = s.v[i], antes = s.v[i - 7], agora = linhas?.find((l) => l.a === base), outro = linhas?.find((l) => l.a === base - 1);
   // A posição se conta da ponta mais perto: a 24ª de 26 é a 3ª menor.
   const deCima = agora?.posicao <= (linhas?.length + 1) / 2, fila = deCima ? ordem : [...(ordem || [])].reverse(), n = fila.indexOf(agora) + 1, ponta = deCima ? 'maior' : 'menor', rival = fila[n === 1 ? 1 : 0];
   return h('div', { class: 'placas' },
-    placa(`Mais recente, ${data(s.ate)}`, num(v, casas), 'MWmed', `${num(parte(v, s.mlt[i]))}% da MLT.${umAno ? ` Um ano antes: ${num(umAno, casas)} (${sinal(100 * (v / umAno - 1))}%)` : ''}`),
     antes ? placa('Mudança em sete dias', sinal(v - antes, casas), 'MWmed', `Eram ${num(antes, casas)} em ${dia(s.ate - 7 * DIA)}: ${sinal(100 * (v / antes - 1))}%${falta ? `. Em ${dia(s.ate)} ainda faltavam usinas no arquivo: ${falta}` : ''}`) : null,
     agora ? placa(`Média de ${periodo}`, num(agora.igual.mwmed, casas), 'MWmed', `${num(agora.igual.pct)}% da MLT em ${nomeAno(base)}.${outro ? ` Em ${nomeAno(base - 1)}: ${num(outro.igual.mwmed, casas)}, ${num(outro.igual.pct)}%` : ''}`) : null,
     agora && linhas.length > 4 ? placa(`Posição de ${nomeAno(base)}, em % da MLT`, `${n}ª`, `${ponta} em ${linhas.length} anos`, `Nos mesmos dias. A ${n === 1 ? 'segunda' : ponta} é a de ${nomeAno(rival.a)}, com ${num(rival.igual.pct)}%`) : null);
 }
 
 /** Os anos escolhidos sobre os mesmos dias. Meses que não são seguidos ficam lado a lado, com um vão entre eles. */
-function principal({ curvas, anos, meses, suave }, { nome, ref, fonte, legenda, visiveis, corDe, atual, pct, casas }) {
+function principal({ s, curvas, anos, meses, suave }, { nome, ref, fonte, legenda, visiveis, corDe, atual, pct, casas }) {
   const lugar = [], x = [], quebras = [], inicios = [], vao = Math.max(2, Math.round(meses.length * 0.8));
   let onde = 0;
   for (const b of blocos(meses)) {
@@ -114,7 +119,7 @@ function principal({ curvas, anos, meses, suave }, { nome, ref, fonte, legenda, 
   const passados = [...curvas.keys()].filter((a) => a < atual), todos = pct && passados.length > 4 ? passados.map((a) => valores(curvas.get(a))) : null;
   const ponta = (qual) => x.map((_, i) => { const v = todos.map((t) => t[i]).filter((q) => q != null); return v.length > 4 ? qual(...v) : null; });
   return largo(grafico({
-    titulo: `ENA bruta por ano hidrológico: ${nome}`, sub: `${pct ? '% da MLT' : 'MWmed'}, ${suave ? 'média de sete dias' : 'dia a dia'}, ${descrever(meses)}. Cada linha é um ano, de outubro a setembro.`, unidade: pct ? '% da MLT' : 'MWmed', casas: pct ? 0 : casas, ref, fonte, antes: legenda,
+    titulo: `ENA bruta por ano hidrológico: ${nome}`, sub: `${pct ? '% da MLT' : 'MWmed'}, ${suave ? 'média de sete dias' : 'dia a dia'}, ${descrever(meses)}. Cada linha é um ano, de outubro a setembro.`, unidade: pct ? '% da MLT' : 'MWmed', casas: pct ? 0 : casas, ref, fonte, antes: maisRecente({ s, anos, suave }, { casas, pct }, legenda),
     altura: 380, zero: true, x, tipoX: 'lugar', nomeX: 'Dia', formatoX: (_, i) => diaDe(lugar[i]), emenda: true, quebras, semLegenda: true, series, refs: pct ? [{ valor: 100, nome: 'MLT', casas: 0 }] : [],
     faixa: todos ? { nome: `Entre a menor e a maior de ${nomeAno(passados[0])} a ${nomeAno(passados.at(-1))}`, min: ponta(Math.min), max: ponta(Math.max) } : null,
     marcasX: (larg) => {
@@ -154,9 +159,9 @@ function origem(todas, nome, aoClicar, escolhidas) {
 }
 
 function contraOsAnos({ linhas, base, periodo }, { nome, ref, fonte, corDe }) {
-  const l = [...linhas].reverse();
+  const l = [...linhas].reverse(), agora = l.find((q) => q.a === base);
   return grafico({
-    titulo: `Cada ano nos mesmos dias: ${nome}`, sub: `ENA bruta de ${periodo}, % da MLT`, unidade: '% da MLT', ref, fonte, altura: 260, tipoX: 'cat', nomeX: 'Ano hidrológico', x: l.map((q) => q.a), rotulos: l.map((q) => nomeAno(q.a)), empilhar: true,
+    titulo: `Cada ano nos mesmos dias: ${nome}`, sub: `ENA bruta de ${periodo}, % da MLT`, unidade: '% da MLT', ref, fonte, altura: 260, antes: agora && cartao({ nome: `${nomeAno(base)}, ${periodo}`, valor: num(agora.igual.pct), unidade: '% da MLT', contra: `${num(agora.igual.mwmed)} MWmed na média. ${agora.posicao}ª maior em ${l.length} anos` }), tipoX: 'cat', nomeX: 'Ano hidrológico', x: l.map((q) => q.a), rotulos: l.map((q) => nomeAno(q.a)), empilhar: true,
     series: [{ nome: 'Anos anteriores', v: l.map((q) => (q.a === base ? null : q.igual.pct)), cor: 'var(--neutro)', tipo: 'coluna' }, { nome: nomeAno(base), v: l.map((q) => (q.a === base ? q.igual.pct : null)), cor: corDe(base), tipo: 'coluna' }],
     refs: [{ valor: 100, nome: 'MLT', casas: 0 }], extra: (i) => [[num(l[i].igual.mwmed), 'MWmed'], [`${l[i].posicao}ª`, `maior em ${l.length} anos`]],
     nota: 'Em % da MLT porque os anos antigos têm menos usinas: em MWmed eles saem menores do que foram.',
@@ -205,21 +210,22 @@ export default async function ena(params) {
   // A legenda vai de um gráfico para o seguinte. O foco do teclado volta para o botão que a pessoa usou.
   const desenhar = () => { const foco = document.activeElement; return montarPartes().then(() => { if (legenda.contains(foco)) foco.focus({ preventScroll: true }); }); };
   let vez = 0;
+  const noSistema = secao('No sistema inteiro', null, fatos(r.fatos));
   const montarPartes = () => trocar(alvo, async () => {
     const minha = ++vez;
     const ids = usinas.length ? usinas : bacias.length ? bacias : subs.map((q) => q.toLowerCase()), quais = ids.map((id) => locais.get(id)), { nivel } = quais[0];
     const p = await preparar(ids, meses, suave), nome = ids.length > 3 ? `${ids.length} ${nivel}s` : quais.map(nomeDo).join(' + ');
     if (minha !== vez) return null; // o leitor já pediu outra coisa, e a legenda está no gráfico dela
-    if (p.base == null) return aviso('neutro', `O ONS não publica ENA de ${nome} em ${descrever(meses)}.`);
+    if (p.base == null) return [aviso('neutro', `O ONS não publica ENA de ${nome} em ${descrever(meses)}.`), noSistema];
     const casas = Math.max(...p.s.v.filter((v) => v != null)) >= 1000 ? 0 : 1, ref = nivel === 'submercado' ? 'ena.subsistema' : 'ena.usina', fonte = `ONS, ENA diária por ${nivel === 'submercado' ? 'subsistema' : 'reservatório'}`;
     const falta = nivel === 'submercado' ? subs.filter((q) => r.incompleto[q]).map((q) => `${num(r.incompleto[q], 1)}% da MLT em ${CURTOS[q]}`).join(' e ') : '';
     const op = { nome, nivel, falta, umSub: nivel === 'submercado' && ids.length === 1, ref, fonte, legenda, pct, casas, atual, corDe, visiveis: [...anos, ...(outro == null ? [] : [outro])] };
     const deUsinas = bacias.length || usinas.length, mostradas = bacias.length ? usinasDe() : usinas.length ? quais : baciasDe();
     const escolher = (l) => { if (l.nivel === 'bacia') { bacias = [l.id]; usinas = []; } else usinas = [l.id]; listar(); mudou(); ondeFica.scrollIntoView({ block: 'start', behavior: 'smooth' }); };
-    return [placas(p, op), h('div', { class: 'grade' }, principal(p, op)),
+    return [h('div', { class: 'grade' }, principal(p, op)), placas(p, op), noSistema,
       secao('Últimos dias', null, ultimosDias(r, p, op)),
       secao('De onde vem', `${bacias.length ? `As usinas de ${bacias.map((id) => nomeDo(locais.get(id))).join(' + ')}` : usinas.length ? 'As usinas escolhidas' : `As bacias ${subs.length === 1 ? de(subs[0]) : `de ${nome}`}`} e quanto cada uma mudou em sete dias. Clique para ver os anos de uma delas.`, origem(mostradas, deUsinas ? 'Usina' : 'Bacia', escolher, usinas)),
-      secao('Contra os outros anos', null, p.linhas.length > 1 ? h('div', { class: 'grade' }, largo(contraOsAnos(p, op))) : null, h('div', { style: { 'margin-top': '16px' } }, anoAAno(p, op)))];
+      secao('Contra os outros anos', null, p.linhas.length > 1 ? h('div', { class: 'grade' }, largo(contraOsAnos(p, op))) : null, h('div', { style: { 'margin-top': '36px' } }, anoAAno(p, op)))];
   });
   const mudou = () => { guardar(); desenhar(); };
 
@@ -241,10 +247,11 @@ export default async function ena(params) {
     botoesDeMes.replaceChildren(h('span', {}, 'Mês'), h('div', { class: 'com-atalho' }, alternar({ rotulo: 'Mês', opcoes: ORDEM.map((m) => [m, MESES[m]]), valor: meses, aoMudar: (v) => { meses = v; mudou(); } }), todos && padrao.length === 12 ? null : atalho));
   };
   montarMeses();
+  ondeFica.append(botoesDeMes);
   await desenhar();
   return [
     cabeca('ENA', 'Energia natural afluente bruta, por submercado, bacia e usina: cada ano hidrológico sobre os mesmos dias.', ['ena.subsistema', 'ena.usina']),
-    fatos(r.fatos), ondeFica, h('div', { class: 'filtros', style: { 'margin-top': '0' } }, botoesDeMes), alvo,
+    ondeFica, alvo,
     secao('Como ler', null, notas([
       'ENA bruta é a energia que a água que chega a cada usina pode gerar: a vazão natural vezes a produtividade com o reservatório a 65% do volume útil. A mesma água conta em cada usina por onde passa. Por isso o tronco do Paraná, com Itaipu, soma mais do que qualquer bacia acima dele.',
       'No filtro de submercado, um clique troca, e Ctrl com clique soma mais um. Nos meses e nos anos, cada botão liga e desliga, e dois cliques deixam só ele. O endereço da página guarda a escolha.',

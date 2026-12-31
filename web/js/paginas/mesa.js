@@ -94,6 +94,6 @@ export default async function mesa(params) {
     assuntos(r.destaques, radar),
     situacao(r),
     h('div', { class: 'filtros' }, segmentos({ rotulo: 'Subsistema dos três gráficos abaixo', valor: dim, opcoes: ['SIN', ...SUBS].map((q) => [q, q === 'SE' ? 'SE/CO' : q]), aoMudar: (v) => { dim = v; gravar({ sub: v }); desenhar(); } })),
-    graficos, h('div', { style: { 'margin-top': '16px' } }, cmo),
+    graficos, h('div', { style: { 'margin-top': '36px' } }, cmo),
   ];
 }

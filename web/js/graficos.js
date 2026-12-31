@@ -113,6 +113,9 @@ export const botaoImagem = (dica) => (solta ? h('button', { type: 'button', clas
 /** Título de um painel com vários gráficos ou mapas, com a imagem de todos juntos. */
 export const cabecaDePainel = (titulo, sub) => h('div', { class: 'cab dividido' }, h('div', {}, h('h2', {}, titulo), sub ? h('p', { class: 'fino' }, sub) : null), h('div', { class: 'ferramentas' }, botaoImagem('Imagem com todos juntos')));
 
+/** Com o cartão do valor mais novo no alto, a legenda vai para o lado dele. */
+const noAlto = (antes, leg) => { if (!leg || !antes?.classList?.contains('topo-do-grafico')) return [antes, leg]; antes.append(leg); return antes; };
+
 /** Figura com título, legenda, desenho, a troca para tabela, a imagem e, no pé, a referência de data e hora e a fonte. `antes` e `embaixo`: o que vai entre o título e o desenho e logo depois dele. */
 export function moldura({ titulo, sub, itens = [], antes, embaixo, desenho, fonte, nome, pegar, mini, nota, ref, tag = 'h2', recentePrimeiro = true, semTabela }) {
   const alvo = Object.assign(h('div', { class: 'alvo' }, desenho), { desenho });
@@ -132,7 +135,7 @@ export function moldura({ titulo, sub, itens = [], antes, embaixo, desenho, font
   if (mini) return h('figure', { class: 'mini' }, h('figcaption', { class: 'cab' }, cab), legenda(itens), alvo, depois, h('div', { class: 'pe' }, h('span', { class: 'fonte' }), troca, botaoImagem('Imagem só deste')));
   return h('figure', { class: 'quadro' },
     h('div', { class: 'cab dividido' }, h('figcaption', {}, cab), h('div', { class: 'ferramentas' }, semTabela ? null : troca, botoesExportar(nome || titulo, pegar, texto), botaoImagem('Copiar, baixar ou enviar como imagem'))),
-    antes, legenda(itens), alvo, depois, embaixo, pe(ref, fonte && `Fonte: ${fonte}`));
+    noAlto(antes, legenda(itens)), alvo, depois, embaixo, pe(ref, fonte && `Fonte: ${fonte}`));
 }
 
 // ---------------------------------------------------------------- linhas e colunas

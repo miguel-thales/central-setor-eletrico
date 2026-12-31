@@ -156,7 +156,7 @@ export default async function pldEstimado(params) {
   const folha = document.querySelector('main'), cabem = (PASSADOS + r.dias.length) * 36 + 130;
   let emPe = folha.clientWidth - 2 * parseFloat(getComputedStyle(folha).paddingLeft) < cabem;
   new ResizeObserver(([e]) => { const l = e.contentRect.width; if (l && l < cabem !== emPe) { emPe = !emPe; requestAnimationFrame(oDiario); } }).observe(alvos.diario);
-  const desenhar = () => Promise.all([asHoras(), oMapa(), trocar(alvos.dias, async () => porDia(r, s)), trocar(alvos.curva, async () => [curva(r, s), ponto(r, s)]), trocar(alvos.erro, async () => [acerto(r, s), r.deck && r.erro_deck ? h('div', { style: { 'margin-top': '20px' } }, comTitulo('O mesmo teste com o deck do DESSEM', acertoDoDeck(r, s))) : null]), trocar(alvos.chance, async () => calibragem(r, s)), trocar(alvos.placar, async () => conferido(r, s))]);
+  const desenhar = () => Promise.all([asHoras(), oMapa(), trocar(alvos.dias, async () => porDia(r, s)), trocar(alvos.curva, async () => [curva(r, s), ponto(r, s)]), trocar(alvos.erro, async () => [acerto(r, s), r.deck && r.erro_deck ? h('div', { style: { 'margin-top': '36px' } }, comTitulo('O mesmo teste com o deck do DESSEM', acertoDoDeck(r, s))) : null]), trocar(alvos.chance, async () => calibragem(r, s)), trocar(alvos.placar, async () => conferido(r, s))]);
   await Promise.all([oDiario(), desenhar()]);
   return [
     topo,

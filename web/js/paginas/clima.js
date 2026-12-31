@@ -74,7 +74,7 @@ export default async function clima() {
     cabeca('El Niño e índices do clima', 'Onde está o Pacífico, para onde os modelos o levam e como estão os outros índices.', ['clima.roni', 'clima.nino_semanal', 'nmme', 'europeus']),
     fatos([...temas(r.fatos, ['Pacífico', 'Onde']), ...temas(p?.fatos || [], ['Previsão']), ...temas(r.fatos, ['Atlântico'])]),
     h('div', { class: 'grade' }, curvas(r.episodios, p?.nino), semanal),
-    mapaDoMar ? h('div', { style: { 'margin-top': '16px' } }, mapaDoMar) : null,
+    mapaDoMar ? h('div', { style: { 'margin-top': '36px' } }, mapaDoMar) : null,
     secao('Quadro de índices', null, quadro(r.indices)),
     secao('Como ler', null, notas([
       'RONI: índice com que a NOAA classifica El Niño e La Niña desde fevereiro de 2026. É a anomalia do Niño 3.4 menos a média dos trópicos. O ONI, usado antes, não desconta o aquecimento dos trópicos e hoje dá um número maior para o mesmo mar.',

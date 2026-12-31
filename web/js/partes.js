@@ -17,7 +17,7 @@ export const comTitulo = (titulo, tab) => h('div', {}, h('h3', { style: { 'margi
 export const antecedencia = (e, nome = 'Antecedência') => ({ id: 'k', nome, tipo: 'texto', valor: (l) => `${l.k === 1 ? '1 dia' : `${l.k} dias`}${e.so_sabado ? `, ${['sáb', 'dom', 'seg', 'ter', 'qua', 'qui', 'sex'][l.k % 7]}` : ''}` });
 
 /** Ano corrente contra o passado, por dia do ano, com média e extremos. */
-export function porAnoGrafico({ d, ref = d.id, campo, titulo, sub, unidade, casas = 1, cor = 'var(--agua)', fonte, desde, zero = true, nota, suavizar }) {
+export function porAnoGrafico({ d, ref = d.id, campo, titulo, sub, unidade, casas = 1, cor = 'var(--agua)', fonte, desde, zero = true, nota, suavizar, altura, antes }) {
   let v = d.campos[campo];
   if (suavizar) v = v.map((x, i) => (i >= suavizar - 1 && x != null ? media(v.slice(i - suavizar + 1, i + 1)) : null));
   const anos = porAno(d.datas, v);
@@ -29,7 +29,7 @@ export function porAnoGrafico({ d, ref = d.id, campo, titulo, sub, unidade, casa
   const antigos = passados.slice(0, -1);
   const pct = unidade.startsWith('%') ? '%' : '';
   return grafico({
-    titulo: titulo(atual), sub, unidade, casas, fonte, ref, nota, zero, tipoX: 'ano', x: DIAS, series,
+    titulo: titulo(atual), sub, altura, antes, unidade, casas, fonte, ref, nota, zero, tipoX: 'ano', x: DIAS, series,
     fundo: antigos.map((a) => ({ nome: String(a), v: anos.get(a) })), nomeFundo: antigos.length > 1 ? `${antigos[0]} a ${antigos.at(-1)}` : String(antigos[0]),
     extra: passados.length > 4 ? (i) => {
       const p = passados.map((a) => [anos.get(a)[i], a]).filter(([x]) => x != null).sort((a, b) => a[0] - b[0]);
@@ -39,8 +39,11 @@ export function porAnoGrafico({ d, ref = d.id, campo, titulo, sub, unidade, casa
 }
 
 export async function ear(id, dim, nome) {
-  return porAnoGrafico({ d: await serie(id, dim), campo: 'pct', titulo: (a) => `EAR ${nome}: ${a} contra os anos anteriores`, sub: '% da energia armazenável máxima, por dia do ano', unidade: '% do máximo', fonte: 'ONS, EAR diário' });
+  return porAnoGrafico({ d: await serie(id, dim), campo: 'pct', altura: 292, titulo: (a) => `EAR ${nome}: ${a} contra os anos anteriores`, sub: '% da energia armazenável máxima, por dia do ano', unidade: '% do máximo', fonte: 'ONS, EAR diário' });
 }
+
+/** O valor mais novo de um gráfico, no alto dele, à esquerda. `ao`: o que fica à direita, como a legenda. */
+export const cartao = ({ nome, valor, unidade, contra }, ao) => h('div', { class: 'topo-do-grafico' }, h('div', { class: 'cartao' }, h('span', { class: 'nome' }, nome), h('span', { class: 'valor' }, valor, ' ', h('small', {}, unidade)), contra ? h('span', { class: 'contra' }, contra) : null), ao);
 
 export async function enaMensal(id, dim, nome, { meses = 24, altura } = {}) {
   const d = await serie(id, dim);
@@ -48,6 +51,7 @@ export async function enaMensal(id, dim, nome, { meses = 24, altura } = {}) {
   const fim = d.datas.at(-1);
   return grafico({
     titulo: `ENA ${nome} por mês`, ref: id, sub: `% da MLT. O último mês vai até ${dia(fim)}.`, unidade: '% da MLT', casas: 0, altura, fonte: 'ONS, ENA diária', nomeX: 'Mês',
+    antes: m.length ? cartao({ nome: `ENA bruta em ${mes(m.at(-1)[0])}, até ${dia(fim)}`, valor: num(m.at(-1)[1]), unidade: '% da MLT', contra: m.length > 1 ? `Mês anterior: ${num(m.at(-2)[1])}%` : null }) : null,
     x: m.map(([k]) => ms(`${k}-01`)), series: [{ nome: 'ENA bruta', v: m.map(([, v]) => v), cor: 'var(--agua)', tipo: 'coluna' }],
     refs: [{ nome: 'MLT', valor: 100 }], formatoX: (t) => (mes(t) === mes(fim) ? `${mes(t)}, até ${dia(fim)}` : mes(t)),
   });

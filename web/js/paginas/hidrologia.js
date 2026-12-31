@@ -1,13 +1,14 @@
 // Hidrologia: EAR e ENA por subsistema, REE ou bacia, histórico em matriz e reservatórios.
-import { h, dados, serie, num, data, dia, ms, MESES, NOMES, CURTOS, SUBS, fatia, titulo, segmentos, seletor, cabeca, tabela, nivel, trocar, gravar, secao } from '../nucleo.js';
-import { ear, enaMensal, porAnoGrafico, veja } from '../partes.js';
+import { h, dados, serie, num, sinal, data, dia, ms, MESES, NOMES, CURTOS, SUBS, fatia, titulo, segmentos, seletor, cabeca, tabela, nivel, trocar, gravar, secao } from '../nucleo.js';
+import { cartao, ear, enaMensal, porAnoGrafico, veja } from '../partes.js';
 import { grafico, matriz, porMes, razaoMLT } from '../graficos.js';
 
 const RECORTES = [['subsistema', 'Subsistema'], ['ree', 'REE'], ['bacia', 'Bacia']];
 
 async function enaDiaria(id, dim, nome) {
-  const d = await serie(id, dim, '120d'), c = d.campos;
+  const d = await serie(id, dim, '120d'), c = d.campos, i = c.mwmed.findLastIndex((v) => v != null), antes = c.mwmed[i - 7];
   return grafico({
+    antes: i < 0 ? null : cartao({ nome: `ENA bruta em ${data(d.datas[i])}`, valor: num(c.mwmed[i]), unidade: 'MWmed', contra: `${num(c.pct[i])}% da MLT${antes ? `. Sete dias antes: ${num(antes)} (${sinal(100 * (c.mwmed[i] / antes - 1))}%)` : ''}` }),
     titulo: `ENA ${nome} dia a dia`, ref: id, sub: 'MWmed, últimos 120 dias', unidade: 'MWmed', fonte: 'ONS, ENA diária', x: d.datas.map(ms), zero: true,
     series: [{ nome: 'ENA bruta', v: c.mwmed, cor: 'var(--agua)', rotulo: 'Bruta' }, { nome: 'ENA armazenável', v: c.arm_mwmed, cor: 'var(--contexto)', rotulo: 'Armazenável' }, { nome: 'MLT', v: c.mlt, cor: 'var(--tinta2)', traco: true, largura: 1.5, rotulo: 'MLT' }],
     extra: (i) => [[`${num(c.pct[i])}%`, 'da MLT']],
@@ -52,7 +53,7 @@ export default async function hidrologia(params) {
     const nome = NOMES[dim] && rec === 'subsistema' ? (dim === 'SIN' ? 'do SIN' : `do ${NOMES[dim]}`) : `de ${titulo(dim)}`;
     const partes = await Promise.all([
       comEAR(rec, dim) ? ear(`ear.${rec}`, dim, nome) : h('div', { class: 'quadro' }, h('h2', {}, `EAR ${nome}`), h('p', { class: 'fino' }, 'O ONS não publica EAR para este local: não há reservatório de acumulação.')),
-      enaDiaria(`ena.${rec}`, dim, nome), enaMensal(`ena.${rec}`, dim, nome, { altura: 450 }), historico(`ena.${rec}`, dim, nome),
+      enaDiaria(`ena.${rec}`, dim, nome), enaMensal(`ena.${rec}`, dim, nome, { altura: 345 }), historico(`ena.${rec}`, dim, nome),
     ]);
     return partes;
   });
@@ -66,7 +67,7 @@ export default async function hidrologia(params) {
   await desenhar();
 
   // Reservatórios
-  const painel = h('div', { style: { 'margin-top': '16px' } }), alvo = h('div');
+  const painel = h('div', { style: { 'margin-top': '36px' } }), alvo = h('div');
   let sub = '';
   // A água que ainda gera em outro subsistema conta nele também: Três Marias, no SE/CO, pesa no NE. Na tela, uma coluna; no CSV e no Excel, uma por subsistema.
   const parte = (r, q) => r.representa?.[q], base = { id: 'representa', tipo: 'numero', casas: 1 };

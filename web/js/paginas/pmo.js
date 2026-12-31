@@ -98,7 +98,7 @@ export default async function pmo(params) {
     h('div', { class: 'filtros', style: { 'margin-top': '0' } }, segmentos({ rotulo: 'Submercado', valor: dim, opcoes: SUBS.map((q) => [q, CURTOS[q]]), aoMudar: (v) => { dim = v; gravar({ sub: v }); desenhar(); } })),
     alvo,
     secao('O que mudou nas premissas', `Médias do SIN para ${r.seguinte}, o primeiro ano inteiro da simulação.`, premissas(r)),
-    h('div', { class: 'grade', style: { 'margin-top': '16px' } }, largo(armazenamento(r))),
+    h('div', { class: 'grade', style: { 'margin-top': '36px' } }, largo(armazenamento(r))),
     r.erro.length ? secao('Quanto a simulação costuma errar', `Projeções das últimas edições contra o PLD médio que ocorreu em SE/CO. Preço acima da faixa: passou do que nove em cada dez cenários previam.`, acerto(r)) : null,
     secao('Mês a mês', null, porMes),
     secao('Como ler', null, notas([

@@ -46,7 +46,7 @@ export default async function carga(params) {
     h('div', { class: 'filtros', style: { 'margin-top': '0' } },
       segmentos({ rotulo: 'Subsistema', valor: dim, opcoes: ['SIN', ...SUBS].map((q) => [q, q === 'SE' ? 'SE/CO' : q]), aoMudar: (v) => { dim = v; gravar({ sub: dim, dias }); desenhar(); } }),
       segmentos({ rotulo: 'Período da geração por fonte', valor: dias, opcoes: [[30, '30 dias'], [90, '90 dias'], [364, '12 meses']], aoMudar: (v) => { dias = v; gravar({ sub: dim, dias }); desenhar(); } })),
-    graficos, h('div', { style: { 'margin-top': '16px' } }, troca),
+    graficos, h('div', { style: { 'margin-top': '36px' } }, troca),
     h('p', { class: 'fino', style: { 'margin-top': '24px' } }, 'A carga menos eólica e solar, com a rampa do fim da tarde, está em ', h('a', { href: '#carga-liquida' }, 'Carga líquida'), '; a dos próximos dias, em ', h('a', { href: '#carga-prevista' }, 'Carga em 15 dias'), '; a que o ONS programou, em ', h('a', { href: '#programa' }, 'Programa do dia'), '; e a temperatura que mexe com ela, em ', h('a', { href: '#temperatura' }, 'Temperatura'), '.'),
   ];
 }

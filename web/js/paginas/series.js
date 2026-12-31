@@ -1,7 +1,7 @@
 // Séries: explorador livre, com agregação, comparação de anos, tabela e exportação.
 import { h, dados, serie, num, data, mes, ms, iso, NOMES, SUBS, fatia, titulo, segmentos, seletor, cabeca, trocar, gravar, aviso, estatico, solta, ErroDados } from '../nucleo.js';
 import { grafico } from '../graficos.js';
-import { porAnoGrafico } from '../partes.js';
+import { cartao, porAnoGrafico } from '../partes.js';
 
 const FIXAS = { SIN: 'var(--tinta)', SE: 'var(--c1)', S: 'var(--c2)', NE: 'var(--c3)', N: 'var(--c4)' };
 const SLOTS = Array.from({ length: 8 }, (_, i) => `var(--c${i + 1})`);
@@ -64,8 +64,13 @@ export default async function series(params) {
       const ds = await Promise.all(e.dims.map((d) => serie(meta.id, d, anual || e.periodo === 'tudo' ? '' : e.periodo)));
       const prontos = ds.map((d) => (anual ? d : agrupar(meta, d, e.agrupa)));
       const fonte = `${nomeFonte()}, ${meta.nome}`;
+      // ENA bruta de um lugar só: o valor mais novo vai no alto do gráfico.
+      const doAlto = (cs, k, quando) => {
+        const c = cs.find((q) => q === 'mwmed' || q === 'pct'), v = c && meta.id.startsWith('ena.') ? prontos[k].campos[c] : null, i = v ? v.findLastIndex((q) => q != null) : -1;
+        return i < 0 ? null : cartao({ nome: `${meta.campos[c].nome.replace(/ \(.*/, '')}, ${quando(ms(prontos[k].datas[i]))}`, valor: num(v[i], meta.campos[c].casas), unidade: meta.campos[c].unidade });
+      };
       if (anual) {
-        return e.dims.flatMap((dim, k) => e.campos.map((c) => { const f = meta.campos[c]; return porAnoGrafico({ d: prontos[k], ref: RODADAS[meta.id] || meta.id, campo: c, titulo: () => `${f.nome}, ${nomeDim(dim)}: ano contra ano`, sub: f.unidade, unidade: f.unidade, casas: f.casas, cor: 'var(--agua)', fonte, zero: false }); }));
+        return e.dims.flatMap((dim, k) => e.campos.map((c) => { const f = meta.campos[c]; return porAnoGrafico({ d: prontos[k], ref: RODADAS[meta.id] || meta.id, campo: c, titulo: () => `${f.nome}, ${nomeDim(dim)}: ano contra ano`, sub: f.unidade, unidade: f.unidade, casas: f.casas, cor: 'var(--agua)', fonte, zero: false, antes: doAlto([c], k, data) }); }));
       }
       const formatoX = (t) => (e.agrupa === 'ano' ? String(new Date(t).getUTCFullYear()) : e.agrupa === 'mes' || (!e.agrupa && meta.frequencia === 'M') ? mes(t) : e.agrupa === 'semana' ? `Semana até ${data(t)}` : fina() && !e.agrupa ? `${data(t)} ${new Date(t).toISOString().slice(11, 16)}` : data(t));
       // Um painel por unidade: nunca dois eixos no mesmo gráfico.
@@ -80,7 +85,7 @@ export default async function series(params) {
           v: datas.map((x) => { const j = onde[k].get(x); return j == null ? null : prontos[k].campos[c][j]; }), cor: varios && cs.length === 1 ? cor(dim, i) : SLOTS[i], rotulo: combos.length <= 4,
         }));
         const g = grafico({ ref: RODADAS[meta.id] || meta.id, titulo: varios || cs.length > 1 ? `${meta.nome} (${u})` : `${meta.campos[cs[0]].nome}, ${nomeDim(e.dims[0])}`, sub: `${u}${e.agrupa ? { semana: ', por semana operativa (sábado a sexta)', mes: ', por mês', ano: ', por ano' }[e.agrupa] : `, ${FREQ[meta.frequencia]}`}`,
-          unidade: u, casas: meta.campos[cs[0]].casas, altura: 340, x: datas.map(ms), formatoX, series: ss, fonte, nome: `${meta.id} ${e.dims.join(' ')} ${e.agrupa}` });
+          unidade: u, casas: meta.campos[cs[0]].casas, altura: 340, antes: varios ? null : doAlto(cs, 0, formatoX), x: datas.map(ms), formatoX, series: ss, fonte, nome: `${meta.id} ${e.dims.join(' ')} ${e.agrupa}` });
         g.classList.add('largo');
         return g;
       });

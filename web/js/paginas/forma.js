@@ -74,7 +74,7 @@ export default async function forma(params) {
     fatos(r.fatos),
     h('div', { class: 'filtros', style: { 'margin-top': '0' } }, segmentos({ rotulo: 'Submercado', valor: dim, opcoes: SUBS.map((q) => [q, CURTOS[q]]), aoMudar: (v) => { dim = v; gravar({ sub: v }); desenhar(); } })),
     alvo,
-    h('div', { style: { 'margin-top': '16px' } }, anos),
+    h('div', { style: { 'margin-top': '36px' } }, anos),
     secao('Por que o preço cai ao piso e por que os submercados se separam', null, h('div', { class: 'pilha' }, piso(r), separados(r))),
     secao('Como ler', null, notas([
       'O preço recebido por fonte pondera o PLD de cada hora pela geração da fonte no submercado. Serve para comparar perfis de entrega; não é a receita de uma usina, que depende do contrato e da curva dela.',

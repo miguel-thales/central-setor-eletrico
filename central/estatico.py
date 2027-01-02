@@ -15,8 +15,9 @@ import time
 import traceback
 from pathlib import Path
 
-from . import carga_prevista, cascatas, catalogo, chuva_observada, ena, forma, gsf, indices, intercambio, liquida, mapas, operacao, painel, pld_estimado, pmo, previsao, programa, quinzena, radar, referencias, regulatorio, series, similaridade, sobra, temperatura, vento
+from . import campos, carga_prevista, cascatas, catalogo, chuva_observada, ena, forma, gsf, indices, intercambio, liquida, mapas, operacao, painel, pld_estimado, pmo, previsao, programa, quinzena, radar, referencias, regulatorio, series, similaridade, sobra, temperatura, vento
 from .atualizacao import situacao
+from .fontes import campos as fonte_campos
 from .fontes import merge
 from .fontes import temperatura as fonte
 from .fontes import vento as fonte_vento
@@ -47,6 +48,10 @@ A central reduziu, clareou e sombreou a imagem, pintou as represas e completou a
 chuva-observada, mapa/chuva-observada e serie/chuva.merge usam o MERGE, do INPE/CPTEC (https://ftp.cptec.inpe.br/modelos/tempo/MERGE/GPM), Creative Commons Atribuição 4.0
 (https://creativecommons.org/licenses/by/4.0/), como informa o catálogo do INPE (https://data.inpe.br/bdc/stac/v1/collections/prec_merge_daily-1), modificado pela central: somas por período, médias por bacia e
 em células maiores e, no último dia, seis horas do GFS (NOAA) no lugar das que ainda não saíram. Referência: Rozante e outros (2010), https://doi.org/10.1175/2010WAF2222325.1.
+
+campos, mapa/campos-* e pronto/campos_* vêm das rodadas das 00Z do GFS, da NOAA, de domínio público, e do ECMWF: Copyright © European Centre for Medium-Range Weather Forecasts (ECMWF), www.ecmwf.int,
+Creative Commons Atribuição 4.0 (https://creativecommons.org/licenses/by/4.0/). O ECMWF não responde por erro ou omissão nos dados. A central recortou a área, juntou em células maiores, tirou médias e somas e achou os
+sistemas do tempo por regra. mapa/america, a costa e as fronteiras dos países, é do Natural Earth, de domínio público, reduzido pela central.
 
 Os demais vêm de ONS e CCEE (Creative Commons Atribuição), NOAA (domínio público), ECMWF, Copernicus, CHIRPS e UNIFEI.
 Os créditos completos estão na página Fontes.
@@ -115,7 +120,7 @@ def rotas() -> dict[str, object]:
         "situacao": _situacao, "resumo": painel.resumo, "reservatorios": painel.reservatorios, "merito": painel.merito,
         "series": lambda: [s for s in publicas if s["id"] not in FORA],
         "radar": radar.resumo, "ena": ena.resumo, "programa": programa.resumo, "carga-prevista": carga_prevista.resumo, "carga-liquida-prevista": liquida.prevista, "pld-estimado": pld_estimado.resumo, "sobra": sobra.resumo, "forma": forma.resumo, "pmo": pmo.resumo, "gsf": gsf.resumo,
-        "clima": indices.resumo, "previsao": previsao.resumo, "quinzena": quinzena.resumo, "chuva-observada": chuva_observada.resumo, "temperatura": temperatura.resumo, "temperatura-meses": temperatura.meses, "referencias": referencias.referencias, **{f"mapa/{k}": f for k, f in mapas.MAPAS.items()},
+        "clima": indices.resumo, "previsao": previsao.resumo, "quinzena": quinzena.resumo, "chuva-observada": chuva_observada.resumo, "campos": campos.resumo, "temperatura": temperatura.resumo, "temperatura-meses": temperatura.meses, "referencias": referencias.referencias, **{f"mapa/{k}": f for k, f in mapas.MAPAS.items()},
         "expansao": regulatorio.expansao, "leiloes": regulatorio.leiloes, "limites": regulatorio.limites_pld,
         "decisoes-filtros": regulatorio.filtros_decisoes, "tarifas-filtros": regulatorio.filtros_tarifas,
         "catalogo": _lista_catalogo, **rotas_aneel(), **rotas_ena(),
@@ -200,6 +205,11 @@ def exportar(pasta: str, aviso=print) -> Path:
         if fonte_vento.arquivo(m).exists():
             (destino / "dados" / "pronto").mkdir(parents=True, exist_ok=True)
             shutil.copy2(fonte_vento.arquivo(m), destino / "dados" / "pronto" / f"vento_{m}.npz")
+    for m in fonte_campos.MODELOS:  # os campos da rodada mais nova, já recortados: 5 MB no lugar dos 300 do ECMWF
+        for r in fonte_campos.guardadas(m)[-1:]:
+            pronta = destino / "dados" / "pronto" / f"campos_{m}" / f"{r}.npz"
+            pronta.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(fonte_campos.pasta(m) / pronta.name, pronta)
     aviso(f"Cópia pronta em {destino}: {len(todas) - len(fora)} arquivos de dados, {total / 1e6:.0f} MB.")
     aviso("Publique a pasta em um servidor de páginas. Aberto direto do disco, o navegador bloqueia a leitura dos dados.")
     return destino

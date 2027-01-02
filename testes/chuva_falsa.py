@@ -1,4 +1,4 @@
-"""Servidor falso das previsões de chuva, temperatura e vento e da chuva observada, com arquivos nos formatos de verdade, e um histórico mensal de mentira."""
+"""Servidor falso das previsões de chuva, temperatura, vento e campos meteorológicos e da chuva observada, com arquivos nos formatos de verdade, e um histórico mensal de mentira."""
 import io
 import json
 import tarfile
@@ -13,16 +13,18 @@ from PIL import Image
 from central import chuva_mensal, grades, rede
 from central.fontes import chuva, merge
 from central.fontes.modelos import GFS
+from tempo_falso import CALMO
 
 GRADE = (10.0, -0.5, 101, 275.0, 0.5, 111)  # um pedaço do mundo que cobre o Brasil, do norte para o sul, como vem das fontes
+LARGA = (20.0, -2.0, 42, 250.0, 2.0, 53)     # e um que cobre a América do Sul com folga, para os campos meteorológicos
 N = grades.DIARIA[2] * grades.DIARIA[5]
 
 
-def grib(mm, unidade: str, rodada: date, de: int, ate: int) -> bytes:
-    """Um campo de chuva. `mm`: um número ou uma matriz [latitude, longitude] em GRADE."""
+def grib(mm, unidade: str, rodada: date, de: int, ate: int, grade: tuple = GRADE) -> bytes:
+    """Um campo de chuva. `mm`: um número ou uma matriz [latitude, longitude] em `grade`."""
     import eccodes as e
 
-    lat0, dlat, nlat, lon0, dlon, nlon = GRADE
+    lat0, dlat, nlat, lon0, dlon, nlon = grade
     h = e.codes_grib_new_from_samples("regular_ll_sfc_grib2")
     for k, v in {
         "centre": 98 if unidade == "m" else 7, "Ni": nlon, "Nj": nlat, "latitudeOfFirstGridPointInDegrees": lat0, "longitudeOfFirstGridPointInDegrees": lon0,
@@ -95,6 +97,34 @@ def grib_vento(ms, nome: str, rodada: date, hora: int, tabela: int = 4) -> bytes
     }.items():
         e.codes_set(h, k, v)
     e.codes_set_values(h, np.broadcast_to(np.asarray(ms, float), (nlat, nlon)).ravel())
+    dado = e.codes_get_message(h)
+    e.codes_release(h)
+    return dado
+
+
+# nome em sinotica.py -> (paramId, nível, soma e fator que levam à unidade do arquivo, e como o índice do GFS e o do ECMWF o chamam)
+CAMPOS = {
+    "u250": (131, 250, 0, 1, "UGRD:250 mb", "u"), "v250": (132, 250, 0, 1, "VGRD:250 mb", "v"), "z500": (156, 500, 0, 1, "HGT:500 mb", "gh"),
+    "u850": (131, 850, 0, 1, "UGRD:850 mb", "u"), "v850": (132, 850, 0, 1, "VGRD:850 mb", "v"), "t850": (130, 850, 273.15, 1, "TMP:850 mb", "t"),
+    "rh850": (157, 850, 0, 1, "RH:850 mb", "r"), "msl": (151, 0, 0, 100, "PRMSL:mean sea level", "msl"), "sp": (134, 0, 0, 100, "PRES:surface", "sp"),
+}
+
+
+def grib_campo(v, nome: str, rodada: date, hora: int) -> bytes:
+    """O estado do tempo em um instante, em kelvin e pascal, como GFS e ECMWF publicam. `v`: um número ou uma matriz em LARGA, nas unidades da central."""
+    import eccodes as e
+
+    lat0, dlat, nlat, lon0, dlon, nlon = LARGA
+    param, nivel, soma, vezes, *_ = CAMPOS[nome]
+    h = e.codes_grib_new_from_samples("regular_ll_pl_grib2" if nivel else "regular_ll_sfc_grib2")
+    for k, x in {
+        "centre": 98, "Ni": nlon, "Nj": nlat, "latitudeOfFirstGridPointInDegrees": lat0, "longitudeOfFirstGridPointInDegrees": lon0,
+        "latitudeOfLastGridPointInDegrees": lat0 + dlat * (nlat - 1), "longitudeOfLastGridPointInDegrees": lon0 + dlon * (nlon - 1), "iDirectionIncrementInDegrees": dlon,
+        "jDirectionIncrementInDegrees": -dlat, "dataDate": int(f"{rodada:%Y%m%d}"), "dataTime": 0, "stepUnits": 1, "step": hora, "paramId": param,
+        **({"level": nivel} if nivel else {}), "packingType": "grid_simple", "bitsPerValue": 16,
+    }.items():
+        e.codes_set(h, k, x)
+    e.codes_set_values(h, (np.broadcast_to(np.asarray(v, float), (nlat, nlon)) * vezes + soma).ravel())
     dado = e.codes_get_message(h)
     e.codes_release(h)
     return dado
@@ -236,13 +266,39 @@ class Nuvem:
         """A hora que termina em `quando`, em UTC."""
         self.arquivos[merge.DA_HORA.format(quando)] = grib_merge(mm, quando)
 
-    def gfs(self, rodada: date, mm, hora: int = 12):
+    def gfs(self, rodada: date, mm, hora: int = 12, arquivo: str = "pgrb2.0p25", grade: tuple = GRADE):
         """A chuva das 6 horas que terminam em `hora`."""
-        outro, campo, d = grib(99, "mm", rodada, 0, hora), grib(mm, "mm", rodada, hora - 6, hora), f"d={rodada:%Y%m%d}00"
-        base = f"{GFS}/gfs.{rodada:%Y%m%d}/00/atmos/gfs.t00z.pgrb2.0p25.f{hora:03d}"
+        outro, campo, d = grib(99, "mm", rodada, 0, hora, grade), grib(mm, "mm", rodada, hora - 6, hora, grade), f"d={rodada:%Y%m%d}00"
+        base = f"{GFS}/gfs.{rodada:%Y%m%d}/00/atmos/gfs.t00z.{arquivo}.f{hora:03d}"
         self.arquivos[base] = campo + outro  # o GFS traz também a soma desde o começo da rodada
         self.arquivos[f"{base}.idx"] = (f"1:0:{d}:APCP:surface:{hora - 6}-{hora} hour acc fcst:\n2:{len(campo)}:{d}:APCP:surface:0-{hora} hour acc fcst:\n"
                                         f"3:{len(campo) + len(outro)}:{d}:CPOFP:surface:{hora} hour fcst:\n").encode()
+
+    def gfs_campos(self, rodada: date, campo, mm, passos):
+        """campo(hora): o que muda em CALMO, ou None no que falta ao arquivo. mm(hora): a chuva das 6 horas que terminam nela."""
+        d = f"d={rodada:%Y%m%d}00"
+        for hora in passos:
+            base, quando = f"{GFS}/gfs.{rodada:%Y%m%d}/00/atmos/gfs.t00z.pgrb2.1p00.f{hora:03d}", f"{hora} hour fcst" if hora else "anl"
+            dado, linhas = b"", [f"1:0:{d}:UGRD:700 mb:{quando}:"]
+            for n, v in (CALMO | campo(hora)).items():
+                if v is not None:
+                    linhas.append(f"{len(linhas) + 1}:{len(dado)}:{d}:{CAMPOS[n][4]}:{quando}:")
+                    dado += grib_campo(v, n, rodada, hora)
+            self.arquivos[base] = dado
+            self.arquivos[f"{base}.idx"] = "\n".join([*linhas, f"{len(linhas) + 1}:{len(dado)}:{d}:ICEC:surface:{quando}:"]).encode()
+            if hora > 12:
+                self.gfs(rodada, mm(hora), hora, "pgrb2full.0p50", LARGA)
+
+    def ecmwf_campos(self, rodada: date, campo, mm, passos):
+        """O mesmo na rodada de um cenário só do ECMWF. mm(hora): a chuva desde o começo da rodada."""
+        for hora in passos:
+            nome, dado = f"{chuva.ECMWF[0]}/{rodada:%Y%m%d}/00z/ifs/0p25/oper/{rodada:%Y%m%d}000000-{hora}h-oper-fc", b""
+            linhas = [{"param": "u", "levtype": "pl", "levelist": "700", "_offset": 0, "_length": 9}]
+            itens = [(CAMPOS[n][5], CAMPOS[n][1], grib_campo(v, n, rodada, hora)) for n, v in (CALMO | campo(hora)).items() if v is not None]
+            for param, nivel, x in itens + ([("tp", 0, grib(mm(hora), "m", rodada, 0, hora, LARGA))] if hora else []):
+                linhas.append({"param": param, "levtype": "pl" if nivel else "sfc", **({"levelist": str(nivel)} if nivel else {}), "_offset": len(dado), "_length": len(x)})
+                dado += x
+            self.arquivos[f"{nome}.grib2"], self.arquivos[f"{nome}.index"] = dado, "\n".join(map(json.dumps, linhas)).encode()
 
     def observada(self, dia: date, mm: float):
         """Terra com `mm` e, a leste de 45° O, falta."""

@@ -35,7 +35,7 @@ function regua(escala, unidade, nomeMeio, pontas) {
  * op: { titulo, sub, fonte, nota, ref, unidade, casas, escala, nomeMeio, pontas: o que escrever nas pontas da régua, nomeLinhas, nomeDetalhe,
  *   linhas: [{ nome, detalhe, peso, secao, altura }], altura: quantas linhas o nome ocupa; as seguintes vêm sem nome,
  *   colunas: [{ nome, completo, leve }], faixas: [{ nome, n }], divisa: coluna em que começa a previsão,
- *   celula(i, j): { valor, texto, linhas, dica, titulo }, null (sem dado) ou undefined (a de cima ocupa o lugar) }
+ *   celula(i, j): { valor, texto, linhas, dica, titulo, cor e tinta se elas não saem da escala }, null (sem dado) ou undefined (a de cima ocupa o lugar) }. Sem `escala`, toda célula traz a cor dela. }
  */
 export function calor(op) {
   const { linhas, colunas, faixas = [], escala, celula, divisa, unidade = '', casas = 1 } = op;
@@ -51,7 +51,7 @@ export function calor(op) {
       quais[i].map((c, j) => {
         if (c === undefined) return null;
         if (!c || c.valor == null) return h('td', { class: `c vago${divide(j)}` }, '–');
-        const { cor, tinta } = escala(c.valor);
+        const { cor, tinta } = c.cor ? c : escala(c.valor);
         return h('td', { class: `c${divide(j)}`, rowspan: c.linhas || null, 'data-i': i, 'data-j': j, style: { background: cor, color: tinta } }, c.texto);
       })));
   });
@@ -85,7 +85,7 @@ export function calor(op) {
 
   const nomeDa = (i) => { let k = i; while (linhas[k].nome == null) k--; return linhas[k].nome; };
   return moldura({
-    ...op, desenho: h('div', { style: { overflow: 'auto', 'scrollbar-width': 'thin' } }, tab), antes: [op.antes, regua(escala, unidade, op.nomeMeio, op.pontas)], semTabela: true,
+    ...op, desenho: h('div', { style: { overflow: 'auto', 'scrollbar-width': 'thin' } }, tab), antes: [op.antes, escala ? regua(escala, unidade, op.nomeMeio, op.pontas) : null], semTabela: true,
     pegar: () => [[[op.nomeLinhas || 'Local', 'texto'], ...(comDetalhe ? [[op.nomeDetalhe || 'Detalhe', 'texto']] : []), ...(comPeso ? [[op.nomePeso || 'Peso', 'texto']] : []), ...colunas.map((c) => [`${c.completo || c.nome}${unidade ? ` (${unidade})` : ''}`, 'numero', casas])],
       linhas.map((l, i) => [nomeDa(i), ...(comDetalhe ? [l.detalhe ?? null] : []), ...(comPeso ? [l.peso ?? null] : []), ...colunas.map((_, j) => { let k = i; while (k > 0 && quais[k][j] === undefined) k--; return quais[k][j]?.valor ?? null; })])],
   });

@@ -4,7 +4,7 @@
 import { h, s, data, fatia, estatico, entregar } from './nucleo.js';
 
 const ESCALA = 2, LIMITE = 16e6; // pontos por ponto de tela, e o maior desenho que o iPhone aceita
-const COMUM = 860, LARGA = 1080, SOZINHO = 760, COLUNA = 380; // larguras da imagem: quadro, quadro de linha inteira, um só gráfico de um painel, cada coluna de um painel
+const COMUM = 860, LARGA = 1080, SOZINHO = 760, COLUNA = 380; // larguras da imagem: quadro, quadro de linha inteira, um só gráfico de um painel, cada coluna de um painel que não diz a dele em data-coluna
 
 // ---------------------------------------------------------------- do CSS para o SVG
 
@@ -129,7 +129,7 @@ function montar(quadro, so) {
   }
   const mostrados = so ? 1 : minis.length, mapas = copia.querySelector('.mapas'), colunas = mostrados < 2 ? 1 : mapas ? +mapas.style.getPropertyValue('--colunas') : mostrados === 4 ? 2 : Math.min(3, mostrados);
   mapas?.style.setProperty('--colunas', colunas);
-  const cartaz = h('div', { class: `cartaz${copia.querySelector('.calor') ? ' justo' : ''}`, 'aria-hidden': 'true', style: { width: `${so ? SOZINHO : colunas > 1 ? Math.max(COMUM, colunas * COLUNA + 48) : quadro.classList.contains('largo') ? LARGA : COMUM}px`, '--colunas': colunas } }, copia, assinatura());
+  const cartaz = h('div', { class: `cartaz${copia.querySelector('.calor') ? ' justo' : ''}`, 'aria-hidden': 'true', style: { width: `${so ? SOZINHO : colunas > 1 ? Math.max(COMUM, colunas * (+mapas?.dataset.coluna || COLUNA) + 48) : quadro.classList.contains('largo') ? LARGA : COMUM}px`, '--colunas': colunas } }, copia, assinatura());
   document.body.append(cartaz);
   alvos.forEach((a, i) => {
     const novo = daCopia[i], { desenho } = a, larg = novo.clientWidth;

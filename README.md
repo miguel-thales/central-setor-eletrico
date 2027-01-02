@@ -21,7 +21,7 @@ Página independente, sem vínculo com ONS, CCEE ou ANEEL. Confira na fonte ante
 - **Por que um relógio próprio:** o agendador do GitHub atrasa horas. Em dezembro de 2026, os horários marcados do monitor de teleconexões rodaram de 5 a 9 horas depois. O relógio usa a espera do ambiente `relogio` (Settings > Environments > relogio > Wait timer, 120 minutos), que não atrasa nem ocupa máquina. O agendador fica só para a vigia.
 - **Aviso por e-mail:** quando a vigia falha, o GitHub avisa quem mantém o repositório. Ela falha se o site ficar 12 horas parado, se uma fonte passar três dias sem resposta ou se uma série não montar, o que costuma ser mudança no formato do arquivo. O que só a fonte resolve ela repete uma vez por semana. O deck do DESSEM é exceção, porque a central faz a conta sem ele: se o site da CCEE nunca aceitar a rede do GitHub, a vigia não reclama; se aceitar e parar, ela avisa uma vez por semana.
 - **Uma vez por ano, à mão:** no fim de dezembro, acrescente a `referencias/limites_pld.csv` o piso e os tetos do PLD do ano seguinte, que a ANEEL publica em despacho. A vigia avisa a partir do dia 26 se a linha faltar. O resto não pede nada.
-- **Atualizar na hora:** em Actions, abra Atualizar o site e clique em Run workflow. Leva uns dois minutos, ou cinco quando há rodada nova do ECMWF.
+- **Atualizar na hora:** em Actions, abra Atualizar o site e clique em Run workflow. Leva uns dois minutos, ou uns seis quando há rodada nova do ECMWF.
 - **Mudar o código:** abra uma PR. Os testes rodam nela e de novo na `main`, antes de o site sair. Para ensaiar a atualização inteira sem publicar, rode Atualizar o site escolhendo o ramo da PR. O ensaio não deixa cópia do site para baixar: o que o GitHub guarda de um repositório público, qualquer um baixa.
 - **Pausar:** em Actions, desligue Relógio e Vigia. Para voltar, religue os dois e rode a Vigia.
 - **Onde ficam os dados:** os arquivos baixados ficam no cache do GitHub, entre uma atualização e outra. Se ele se perder, a seguinte baixa tudo de novo, cerca de 1,2 GB. O que nenhuma fonte guarda vai para o repositório: as rodadas antigas da previsão sazonal, em `referencias/previsoes/`; a temperatura medida de cada mês, em `referencias/temperatura/`; e o PLD que a central estimou para cada dia antes de o preço sair, em `referencias/pld_estimado/`. O deck do DESSEM fica só no cache, resumido em 8 kB por dia.
@@ -71,6 +71,7 @@ Não há senha: quem estiver na mesma rede vê tudo, inclusive o que estiver na 
 | Regulatório | Busca nas decisões da Diretoria da ANEEL, expansão, leilões, tarifas, bandeiras e limites do PLD |
 | Chuva, 15 dias | Por bacia e semana operativa no GEFS e no ECMWF, o que mudou desde a rodada anterior, mapas, dia a dia e quanto confiar |
 | Temperatura, 15 dias | Mapas de calor por subsistema, pelas cidades da previsão de carga do DESSEM e pelas 20 mais populosas; mapas do país; a relação com a carga; quanto confiar |
+| Campos meteorológicos | Os sistemas do tempo que o GFS e o ECMWF põem na América do Sul em 14 dias: mapas de altos, médios e baixos níveis, frentes, ciclones, jatos, Alta da Bolívia, VCAN e corredor de umidade (ZCAS); em que dias cada um aparece e quanta chuva leva a cada bacia |
 | Carga, 15 dias | Carga por dia e por semana operativa com a temperatura prevista, como o mês deve fechar, quanto vale 1 °C e quanto confiar |
 | Chuva, meses | Chuva por bacia nos modelos sazonais, mapas e a ENA que combina com ela |
 | Temperatura, meses | Diferença para a média em cada mês, por subsistema, cidade e mapa, no NMME e nos modelos europeus |
@@ -96,6 +97,7 @@ Não há senha: quem estiver na mesma rede vê tudo, inclusive o que estiver na 
 | Forma do preço | CCEE: PLD horário. ONS: balanço de energia por hora | O preço que cada fonte recebe: o PLD de cada hora ponderado pela geração dela |
 | Projeção do PMO | ONS: simulação final do NEWAVE, em média e percentis dos cenários, desde a edição de dezembro de 2025. ANEEL: limites do PLD | O PLD esperado |
 | GSF | ONS: geração hidráulica. CCEE: garantia física sazonalizada do MRE | O GSF e o custo da diferença |
+| Campos meteorológicos | GFS e ECMWF: vento, altura, temperatura, umidade, pressão e chuva | Os sistemas, achados por regra, e a parte da chuva de cada um |
 | Carga, 15 dias | ONS: carga por dia e API de carga. GEFS e ECMWF: temperatura | A previsão inteira |
 | Carga líquida | ONS: balanço de energia por hora, carga programada, eólica e solar previstas para o programa. GEFS e ECMWF: vento. ANEEL: lugar e potência dos parques. CCEE: deck do DESSEM | A subtração e tudo o que vem depois do último programa do ONS |
 | PLD estimado | CCEE: PLD horário e CMO do DESSEM. ANEEL: limites do PLD | A estimativa inteira |
@@ -212,10 +214,10 @@ A central divide a geração hidráulica do SIN, que o ONS publica todo dia, pel
 | NOAA, direto | RONI, ONI, regiões Niño por mês e por semana, SOI, Atlântico tropical, PDO e AAO |
 | [Monitor de teleconexões](https://miguel-thales.github.io/monitor-teleconexoes) | Temperatura do mar em grade desde 1950; previsão de chuva e temperatura do NMME e dos modelos europeus; AAO prevista pelo GEFS; MJO; e os índices que faltavam: DMI, AMO, MEI, TNI, QBO, calor do Pacífico, Atl3, SAODI e padrões do Hemisfério Norte |
 | NOAA, GEFS | Chuva, temperatura e vento previstos dia a dia até 15 dias, média de 31 cenários. Só a rodada das 00Z, que fica pronta de madrugada |
-| [ECMWF](https://www.ecmwf.int/en/forecasts/datasets/open-data) | Chuva prevista por semana operativa até 14 dias e temperatura dia a dia até 15, 50 cenários; vento de 6 em 6 horas até 15 dias, um cenário. Só a rodada das 00Z. A chuva são cerca de 110 MB por dia; a temperatura, 800 MB; o vento, com o do GEFS, uns 120 MB. Temperatura e vento só o robô do site baixa: a versão local lê dele o resultado pronto. `ecmwf = false` em `config.toml` desliga as três |
+| [ECMWF](https://www.ecmwf.int/en/forecasts/datasets/open-data) | Chuva prevista por semana operativa até 14 dias e temperatura dia a dia até 15, 50 cenários; vento e campos meteorológicos de 6 em 6 horas até 15 dias, um cenário. Só a rodada das 00Z. A chuva são cerca de 110 MB por dia; a temperatura, 800 MB; o vento, com o do GEFS, uns 120 MB; os campos, 300 MB. Temperatura, vento e campos só o robô do site baixa: a versão local lê dele o resultado pronto. `ecmwf = false` em `config.toml` desliga todas |
 | NOAA, boletins dos aeroportos (METAR) | Temperatura medida de hora em hora em 28 aeroportos |
 | [MERGE](https://ftp.cptec.inpe.br/modelos/tempo/MERGE/GPM), do INPE | Chuva observada por dia e por hora, de satélite e pluviômetros, em grade de 0,1°. Uns 50 MB na primeira vez e 3 MB por dia |
-| NOAA, GFS | As seis horas de chuva que completam o último dia do MERGE enquanto o do INPE não sai. Só a rodada das 00Z |
+| NOAA, GFS | Os campos meteorológicos dos próximos 14 dias, um cenário, uns 50 MB por dia, que só o robô do site baixa; e as seis horas de chuva que completam o último dia do MERGE enquanto o do INPE não sai. Só a rodada das 00Z |
 | NOAA, CPC | Chuva observada por dia, análise de pluviômetros: completa os dias que já passaram na previsão de 15 dias |
 | [CHIRPS v3](https://www.chc.ucsb.edu/data/chirps3), Universidade da Califórnia | Chuva observada por mês desde 1981, de satélite e pluviômetros. O mês entra como preliminar por volta do dia 2 e vira definitivo na terceira semana |
 | UNIFEI, direto | SASDI, RG2, RG2+RG3 e IASAS, do Atlântico Sul. O servidor dela manda o certificado sem o do emissor, e no Linux a conexão é recusada; a central leva o que falta em `referencias/certificado_rnp.pem` e confere a cadeia até o fim |
@@ -243,6 +245,14 @@ O RONI é o índice com que a NOAA classifica El Niño e La Niña desde fevereir
 - **Essa média vem pronta** em `referencias/chuva_modelos.npz`. Foi feita com 216 rodadas do GEFS, 143 do ECMWF e o normal de 1991 a 2020 do CHIRPS v3. Quando um dos modelos trocar de versão, o viés muda: refaça com `central.bat medias <pasta>`.
 - **Acerto**, em 101 rodadas de dezembro de 2024 a março de 2025 e de novembro de 2025 a novembro de 2026: com os dois modelos em até 80% da média, choveu abaixo dela em 96% dos casos nos dias 1 a 7 e em 91% nos dias 8 a 14; com os dois em 120% ou mais, choveu acima em 86% e 76%. Com um modelo só, os números caem para 74% e 80% na seca e para 62% e 48% na chuva.
 - **O dia da chuva** vai das 9h da véspera às 9h, em Brasília, como nos pluviômetros. A semana operativa vai de sábado a sexta.
+
+### Campos meteorológicos
+
+- **Duas rodadas, um cenário cada.** GFS e ECMWF das 00Z, com vento a 250 e 850 hPa, altura a 500, temperatura e umidade a 850, pressão e chuva, de 6 em 6 horas. Não é a média dos cenários: serve para ver que sistema traz a chuva e quando. Depois do dia 7, o dia e o lugar de cada um mudam bastante de uma rodada para a outra.
+- **Os sistemas saem de regras,** em `central/sinotica.py`, com os limites à vista na página. Alta da Bolívia e VCAN: o vento de 250 hPa fecha uma volta em torno do centro. Frente: faixa de contraste de temperatura potencial equivalente em 850 hPa, que junta calor e umidade, em que o vento gira no sentido do ciclone. Só com a temperatura, as frentes do verão no Sudeste não aparecem. Corredor de umidade: faixa contínua de chuva do interior ao Atlântico, com ar úmido em 850 hPa; com quatro dias no mesmo lugar, é o padrão da ZCAS.
+- **De quem é a chuva.** A cada 6 horas, a de cada ponto vai para o primeiro sistema que o alcança, nesta ordem: frente, ciclone, corredor, VCAN, Alta da Bolívia e jato em altitude. O que sobra é convecção local e outros, inclusive a ZCIT. É uma divisão da central: muda com a ordem e com o alcance de cada um.
+- **O que foi conferido.** A regra da ZCAS contra os registros do INMET e da UFG de 1º de janeiro a 25 de março de 2026, na previsão do GFS para o primeiro dia: ela achou 24 dias, 23 deles entre os 33 registrados. Os limites foram escolhidos com esse mesmo período, e por isso o acerto em outros pode ser menor. Frentes, ciclones e vórtices não foram comparados com cartas feitas por meteorologistas.
+- **O que fica guardado** de cada rodada é o recorte da América do Sul em células de 1° (a chuva, em 0,5°), uns 5 MB. O robô do site baixa os campos uma vez por dia e a versão local lê dele o recorte.
 
 ### Temperatura nos próximos 15 dias
 
@@ -364,10 +374,10 @@ O portal da CCEE bloqueia chamadas em rajada. A central faz uma por vez, espera 
 central/       coleta, contas e servidor
 web/           a tela
 externos/      seus dados
-referencias/   limites do PLD, GSF contabilizado e a ordem das usinas nos rios, mantidos à mão; carga programada de cada dia desde 2021; ENA estimada de 1970 a 1999; chuva de cada mês de 1950 a 2025; média dos modelos de chuva; cidades, pesos e temperatura medida desde 2021; conta que leva a temperatura dos modelos para as cidades; conta que leva o vento à geração eólica e os erros da carga líquida e do PLD estimados; rodadas da previsão sazonal; PLD estimado de cada dia; contornos de bacias e estados (IBGE) e da costa (Natural Earth)
+referencias/   limites do PLD, GSF contabilizado e a ordem das usinas nos rios, mantidos à mão; carga programada de cada dia desde 2021; ENA estimada de 1970 a 1999; chuva de cada mês de 1950 a 2025; média dos modelos de chuva; cidades, pesos e temperatura medida desde 2021; conta que leva a temperatura dos modelos para as cidades; conta que leva o vento à geração eólica e os erros da carga líquida e do PLD estimados; rodadas da previsão sazonal; PLD estimado de cada dia; contornos de bacias e estados (IBGE) e da costa e dos países (Natural Earth)
 testes/        testes automáticos
 .github/       as rotinas que mantêm o site
-dados/         o que foi baixado, cerca de 320 MB; fica fora do repositório e a central baixa tudo de novo
+dados/         o que foi baixado, cerca de 340 MB; fica fora do repositório e a central baixa tudo de novo
 ```
 
 ## Créditos e licenças
@@ -380,7 +390,7 @@ O repositório [Dados-Abertos-Setor-Eletrico-Brasileiro](https://github.com/dieg
 
 O [monitor de teleconexões](https://github.com/miguel-thales/monitor-teleconexoes) (licença MIT) trata os dados de NOAA e Copernicus que a central mostra em Clima e nas previsões para meses. Contém informação modificada do Copernicus Climate Change Service; nem a Comissão Europeia nem o ECMWF respondem pelo uso feito aqui.
 
-A previsão de 15 dias usa dados abertos do ECMWF (Copyright © European Centre for Medium-Range Weather Forecasts, www.ecmwf.int, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)) e do GEFS (NOAA), modificados pela central: médias por bacia, por cidade, por região de parques eólicos e por período. O ECMWF não responde por erro ou omissão nos dados.
+A previsão de 15 dias usa dados abertos do ECMWF (Copyright © European Centre for Medium-Range Weather Forecasts, www.ecmwf.int, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), do GEFS e do GFS (NOAA), modificados pela central: médias por bacia, por cidade, por região de parques eólicos e por período, e sistemas do tempo achados por regra. O ECMWF não responde por erro ou omissão nos dados.
 
 As áreas, a carga e parte da temperatura medida vêm do deck do [PrevCarga-DESSEM](https://github.com/ONSBR/prevcarga), Copyright 2026 Operador Nacional do Sistema Elétrico - ONS, [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0), modificados pela central. O resto da temperatura medida vem dos arquivos horários da NOAA e do [arquivo de METAR da Universidade Estadual de Iowa](https://mesonet.agron.iastate.edu/request/download.phtml?network=BR__ASOS); a população, da estimativa de 2026 do IBGE.
 

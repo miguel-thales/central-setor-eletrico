@@ -129,7 +129,8 @@ export async function contornosInteiros() {
 // ---------------------------------------------------------------- desenho
 
 let vezes = 0;
-const dentro = (x, y, anel) => {
+/** Se um ponto está dentro de um anel, dado como [x, y, x, y, …]. */
+export const dentro = (x, y, anel) => {
   let d = false;
   for (let i = 0, j = anel.length - 2; i < anel.length; j = i, i += 2) {
     const [x1, y1, x2, y2] = [anel[i], anel[i + 1], anel[j], anel[j + 1]];
@@ -137,7 +138,7 @@ const dentro = (x, y, anel) => {
   }
   return d;
 };
-const posicao = (lat, lon) => {
+export const posicao = (lat, lon) => {
   const l = ((((lon + 180) % 360) + 360) % 360) - 180, a = Math.round(Math.abs(lat)), o = Math.round(Math.abs(l));
   return `${a}°${a ? (lat > 0 ? 'N' : 'S') : ''}, ${o}°${o && o !== 180 ? (l > 0 ? 'L' : 'O') : ''}`;
 };

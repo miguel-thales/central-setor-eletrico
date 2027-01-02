@@ -7,7 +7,7 @@ import pytest
 
 from central import atualizacao, config, estatico, externos, regulatorio
 from central.deposito import salvar_json
-from central.fontes import chuva, temperatura, vento as fonte_vento
+from central.fontes import campos as fonte_campos, chuva, temperatura, vento as fonte_vento
 from central.fontes.modelos import salvar
 from central.rede import registrar_pausa
 
@@ -34,6 +34,7 @@ def test_grava_e_regrava(tmp_path, poucas):
     assert json.loads((alvo / "dados" / "serie" / "a" / "b.json").read_text()) == {"x": [1, None]}
     licencas = (alvo / "dados" / "LICENCAS.txt").read_text("utf-8")
     assert "opendatacommons.org/licenses/odbl" in licencas and "© ESA WorldCover project 2021" in licencas and "INPE/CPTEC" in licencas
+    assert "pronto/campos_*" in licencas and "www.ecmwf.int" in licencas
 
 
 def test_leva_pronta_a_temperatura_do_ecmwf(tmp_path, poucas):
@@ -61,6 +62,16 @@ def test_leva_pronto_o_vento(tmp_path, poucas):
     a.write_bytes(b"rodadas")
     estatico.exportar(str(tmp_path / "copia"), lambda m: None)
     assert [(x.name, x.read_bytes()) for x in (tmp_path / "copia/dados/pronto").iterdir()] == [("vento_gefs.npz", b"rodadas")]
+
+
+def test_leva_prontos_os_campos_da_rodada_mais_nova(tmp_path, poucas):
+    """O recorte de 5 MB que poupa às outras máquinas os 300 MB do ECMWF. Só a rodada mais nova, que é a que a página mostra."""
+    for dia in (1, 2):
+        salvar(fonte_campos.pasta("ecmwf"), date(2027, 1, dia), campos=np.zeros(3))
+    estatico.exportar(str(tmp_path / "copia"), lambda m: None)
+    prontas = list((tmp_path / "copia/dados/pronto").rglob("*.npz"))
+    assert [a.relative_to(tmp_path / "copia/dados/pronto").as_posix() for a in prontas] == ["campos_ecmwf/2027-01-02.npz"]
+    assert prontas[0].read_bytes() == (fonte_campos.pasta("ecmwf") / "2027-01-02.npz").read_bytes()
 
 
 def test_parte_sem_dados_fica_fora_sem_derrubar_a_copia(tmp_path, monkeypatch):

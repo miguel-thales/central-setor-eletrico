@@ -1,4 +1,4 @@
-"""Pedaços das previsões globais: acha o campo no índice do arquivo e baixa só ele. Serve à chuva, à temperatura e ao vento.
+"""Pedaços das previsões globais: acha o campo no índice do arquivo e baixa só ele. Serve à chuva, à temperatura, ao vento e aos campos meteorológicos.
 
 Só as rodadas das 00Z: ficam completas antes das 6h de Brasília e se comparam de um dia para o outro sem misturar horários.
 """
@@ -35,12 +35,13 @@ def datas(pasta: Path) -> list[date]:
     return sorted(date.fromisoformat(a.stem) for a in pasta.glob("????-??-??.npz"))
 
 
-def _campos_noaa(cliente: Cliente, modelo: str, base: str, rodada: date, hora: int, variaveis: tuple[str, ...], nivel: str, quando: str, de: int, unidade: str) -> list[grib.CampoGrib]:
+def _campos_noaa(cliente: Cliente, modelo: str, base: str, rodada: date, hora: int, pedidos: list[tuple[str, str, str, int, str]]) -> list[grib.CampoGrib]:
+    """Cada pedido: a variável, o nível e o instante ou a janela, como o índice os chama; a hora em que a janela começa; e a unidade."""
     linhas, saida = [l.split(":") for l in cliente.pedir(f"{base}.idx").text.splitlines()], []
-    for variavel in variaveis:
+    for variavel, nivel, quando, de, unidade in pedidos:
         k = next((i for i, l in enumerate(linhas) if l[3:6] == [variavel, nivel, quando]), None)
         if k is None or k + 1 == len(linhas):
-            raise ValueError(f"o índice do {modelo} não traz {variavel} no passo {hora}")
+            raise ValueError(f"o índice do {modelo} não traz {variavel} em {nivel} no passo {hora}")
         ini = int(linhas[k][1])
         c = grib.abrir(cliente.trecho(base, ini, int(linhas[k + 1][1]) - ini))
         if (c.rodada, c.de, c.ate, c.unidade) != (f"{rodada:%Y%m%d}00", de, hora, unidade):
@@ -51,7 +52,8 @@ def _campos_noaa(cliente: Cliente, modelo: str, base: str, rodada: date, hora: i
 
 def campos_gefs(cliente: Cliente, rodada: date, hora: int, variaveis: tuple[str, ...], nivel: str, quando: str, de: int, unidade: str) -> list[grib.CampoGrib]:
     """Média dos 31 membros, um campo por variável. `quando`: como o índice diz o instante, ou a janela que vai de `de` a `hora`."""
-    return _campos_noaa(cliente, "GEFS", f"{GEFS}/gefs.{rodada:%Y%m%d}/00/atmos/pgrb2ap5/geavg.t00z.pgrb2a.0p50.f{hora:03d}", rodada, hora, variaveis, nivel, quando, de, unidade)
+    return _campos_noaa(cliente, "GEFS", f"{GEFS}/gefs.{rodada:%Y%m%d}/00/atmos/pgrb2ap5/geavg.t00z.pgrb2a.0p50.f{hora:03d}", rodada, hora,
+                        [(v, nivel, quando, de, unidade) for v in variaveis])
 
 
 def janela_gefs(cliente: Cliente, rodada: date, hora: int, variavel: str, nivel: str, conta: str, unidade: str) -> grib.CampoGrib:
@@ -59,9 +61,19 @@ def janela_gefs(cliente: Cliente, rodada: date, hora: int, variavel: str, nivel:
     return campos_gefs(cliente, rodada, hora, (variavel,), nivel, f"{hora - 6}-{hora} hour {conta} fcst", hora - 6, unidade)[0]
 
 
-def chuva_gfs(cliente: Cliente, rodada: date, hora: int) -> grib.CampoGrib:
-    """Chuva das 6 horas que terminam em `hora`, em mm, no GFS: um cenário só, em grade de 0,25°."""
-    return _campos_noaa(cliente, "GFS", f"{GFS}/gfs.{rodada:%Y%m%d}/00/atmos/gfs.t00z.pgrb2.0p25.f{hora:03d}", rodada, hora, ("APCP",), "surface", f"{hora - 6}-{hora} hour acc fcst", hora - 6, "kg m**-2")[0]
+def _gfs(rodada: date, arquivo: str, hora: int) -> str:
+    return f"{GFS}/gfs.{rodada:%Y%m%d}/00/atmos/gfs.t00z.{arquivo}.f{hora:03d}"
+
+
+def chuva_gfs(cliente: Cliente, rodada: date, hora: int, arquivo: str = "pgrb2.0p25") -> grib.CampoGrib:
+    """Chuva das 6 horas que terminam em `hora`, em mm, no GFS: um cenário só. `arquivo`: pgrb2.0p25, em grade de 0,25°, ou pgrb2full.0p50, de 0,5°, um quarto do tamanho."""
+    return _campos_noaa(cliente, "GFS", _gfs(rodada, arquivo, hora), rodada, hora, [("APCP", "surface", f"{hora - 6}-{hora} hour acc fcst", hora - 6, "kg m**-2")])[0]
+
+
+def campos_gfs(cliente: Cliente, rodada: date, hora: int, pedidos: list[tuple[str, str, str]]) -> list[grib.CampoGrib]:
+    """O estado do tempo em `hora` no GFS, em grade de 1°. Cada pedido: a variável e o nível, como o índice os chama, e a unidade."""
+    quando = f"{hora} hour fcst" if hora else "anl"
+    return _campos_noaa(cliente, "GFS", _gfs(rodada, "pgrb2.1p00", hora), rodada, hora, [(v, nivel, quando, hora, unidade) for v, nivel, unidade in pedidos])
 
 
 def _itens_ecmwf(cliente: Cliente, base: str, rodada: date, hora: int, unica: bool) -> tuple[str, list[dict]]:
@@ -79,9 +91,10 @@ def cenarios_ecmwf(cliente: Cliente, base: str, rodada: date, hora: int, variave
 
 
 def indice_ecmwf(cliente: Cliente, base: str, rodada: date, hora: int, variaveis: tuple[str, ...]) -> dict[str, tuple[str, int, int]]:
-    """Onde está cada variável na rodada de um cenário só."""
+    """Onde está cada variável na rodada de um cenário só. As dos níveis de pressão levam o nível na frente: 850t é a temperatura a 850 hPa."""
     arquivo, itens = _itens_ecmwf(cliente, base, rodada, hora, True)
-    saida = {i["param"]: (arquivo, i["_offset"], i["_length"]) for i in itens if i["param"] in variaveis}
+    nome = lambda i: f"{i['levelist']}{i['param']}" if i.get("levtype") == "pl" else i["param"]
+    saida = {nome(i): (arquivo, i["_offset"], i["_length"]) for i in itens if nome(i) in variaveis}
     if falta := [v for v in variaveis if v not in saida]:
         raise ValueError(f"o índice do ECMWF não traz {' nem '.join(falta)} no passo {hora}")
     return saida
@@ -89,7 +102,7 @@ def indice_ecmwf(cliente: Cliente, base: str, rodada: date, hora: int, variaveis
 
 def campo_ecmwf(cliente: Cliente, onde: tuple[str, int, int], rodada: date, hora: int, nome: str, de: int, unidade: str) -> grib.CampoGrib:
     c = grib.abrir(cliente.trecho(*onde))
-    veio = f"{c.nivel}{c.nome}" if c.nome in ("u", "v") else c.nome  # até fevereiro de 2026 o vento a 100 m vinha como u e v, com a altura à parte
+    veio = f"{c.nivel}{c.nome}" if c.nome in ("u", "v", "gh", "t", "r") else c.nome  # o nível vem à parte; até fevereiro de 2026, também o do vento a 100 m
     if (veio, c.rodada, c.de, c.ate, c.unidade) != (nome, f"{rodada:%Y%m%d}00", de, hora, unidade):
         raise ValueError(f"o ECMWF mandou {veio} de {c.de} a {c.ate} h da rodada {c.rodada}, em {c.unidade}")
     return c

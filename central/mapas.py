@@ -5,9 +5,12 @@ todos prontos ocuparia mais do que mandar o dado. A regra é a mesma de indices.
 """
 from __future__ import annotations
 
+import json
+from functools import partial
+
 import numpy as np
 
-from . import chuva_mensal, chuva_observada, grades, quinzena, temperatura
+from . import campos, chuva_mensal, chuva_observada, config, grades, quinzena, temperatura
 from .indices import INDICES, LOCAIS, _valores
 from .previsao import CONJUNTOS
 from .series import ler
@@ -25,6 +28,11 @@ def _grades() -> grades.Grades:
     if not (g := grades.abrir()):
         raise FileNotFoundError("Ainda sem dados do monitor de teleconexões. Atualize a central para baixar.")
     return g
+
+
+def america() -> dict:
+    """Costa e fronteiras dos países da América do Sul, mais finas que a costa dos contornos, para os mapas que chegam à Patagônia."""
+    return json.loads((config.RAIZ / "referencias" / "america.json").read_text("utf-8"))
 
 
 def contornos() -> dict:
@@ -75,4 +83,5 @@ def series() -> dict:
     return {"ano0": ANO0, "mes": ref.month, "ano": ref.year, "ena": {d: [limpo(l, 1) for l in ena_seguinte(d, ref.year, versao)] for d in LOCAIS}, "indices": indices}
 
 
-MAPAS = {"contornos": contornos, "mar": mar, "chuva": chuva, "meses": meses, "series": series, "quinzena": quinzena.mapa, "chuva-observada": chuva_observada.mapa, "temperatura": temperatura.mapa}
+MAPAS = {"contornos": contornos, "mar": mar, "chuva": chuva, "meses": meses, "series": series, "quinzena": quinzena.mapa, "chuva-observada": chuva_observada.mapa, "temperatura": temperatura.mapa,
+         "america": america, **{f"campos-{g}": partial(campos.mapa, g) for g in (*campos.GRUPOS, "chuva")}}

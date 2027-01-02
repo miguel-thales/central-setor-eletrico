@@ -31,7 +31,7 @@ def main() -> int:
     r = sub.add_parser("relevo", help="refaz a base do mapa 3D das usinas (web/mapa/): o relevo, a imagem de satélite e as bacias (quatro minutos; só se a área ou as cores mudarem)")
     r.add_argument("pasta", help="pasta com o relevo, os rios, os lagos, os quadros do satélite e as bacias; central/relevo.py diz o nome de cada arquivo e de onde ele vem")
     sub.add_parser("situacao", help="mostra até quando vai cada série")
-    sub.add_parser("arquivar", help="copia para referencias/ o que nenhuma fonte guarda: as rodadas novas da previsão sazonal, a temperatura medida de cada mês e o PLD que a central estimou antes de o preço sair (o robô do site usa)")
+    sub.add_parser("arquivar", help="copia para referencias/ o que nenhuma fonte guarda: as rodadas novas da previsão sazonal, a temperatura medida de cada mês, o PLD que a central estimou antes de o preço sair e as versões da ENA por bacia (o robô do site usa)")
     e = sub.add_parser("exportar", help="grava uma cópia estática da central em uma pasta")
     e.add_argument("pasta")
     l = sub.add_parser("liberar", help="encerra a pausa de uma fonte depois que o portal liberar o acesso")
@@ -119,9 +119,9 @@ def main() -> int:
         for k, v in s["erros"].items():
             print(f"{k}: {v}")
     elif o.comando == "arquivar":
-        from . import pld_estimado, previsao, temperatura
+        from . import ena_diaria, pld_estimado, previsao, temperatura
 
-        novas = [*previsao.arquivar(), *temperatura.arquivar(), *pld_estimado.arquivar()]
+        novas = [*previsao.arquivar(), *temperatura.arquivar(), *pld_estimado.arquivar(), *ena_diaria.arquivar()]
         print(f"Rodadas novas: {', '.join(novas)}" if novas else "Nenhuma rodada nova")
     elif o.comando == "exportar":
         from .estatico import exportar

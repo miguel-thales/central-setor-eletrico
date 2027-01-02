@@ -8,7 +8,7 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from datetime import date, datetime, timedelta
 
-from . import campos, catalogo, chuva_mensal, config, externos, pld_estimado, pmo, previsao, quinzena, regulatorio, series
+from . import campos, catalogo, chuva_mensal, config, ena_diaria, externos, pld_estimado, pmo, previsao, quinzena, regulatorio, series
 from .deposito import Relatorio, ler_json, manifesto, salvar_json
 from .fontes import acervo, aneel, campos as fonte_campos, carga, ccee, chuva, clima, merge, monitor, ons, temperatura, vento
 from .rede import FalhaRede, esquecer, pausa
@@ -23,9 +23,15 @@ _PORTAL = {"gefs": "https://registry.opendata.aws/noaa-gefs", "metar": "https://
            "ecmwf": "https://www.ecmwf.int/en/forecasts/datasets/open-data", "merge": merge.BASE, "chirps": "https://www.chc.ucsb.edu/data/chirps3", "acervo": acervo.PAGINA}
 OPCIONAIS = ("acervo",)  # sem elas a central faz a conta sozinha: a vigia do site não cobra a que nunca respondeu
 
+def _ons(aviso) -> Relatorio:
+    rel = carga.atualizar(aviso).juntar(ons.atualizar(aviso))
+    ena_diaria.do_site()  # as versões da ENA que passaram com a central fechada
+    return rel
+
+
 # As demoradas ficam por último, para não atrasar o resto: a CCEE atende uma chamada por vez, com espera, e a rodada do ECMWF leva uns três minutos.
 ETAPAS = (
-    {"ons": lambda aviso: carga.atualizar(aviso).juntar(ons.atualizar(aviso)), "aneel": aneel.atualizar, "noaa": clima.atualizar, "monitor": monitor.atualizar,
+    {"ons": _ons, "aneel": aneel.atualizar, "noaa": clima.atualizar, "monitor": monitor.atualizar,
      "gefs": lambda aviso: chuva.gefs(aviso).juntar(temperatura.gefs(aviso)).juntar(vento.atualizar("gefs", aviso)).juntar(fonte_campos.atualizar("gfs", aviso)), "cpc": chuva.observada, "merge": merge.atualizar, "metar": temperatura.observada, "chirps": chuva.mensal},
     {"ccee": ccee.atualizar, "ecmwf": lambda aviso: chuva.ecmwf(aviso).juntar(merge.ecmwf(aviso)).juntar(temperatura.ecmwf(aviso)).juntar(vento.atualizar("ecmwf", aviso)).juntar(fonte_campos.atualizar("ecmwf", aviso))},
     {"acervo": acervo.atualizar},  # sozinho: o site da CCEE e o portal de dados abertos dela não recebem chamada ao mesmo tempo
@@ -94,7 +100,7 @@ def _anotar_fonte(fonte: str, rel: Relatorio, inicio: float) -> None:
 def montar(aviso=lambda _: None) -> dict[str, str]:
     """Reconstrói séries e tabelas a partir dos arquivos locais, sem acessar a rede."""
     erros = {**chuva_mensal.derivar(aviso), **previsao.derivar(aviso), **quinzena.derivar(aviso), **derivar_temperatura(aviso), **campos.derivar(aviso), **pmo.derivar(aviso), **series.construir(aviso), **regulatorio.construir(aviso)}
-    erros |= pld_estimado.derivar(aviso)  # usa as séries que acabaram de sair
+    erros |= {**pld_estimado.derivar(aviso), **ena_diaria.derivar(aviso)}  # usam as séries que acabaram de sair
     erros |= {f"externos/{k}": v for k, v in externos.importar().items()}
     s = ler_json(_guarda(), {}) or {}
     s["erros"] = erros

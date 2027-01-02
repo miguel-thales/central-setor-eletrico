@@ -24,7 +24,7 @@ Página independente, sem vínculo com ONS, CCEE ou ANEEL. Confira na fonte ante
 - **Atualizar na hora:** em Actions, abra Atualizar o site e clique em Run workflow. Leva uns três minutos.
 - **Mudar o código:** abra uma PR. Os testes rodam nela e de novo na `main`, antes de o site sair. Para ensaiar a atualização inteira sem publicar, rode Atualizar o site escolhendo o ramo da PR. O ensaio não deixa cópia do site para baixar: o que o GitHub guarda de um repositório público, qualquer um baixa.
 - **Pausar:** em Actions, desligue Relógio e Vigia. Para voltar, religue os dois e rode a Vigia.
-- **Onde ficam os dados:** os arquivos baixados ficam no cache do GitHub, entre uma atualização e outra. Se ele se perder, a seguinte baixa tudo de novo, cerca de 1,2 GB. O que nenhuma fonte guarda vai para o repositório: as rodadas antigas da previsão sazonal, em `referencias/previsoes/`; a temperatura medida de cada mês, em `referencias/temperatura/`; e o PLD que a central estimou para cada dia antes de o preço sair, em `referencias/pld_estimado/`. O deck do DESSEM fica só no cache, resumido em 8 kB por dia.
+- **Onde ficam os dados:** os arquivos baixados ficam no cache do GitHub, entre uma atualização e outra. Se ele se perder, a seguinte baixa tudo de novo, cerca de 1,2 GB. O que nenhuma fonte guarda vai para o repositório: as rodadas antigas da previsão sazonal, em `referencias/previsoes/`; a temperatura medida de cada mês, em `referencias/temperatura/`; o PLD que a central estimou para cada dia antes de o preço sair, em `referencias/pld_estimado/`; e o que cada versão do arquivo de ENA por bacia do ONS dizia dos últimos dias, em `referencias/ena_versoes/`. O deck do DESSEM fica só no cache, resumido em 8 kB por dia.
 
 ### O que só existe na versão local
 
@@ -56,7 +56,7 @@ Não há senha: quem estiver na mesma rede vê tudo, inclusive o que estiver na 
 | Mapa 3D das usinas | As usinas no lugar de cada uma, sobre a imagem de satélite ou o relevo: água, reservatório ou geração, com o contorno das bacias e filtro por bacia |
 | Entenda a operação | O que é cada conceito, com exemplos que você mexe e os números do dia |
 | Hidrologia | EAR e ENA por subsistema, REE e bacia; matriz de ENA desde 2000; reservatórios com volume, vazão e quanto cada um representa do armazenamento do subsistema |
-| ENA | A ENA bruta de cada ano hidrológico sobre os mesmos dias, com filtro de submercado, bacia, usina, mês e ano, em MWmed ou % da MLT; os últimos nove dias, de que bacia veio a mudança e a posição do ano desde 2000 |
+| ENA | A ENA bruta de cada ano hidrológico sobre os mesmos dias, com filtro de submercado, bacia, usina, mês e ano, em MWmed ou % da MLT; os últimos nove dias; as dez bacias que mais mudaram de um dia para o outro e as dez que o ONS mais corrigiu; de que bacia veio a mudança e a posição do ano desde 2000 |
 | Chuva observada | Mapas da chuva das últimas 24 horas e dos últimos 3, 7 e 14 dias pelo MERGE, com a média de cada bacia escrita nela, a soma e o dia a dia por bacia, e a anomalia do GEFS e do ECMWF: o que cada um previa menos o que caiu |
 | Carga e geração | Ano contra ano, geração por fonte, dia médio hora a hora e intercâmbio |
 | Carga líquida | A carga global menos eólica e solar: estimativa por dia e por hora até o 14º dia, com a folga e, até a sexta-feira, com a previsão do deck do DESSEM; o que já se mediu por subsistema, por que mudou e a rampa do fim da tarde |
@@ -88,7 +88,7 @@ Não há senha: quem estiver na mesma rede vê tudo, inclusive o que estiver na 
 
 | Página | Dado publicado | Conta da central |
 |---|---|---|
-| ENA | ONS: ENA diária por subsistema e por reservatório, com a MLT | A soma das usinas de cada bacia, o % da MLT de um período e a posição entre os anos |
+| ENA | ONS: ENA diária por subsistema, por bacia e por reservatório, com a MLT | A soma das usinas de cada bacia, o % da MLT de um período, a posição entre os anos e quanto o ONS corrigiu de um arquivo para o outro |
 | Operação do dia | ONS: balanço de energia, intercâmbio, programação diária, EAR, ENA e dados hidrológicos das usinas, por dia e por hora | A energia da água vertida onde o ONS a deixa em zero, a parte dela que cabia em turbina parada e a comparação com o programa |
 | Intercâmbio e limites | ONS: intercâmbio por hora, medido e programado. CCEE: deck do DESSEM | O uso de cada caminho: o que passou dividido pelo limite do deck |
 | Diagramas e mapa das usinas | ONS: dados hidrológicos, reservatórios e geração por usina | A ordem das usinas no rio, em `referencias/cascata.csv`; a geração das últimas 24 horas, que é vazão vezes rendimento; o máximo de cada usina nas turbinas |
@@ -121,6 +121,7 @@ Não há senha: quem estiver na mesma rede vê tudo, inclusive o que estiver na 
 - **A soma confere.** De outubro de 2000 em diante, as usinas somam o submercado no Sul, no Nordeste e no Norte, com menos de 1 MWmed de diferença em qualquer dia. No SE/CO falta a parte da bacia do Teles Pires que o ONS não abre por usina: 35 MWmed em média em 2026.
 - **O ano hidrológico** vai de outubro a setembro. Os anos se comparam nos mesmos dias, e o % da MLT de um período é a soma da ENA dividida pela soma da MLT. A posição é em % da MLT, porque o arquivo tinha 76 usinas em 2000 e tem 154 em 2026.
 - **O fim da série muda.** O ONS revê os últimos dias: entre os arquivos de 27 e de 28 de dezembro de 2026, a ENA do SE/CO no dia 24 baixou 2,1%. E às vezes solta o último dia antes de receber todas as usinas; a página avisa quando falta 1% da MLT ou mais.
+- **As bacias de um dia para o outro** vêm do arquivo do ONS por bacia, que chega junto com o de subsistema. Incremento é a ENA do último dia menos a da véspera. Correção é o que o ONS mudou em um mesmo dia entre o arquivo atual e o último que ainda terminava na véspera. Ele grava cada arquivo por cima do anterior e não mantém as versões: a central anota os cinco últimos dias de cada uma desde 01/01/2027. A bacia que ainda não chegou vem com zero no arquivo; ela sai da conta, e a página diz qual falta.
 
 ### Projeção do PMO
 
@@ -334,7 +335,7 @@ central.bat atualizar            baixa o que mudou, sem abrir a tela (serve para
 central.bat montar               remonta as séries e lê externos/, sem internet
 central.bat situacao             até quando vai cada série
 central.bat exportar <pasta>     cópia de leitura, igual ao site, para publicar em um servidor de páginas
-central.bat arquivar             copia para referencias/ o que nenhuma fonte guarda: previsão sazonal, temperatura medida e PLD estimado; no site é automático
+central.bat arquivar             copia para referencias/ o que nenhuma fonte guarda: previsão sazonal, temperatura medida, PLD estimado e versões da ENA por bacia; no site é automático
 central.bat liberar ccee         encerra a pausa depois que a CCEE liberar o acesso
 central.bat reconstruir          refaz a ENA estimada de 1970 a 1999, se o ONS revisar a vazão antiga
 central.bat relevo <pasta>       refaz a base do mapa 3D: relevo, rios, imagem de satélite e bacias (quatro minutos; central/relevo.py diz de onde vêm os arquivos)
@@ -377,7 +378,7 @@ O portal da CCEE bloqueia chamadas em rajada. A central faz uma por vez, espera 
 central/       coleta, contas e servidor
 web/           a tela
 externos/      seus dados
-referencias/   limites do PLD, GSF contabilizado e a ordem das usinas nos rios, mantidos à mão; carga programada de cada dia desde 2021; ENA estimada de 1970 a 1999; chuva de cada mês de 1950 a 2025; média dos modelos de chuva; cidades, pesos e temperatura medida desde 2021; conta que leva a temperatura dos modelos para as cidades; conta que leva o vento à geração eólica e os erros da carga líquida e do PLD estimados; rodadas da previsão sazonal; PLD estimado de cada dia; contornos de bacias e estados (IBGE) e da costa e dos países (Natural Earth)
+referencias/   limites do PLD, GSF contabilizado e a ordem das usinas nos rios, mantidos à mão; carga programada de cada dia desde 2021; ENA estimada de 1970 a 1999; chuva de cada mês de 1950 a 2025; média dos modelos de chuva; cidades, pesos e temperatura medida desde 2021; conta que leva a temperatura dos modelos para as cidades; conta que leva o vento à geração eólica e os erros da carga líquida e do PLD estimados; rodadas da previsão sazonal; PLD estimado de cada dia; versões da ENA por bacia; contornos de bacias e estados (IBGE) e da costa e dos países (Natural Earth)
 testes/        testes automáticos
 .github/       as rotinas que mantêm o site
 dados/         o que foi baixado, cerca de 340 MB; fica fora do repositório e a central baixa tudo de novo

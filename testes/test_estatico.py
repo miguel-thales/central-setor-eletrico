@@ -3,9 +3,10 @@ import json
 from datetime import date
 
 import numpy as np
+import pandas as pd
 import pytest
 
-from central import atualizacao, config, estatico, externos, regulatorio
+from central import atualizacao, config, ena_diaria, estatico, externos, regulatorio
 from central.deposito import salvar_json
 from central.fontes import campos as fonte_campos, chuva, temperatura, vento as fonte_vento
 from central.fontes.modelos import salvar
@@ -62,6 +63,16 @@ def test_leva_pronto_o_vento(tmp_path, poucas):
     a.write_bytes(b"rodadas")
     estatico.exportar(str(tmp_path / "copia"), lambda m: None)
     assert [(x.name, x.read_bytes()) for x in (tmp_path / "copia/dados/pronto").iterdir()] == [("vento_gefs.npz", b"rodadas")]
+
+
+def test_leva_prontas_as_versoes_da_ena(tmp_path, poucas):
+    """O que o arquivo do ONS dizia antes de ser regravado: a máquina que ficou desligada só tem aqui onde ler. Vão os últimos 40 dias."""
+    def versao(quando):
+        return pd.DataFrame({"gravado": pd.Timestamp(quando), "dia": pd.Timestamp(quando).normalize(), "GRANDE": [500.0]}).set_index(["gravado", "dia"])
+    ena_diaria._gravar_csv(pd.concat([versao("2026-11-01 12:00"), versao("2027-01-01 19:01")]), ena_diaria.ARQUIVO / "2026-11.csv")
+    ena_diaria._gravar_csv(versao("2027-01-02 12:02"), ena_diaria._aberto())
+    estatico.exportar(str(tmp_path / "copia"), lambda m: None)
+    assert (tmp_path / "copia/dados/pronto/ena_versoes.csv").read_text("utf-8") == "gravado;dia;GRANDE\n2027-01-01T19:01;2027-01-01;500.0\n2027-01-02T12:02;2027-01-02;500.0\n"
 
 
 def test_leva_prontos_os_campos_da_rodada_mais_nova(tmp_path, poucas):

@@ -176,11 +176,11 @@ function trechos(v, { emenda, quebras } = {}) {
   return saida;
 }
 
-/** Afasta rótulos que se cobririam. Recebe alturas desejadas e devolve as finais, na mesma ordem. */
-function afastar(alvos, min, max, passo = 14) {
-  const ordem = alvos.map((_, i) => i).sort((a, b) => alvos[a] - alvos[b]), y = alvos.slice();
-  ordem.forEach((k, j) => { y[k] = Math.max(y[k], j ? y[ordem[j - 1]] + passo : min); });
-  for (let j = ordem.length - 1, teto = max; j >= 0; j--) { y[ordem[j]] = Math.min(y[ordem[j]], teto); teto = y[ordem[j]] - passo; }
+/** Afasta rótulos que se cobririam. Recebe o meio desejado e a altura de cada um e devolve os meios finais, na mesma ordem. */
+function afastar(alvos, min, max, altos) {
+  const ordem = alvos.map((_, i) => i).sort((a, b) => alvos[a] - alvos[b]), y = alvos.slice(), sobra = (k) => (altos[k] - 14) / 2; // o de uma linha pode encostar na beira; o de duas, não
+  ordem.forEach((k, j) => { y[k] = Math.max(y[k], j ? y[ordem[j - 1]] + (altos[ordem[j - 1]] + altos[k]) / 2 : min + sobra(k)); });
+  for (let j = ordem.length - 1, teto = max + 7; j >= 0; j--) { const k = ordem[j]; y[k] = Math.min(y[k], teto - altos[k] / 2); teto = y[k] - altos[k] / 2; }
   return y;
 }
 
@@ -199,7 +199,7 @@ export const FORMATO_X = {
  * op: { titulo, sub, unidade, casas, altura, x, tipoX: tempo|ano|hora|cat, rotulos, formatoX, fonte, nota,
  *   series: [{ nome, v, cor, tipo: linha|coluna, traco, largura, rotulo, frente, area }], empilhar,   frente: passa por cima das outras linhas; area: cheia até o zero
  *   fundo: [{ nome, v }], faixa: { nome, min, max, cor } ou uma lista, da mais larga para a mais estreita, refs: [{ valor, nome }], marcas: [{ x, nome }],
- *   zero, limites: [min, max], extra(i): [[valor, nome]], mini,
+ *   zero, limites: [min, max], extra(i): [[valor, nome]], mini,   rotulo: true escreve o nome na ponta da linha; [valor, data], o último dado, em destaque
  *   marcasX(largura): [[x, nome]] para um eixo próprio, quebras: posições em que o eixo pula e a linha recomeça, emenda: um dia sem valor não corta a linha }
  */
 export function grafico(op) {
@@ -235,9 +235,10 @@ export function grafico(op) {
 
   function desenhar(larg, minimo = 0) {
     const altura = Math.max(naTela, minimo, op.mini ? 0 : Math.min(330, Math.round(larg * 0.24))), esq = Math.ceil(Math.max(...eixo.v.map((v) => largura(rotY(v))))) + 8;
-    const rotuladas = linhas.filter((c) => c.rotulo).map((c) => { let i = c.v.length - 1; while (i >= 0 && c.v[i] == null) i--; return { c, i, texto: c.rotulo === true ? c.nome : c.rotulo }; }).filter((r) => r.i >= 0);
+    const rotuladas = linhas.filter((c) => c.rotulo).map((c) => { let i = c.v.length - 1; while (i >= 0 && c.v[i] == null) i--; const [forte, fraco] = Array.isArray(c.rotulo) ? c.rotulo : [null, c.rotulo === true ? c.nome : c.rotulo]; return { c, i, forte, texto: fraco, larg: Math.max(largura(fraco, '12px system-ui, "Segoe UI", sans-serif'), forte ? largura(forte, '700 16px system-ui, "Segoe UI", sans-serif') : 0) }; }).filter((r) => r.i >= 0);
+    const cabe = (r) => r.forte && ((posicoes[r.i] - x0) / (x1 - x0 || 1)) * (larg - esq - 8) + 12 + r.larg < larg - esq; // termina longe da beira: não precisa de margem
     const nomeRef = (r) => `${r.nome} ${num(r.valor, r.casas ?? casas)}`;
-    const naMargem = [...rotuladas.map((r) => largura(r.texto, '12px system-ui, "Segoe UI", sans-serif') + 18), ...refs.map((r) => largura(nomeRef(r)) + 18)];
+    const naMargem = [...rotuladas.filter((r) => !cabe(r)).map((r) => r.larg + 18), ...refs.map((r) => largura(nomeRef(r)) + 18)];
     const dir = naMargem.length ? Math.min(larg * 0.3, Math.ceil(Math.max(...naMargem))) : 8;
     const lp = Math.max(40, larg - esq - dir), px = (v) => esq + ((v - x0) / (x1 - x0 || 1)) * lp;
     // As marcas verticais têm o nome no alto. O que cobriria o de outra desce uma linha.
@@ -309,15 +310,16 @@ export function grafico(op) {
       svg.append(s('path', { d: caminho(posicoes, c.v, px, py, { degrau: c.degrau, emenda, quebras }), fill: 'none', stroke: c.cor, 'stroke-width': c.largura || 2, 'stroke-linejoin': 'round', 'stroke-linecap': c.traco ? 'butt' : 'round', 'stroke-dasharray': c.traco ? '6 4' : null }));
     }
     // Rótulos no fim das linhas e das referências. Os da margem direita se afastam se forem se cobrir.
-    const pontas = [...rotuladas.map((r) => ({ x: px(posicoes[r.i]), y: py(r.c.v[r.i]), texto: r.texto, cor: r.c.cor, ponto: !r.c.traco, classe: 'rotulo', acima: r.c.rotuloAcima })),
+    const pontas = [...rotuladas.map((r) => ({ x: px(posicoes[r.i]), y: py(r.c.v[r.i]), texto: r.texto, forte: r.forte, cor: r.c.cor, ponto: !r.c.traco, classe: 'rotulo', acima: r.c.rotuloAcima })),
       ...refs.map((r) => ({ x: esq + lp, y: py(r.valor), texto: nomeRef(r), cor: 'var(--tinta2)' }))];
-    const borda = pontas.filter((p) => p.x > esq + lp - 24), finais = afastar(borda.map((p) => p.y), topo, topo + ap);
+    const borda = pontas.filter((p) => p.x > esq + lp - 24), finais = afastar(borda.map((p) => p.y), topo, topo + ap, borda.map((p) => (p.forte ? 34 : 14)));
     for (const p of pontas) {
-      const k = borda.indexOf(p), yr = k < 0 ? p.y : finais[k], x0r = k < 0 ? p.x : Math.max(p.x, esq + lp);
-      if (Math.abs(yr - p.y) > 3) svg.append(s('path', { d: `M${p.x + (p.ponto ? 5 : 1)} ${p.y}L${x0r + 11} ${yr}`, stroke: p.cor, 'stroke-width': 1, fill: 'none' }));
+      const k = borda.indexOf(p), yr = k < 0 ? (p.forte ? Math.max(topo + 10, Math.min(topo + ap - 10, p.y)) : p.y) : finais[k], x0r = k < 0 ? p.x : Math.max(p.x, esq + lp);
+      if (k >= 0 && Math.abs(yr - p.y) > 3) svg.append(s('path', { d: `M${p.x + (p.ponto ? 5 : 1)} ${p.y}L${x0r + 11} ${yr}`, stroke: p.cor, 'stroke-width': 1, fill: 'none' }));
       if (p.ponto) svg.append(s('circle', { cx: p.x, cy: p.y, r: 4, fill: p.cor, stroke: 'var(--quadro)', 'stroke-width': 2 }));
       const solto = p.acima && k < 0; // termina no meio do gráfico: o rótulo sobe para não cobrir as outras linhas
-      svg.append(s('text', { x: solto ? p.x : x0r + (Math.abs(yr - p.y) > 3 ? 14 : 8), y: solto ? p.y - 14 : yr + 4, 'text-anchor': solto ? 'middle' : null, class: p.classe, stroke: 'var(--quadro)', 'stroke-width': 3, 'paint-order': 'stroke' }, p.texto));
+      const escrever = (texto, classe, sobe) => svg.append(s('text', { x: solto ? p.x : x0r + (k >= 0 && Math.abs(yr - p.y) > 3 ? 14 : 8), y: (solto ? p.y - 14 : yr + 4) + sobe, 'text-anchor': solto ? 'middle' : null, class: classe, stroke: 'var(--quadro)', 'stroke-width': 3, 'paint-order': 'stroke' }, texto));
+      if (p.forte) { escrever(p.forte, 'rotulo-forte', -4); escrever(p.texto, null, 10); } else escrever(p.texto, p.classe, 0);
     }
 
     // Leitura: cursor vertical nas linhas, faixa atrás das colunas
@@ -487,28 +489,29 @@ export function pilha({ titulo, sub, itens, fonte, ref, refs = [] }) {
 /**
  * celula(i, j) devolve { cor, valor, dica: [[valor, nome]], texto } ou null. `divisa`: coluna a partir da qual é previsão. `curtas`: títulos para tela estreita.
  * `grupos`: [{ nome, sub, n }], título e linha para cada n colunas seguidas; `completas`: nome de cada coluna na tabela, quando o título se repete.
+ * `recolhe`: quantas colunas do começo, todas do primeiro grupo, podem sumir na tela em que os números não caberiam. `pegar`: o que vai para a tabela, quando é mais do que está desenhado.
  */
-export function matriz({ titulo, sub, fonte, ref, linhas, colunas, curtas = colunas.map((c) => c[0]), celula, classes, tipo = 'numero', casas = 0, nota, nomeLinhas = 'Ano', tituloCelula = (i, j) => `${colunas[j]}/${linhas[i]}`, destaque, divisa, grupos, completas = colunas, alt = linhas.length > 16 ? 15 : 20, folga = 6 }) {
+export function matriz({ titulo, sub, fonte, ref, linhas, colunas, curtas = colunas.map((c) => c[0]), celula, classes, tipo = 'numero', casas = 0, nota, nomeLinhas = 'Ano', tituloCelula = (i, j) => `${colunas[j]}/${linhas[i]}`, destaque, divisa, grupos, completas = colunas, alt = linhas.length > 16 ? 15 : 20, folga = 6, antes, recolhe = 0, pegar }) {
   const topo = grupos ? (grupos.some((g) => g.sub) ? 52 : 38) : divisa ? 36 : 20;
   function desenhar(larg) {
-    const esq = Math.ceil(Math.max(...linhas.map((l) => largura(String(l))))) + 10, lc = (larg - esq) / colunas.length, altura = topo + linhas.length * alt;
+    const esq = Math.ceil(Math.max(...linhas.map((l) => largura(String(l))))) + 10, pula = Math.max(0, Math.min(recolhe, colunas.length - Math.floor((larg - esq) / 42))), vistas = colunas.slice(pula), lc = (larg - esq) / vistas.length, altura = topo + linhas.length * alt;
     const svg = s('svg', { viewBox: `0 0 ${larg} ${altura}`, height: altura, tabindex: 0, role: 'img', 'aria-label': `${titulo}. Use as setas para percorrer as células.` });
-    const nomes = lc < 34 ? curtas : colunas, cada = Math.ceil((Math.max(...nomes.map((c) => largura(c))) + 3) / lc); // nome que não cabe aparece de tantas em tantas colunas
+    const nomes = lc < 34 ? curtas.slice(pula) : vistas, cada = Math.ceil((Math.max(...nomes.map((c) => largura(c))) + 3) / lc); // nome que não cabe aparece de tantas em tantas colunas
     nomes.forEach((c, j) => { if (j % cada === 0) svg.append(s('text', { x: esq + lc * (j + 0.5), y: topo - 8, 'text-anchor': 'middle' }, c)); });
     linhas.forEach((l, i) => svg.append(s('text', { x: esq - 8, y: topo + alt * (i + 0.5) + 4, 'text-anchor': 'end', class: 'num' }, l)));
     const marca = s('rect', { fill: 'none', stroke: 'var(--tinta)', 'stroke-width': 2, rx: 2, visibility: 'hidden' });
-    linhas.forEach((_, i) => colunas.forEach((__, j) => {
-      const c = celula(i, j);
+    linhas.forEach((_, i) => vistas.forEach((__, j) => {
+      const c = celula(i, j + pula);
       if (!c) return;
       svg.append(s('rect', { x: esq + lc * j + 1, y: topo + alt * i + 1, width: Math.max(1, lc - 2), height: alt - 2, rx: 2, fill: c.cor }));
       if (c.texto && lc > largura(c.texto) + folga) svg.append(s('text', { x: esq + lc * (j + 0.5), y: topo + alt * (i + 0.5) + 4, 'text-anchor': 'middle', style: { fill: c.tinta || 'var(--tinta)' } }, c.texto));
     }));
     let ini = 0;
     for (const g of grupos || []) {
-      const x = esq + lc * ini, vao = lc * g.n, titulos = largura(g.nome) <= vao - 4 ? [g.nome, g.sub] : g.nome.split(/ (?=\d+\/\d+$)/); // “28/12 a 01/01” que não cabe quebra antes da segunda data
+      const n = ini ? g.n : g.n - pula, x = esq + lc * ini, vao = lc * n, titulos = largura(g.nome) <= vao - 4 ? [g.nome, g.sub] : g.nome.split(/ (?=\d+\/\d+$)/); // “28/12 a 01/01” que não cabe quebra antes da segunda data
       if (ini) svg.append(s('line', { x1: x, x2: x, y1: 4, y2: altura, stroke: 'var(--tinta2)', 'stroke-width': 1.5 }));
       titulos.forEach((t, k) => { if (t && largura(t) <= vao) svg.append(s('text', { x: x + vao / 2, y: 13 + 14 * k, 'text-anchor': 'middle' }, t)); });
-      ini += g.n;
+      ini += n;
     }
     if (divisa) {
       const xd = esq + lc * divisa, xp = Math.min(xd + 6, larg - largura('previsto') - 2); // com poucas colunas previstas, o título recua e a linha começa abaixo dele
@@ -520,15 +523,15 @@ export function matriz({ titulo, sub, fonte, ref, linhas, colunas, curtas = colu
     const sair = () => { foco = null; marca.setAttribute('visibility', 'hidden'); esconderDica(); };
     const ler = (i, j, cx, cy) => {
       foco = [i, j];
-      const c = celula(i, j), r = svg.getBoundingClientRect();
+      const c = celula(i, j + pula), r = svg.getBoundingClientRect();
       if (!c) { marca.setAttribute('visibility', 'hidden'); esconderDica(); return; }
       for (const [k, v] of Object.entries({ x: esq + lc * j, y: topo + alt * i, width: lc, height: alt, visibility: 'visible' })) marca.setAttribute(k, v);
-      mostrarDica(tituloCelula(i, j), c.dica, cx ?? r.left + esq + lc * j, cy ?? r.top + topo + alt * i);
+      mostrarDica(tituloCelula(i, j + pula), c.dica, cx ?? r.left + esq + lc * j, cy ?? r.top + topo + alt * i);
     };
     const mover = (e) => {
       const r = svg.getBoundingClientRect(), k = larg / r.width;
       const j = Math.floor(((e.clientX - r.left) * k - esq) / lc), i = Math.floor(((e.clientY - r.top) * k - topo) / alt);
-      if (i >= 0 && i < linhas.length && j >= 0 && j < colunas.length) ler(i, j, e.clientX, e.clientY); else sair();
+      if (i >= 0 && i < linhas.length && j >= 0 && j < vistas.length) ler(i, j, e.clientX, e.clientY); else sair();
     };
     svg.addEventListener('pointermove', mover); svg.addEventListener('pointerdown', mover);
     svg.addEventListener('pointerleave', sair); svg.addEventListener('blur', sair);
@@ -538,12 +541,12 @@ export function matriz({ titulo, sub, fonte, ref, linhas, colunas, curtas = colu
       if (!p) return;
       e.preventDefault();
       const [i, j] = foco || [linhas.length - 1, -1];
-      ler(Math.max(0, Math.min(linhas.length - 1, i + p[0])), Math.max(0, Math.min(colunas.length - 1, j + p[1])));
+      ler(Math.max(0, Math.min(linhas.length - 1, i + p[0])), Math.max(0, Math.min(vistas.length - 1, j + p[1])));
     });
     return svg;
   }
-  return moldura({ titulo, sub, fonte, nota, ref, itens: classes.map((c) => ({ ...c, tipo: 'coluna' })), desenho: area(desenhar), recentePrimeiro: nomeLinhas === 'Ano',
-    pegar: () => [[[nomeLinhas, 'texto'], ...completas.map((c) => [c, tipo, casas])], linhas.map((l, i) => [String(l), ...colunas.map((_, j) => celula(i, j)?.valor ?? null)])] });
+  return moldura({ titulo, sub, fonte, nota, ref, antes, itens: classes.map((c) => ({ ...c, tipo: 'coluna' })), desenho: area(desenhar), recentePrimeiro: nomeLinhas === 'Ano',
+    pegar: pegar || (() => [[[nomeLinhas, 'texto'], ...completas.map((c) => [c, tipo, casas])], linhas.map((l, i) => [String(l), ...colunas.map((_, j) => celula(i, j)?.valor ?? null)])]) });
 }
 
 // ---------------------------------------------------------------- preparo de séries

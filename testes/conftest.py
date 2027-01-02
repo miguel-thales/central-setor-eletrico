@@ -24,14 +24,14 @@ def pytest_sessionfinish():
 @pytest.fixture(autouse=True)
 def isolado(monkeypatch):
     """Pastas vazias, caches limpos e rede proibida a cada teste."""
-    from central import ajuste, atualizacao, campos, carga_prevista, cascatas, chuva_mensal, chuva_observada, consulta, ena, forma, grades, gsf, historico, indices, intercambio, liquida, medias, operacao, pld_estimado, pmo, previsao, programa, quinzena, radar, series, servidor, similaridade, sobra, temperatura, vento
+    from central import ajuste, atualizacao, campos, carga_prevista, cascatas, chuva_mensal, chuva_observada, consulta, ena, ena_diaria, forma, grades, gsf, historico, indices, intercambio, liquida, medias, operacao, pld_estimado, pmo, previsao, programa, quinzena, radar, series, servidor, similaridade, sobra, temperatura, vento
     from central.fontes import carga
 
     assert BASE in config.DADOS.parents
     shutil.rmtree(BASE, ignore_errors=True)
     config.preparar_pastas()
     config.EXTERNOS.mkdir(parents=True)
-    for modulo in (ajuste, campos, carga_prevista, cascatas, intercambio, operacao, series, similaridade, consulta, servidor, chuva_mensal, chuva_observada, ena, forma, grades, gsf, indices, liquida, medias, pld_estimado, pmo, previsao, programa, quinzena, radar, sobra, temperatura, vento):
+    for modulo in (ajuste, campos, carga_prevista, cascatas, intercambio, operacao, series, similaridade, consulta, servidor, chuva_mensal, chuva_observada, ena, ena_diaria, forma, grades, gsf, indices, liquida, medias, pld_estimado, pmo, previsao, programa, quinzena, radar, sobra, temperatura, vento):
         for f in vars(modulo).values():
             if hasattr(f, "cache_clear"):
                 f.cache_clear()
@@ -45,6 +45,7 @@ def isolado(monkeypatch):
     monkeypatch.setattr(carga, "HISTORIA", BASE / "carga_programada.parquet")  # nem a carga programada desde 2021
     monkeypatch.setattr(vento, "ARQUIVO", BASE / "carga_liquida.npz")         # nem a conta do vento e os erros da carga líquida e do PLD
     monkeypatch.setattr(pld_estimado, "ARQUIVO", BASE / "pld_estimado")       # nem o PLD que a central já estimou
+    monkeypatch.setattr(ena_diaria, "ARQUIVO", BASE / "ena_versoes")          # nem as versões guardadas da ENA por bacia
     monkeypatch.delenv("GITHUB_REPOSITORY", raising=False)
     monkeypatch.delenv("GITHUB_ACTIONS", raising=False)
     atualizacao.progresso.update(rodando=False, mensagem="", desde=None)

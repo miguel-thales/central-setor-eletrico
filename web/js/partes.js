@@ -3,6 +3,7 @@ import { h, serie, dados, num, data, dia, mes, ms, aviso, faltantes, secao, NOME
 import { grafico, pequenos, porAno, porMes, razaoMLT } from './graficos.js';
 
 const DIAS = Array.from({ length: 366 }, (_, i) => i);
+const BISSEXTO = 59; // 29/02: a média só dos anos que têm esse dia faria um dente na linha, que passa direto
 /** Os outros lugares onde o assunto continua: veja(['forma', 'Forma do preço'], …). */
 export const veja = (...paginas) => secao('Veja também', null, h('p', {}, paginas.flatMap(([rota, nome], i) => [i ? ' · ' : null, h('a', { href: `#${rota}` }, nome)])));
 /** Quadro que ocupa a linha inteira da grade. */
@@ -17,17 +18,17 @@ export const comTitulo = (titulo, tab) => h('div', {}, h('h3', { style: { 'margi
 export const antecedencia = (e, nome = 'Antecedência') => ({ id: 'k', nome, tipo: 'texto', valor: (l) => `${l.k === 1 ? '1 dia' : `${l.k} dias`}${e.so_sabado ? `, ${['sáb', 'dom', 'seg', 'ter', 'qua', 'qui', 'sex'][l.k % 7]}` : ''}` });
 
 /** Ano corrente contra o passado, por dia do ano, com média e extremos. */
-export function porAnoGrafico({ d, ref = d.id, campo, titulo, sub, unidade, casas = 1, cor = 'var(--agua)', fonte, desde, zero = true, nota, suavizar, altura, antes }) {
+export function porAnoGrafico({ d, ref = d.id, campo, titulo, sub, unidade, casas = 1, cor = 'var(--agua)', fonte, desde, zero = true, nota, suavizar, altura, antes, valorNaPonta }) {
   let v = d.campos[campo];
   if (suavizar) v = v.map((x, i) => (i >= suavizar - 1 && x != null ? media(v.slice(i - suavizar + 1, i + 1)) : null));
   const anos = porAno(d.datas, v);
   const lista = [...anos.keys()].filter((a) => !desde || a >= desde).sort((a, b) => a - b);
   const atual = lista.at(-1), passados = lista.slice(0, -1);
-  const series = [{ nome: String(atual), v: anos.get(atual), cor, rotulo: true, largura: 2.5 }];
+  const pct = unidade.startsWith('%') ? '%' : '', fim = v.findLastIndex((x) => x != null);
+  const series = [{ nome: String(atual), v: anos.get(atual), cor, rotulo: valorNaPonta && fim >= 0 ? [num(v[fim], casas) + pct, data(d.datas[fim])] : true, largura: 2.5 }]; // a data diz também o ano da linha
   if (passados.length) series.push({ nome: String(passados.at(-1)), v: anos.get(passados.at(-1)), cor: 'var(--contexto)' });
-  if (passados.length > 4) series.push({ nome: `Média ${passados[0]}–${passados.at(-1)}`, v: DIAS.map((i) => media(passados.map((a) => anos.get(a)[i]))), cor: 'var(--tinta2)', traco: true, largura: 1.5 });
+  if (passados.length > 4) series.push({ nome: `Média ${passados[0]}–${passados.at(-1)}`, v: DIAS.map((i) => (i === BISSEXTO ? null : media(passados.map((a) => anos.get(a)[i])))), cor: 'var(--tinta2)', traco: true, largura: 1.5 });
   const antigos = passados.slice(0, -1);
-  const pct = unidade.startsWith('%') ? '%' : '';
   return grafico({
     titulo: titulo(atual), sub, altura, antes, unidade, casas, fonte, ref, nota, zero, tipoX: 'ano', x: DIAS, series,
     fundo: antigos.map((a) => ({ nome: String(a), v: anos.get(a) })), nomeFundo: antigos.length > 1 ? `${antigos[0]} a ${antigos.at(-1)}` : String(antigos[0]),
@@ -39,7 +40,7 @@ export function porAnoGrafico({ d, ref = d.id, campo, titulo, sub, unidade, casa
 }
 
 export async function ear(id, dim, nome) {
-  return porAnoGrafico({ d: await serie(id, dim), campo: 'pct', altura: 292, titulo: (a) => `EAR ${nome}: ${a} contra os anos anteriores`, sub: '% da energia armazenável máxima, por dia do ano', unidade: '% do máximo', fonte: 'ONS, EAR diário' });
+  return porAnoGrafico({ d: await serie(id, dim), campo: 'pct', altura: 292, valorNaPonta: true, titulo: (a) => `EAR ${nome}: ${a} contra os anos anteriores`, sub: '% da energia armazenável máxima, por dia do ano', unidade: '% do máximo', fonte: 'ONS, EAR diário' });
 }
 
 /** O valor mais novo de um gráfico, no alto dele, à esquerda. `ao`: o que fica à direita, como a legenda. */

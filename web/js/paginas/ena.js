@@ -1,9 +1,9 @@
 // ENA por ano hidrológico: cada ano sobre os mesmos dias, com filtro de submercado, bacia, usina, mês e ano.
 // A série inteira de cada local vem pronta (central/ena.py). A conta do que a pessoa escolhe é feita aqui.
-import { h, dados, num, sinal, ms, data, dia, MESES, CURTOS, SUBS, titulo, segmentos, alternar, escolhas, cabeca, secao, tabela, aviso, trocar, gravar } from '../nucleo.js';
-import { grafico } from '../graficos.js';
+import { h, dados, num, sinal, ms, data, dia, hora, MESES, CURTOS, SUBS, titulo, segmentos, alternar, escolhas, cabeca, secao, tabela, aviso, trocar, gravar } from '../nucleo.js';
+import { grafico, matriz } from '../graficos.js';
 import { cartao, largo, veja } from '../partes.js';
-import { de, fatos, notas } from '../clima/comum.js';
+import { de, fatos, notas, opcional } from '../clima/comum.js';
 
 const DIA = 864e5, TODOS = ['SIN', ...SUBS];
 // Os meses (0 = janeiro) na ordem do ano hidrológico. Fevereiro tem sempre 29 lugares: a mesma data cai no mesmo lugar em todos os anos.
@@ -181,10 +181,59 @@ function anoAAno({ linhas, base, ate, aberto, meses, periodo }, { nome, ref, pct
   });
 }
 
+// ---------------------------------------------------------------- bacias, de um dia para o outro
+
+// A ENA fica em cinza, mais escuro onde há mais energia: azul e vermelho só dizem que subiu ou caiu, mais fortes a partir de 250 e de 1.000 MWmed.
+const QUANTO = [500, 1000, 2500, 5000, 10000], MUDOU = [50, 250, 1000], degrau = (limites, v) => limites.filter((q) => v >= q).length;
+const tomDaENA = (v) => { const k = degrau(QUANTO, v); return { cor: `var(--nivel${k})`, tinta: k === 5 ? 'var(--tinta-inv)' : 'var(--tinta)' }; };
+const tomDaMudanca = (v) => { const k = degrau(MUDOU, Math.abs(v)); return k ? { cor: `var(--div-${v < 0 ? 'neg' : 'pos'}${k})`, tinta: k === 3 ? 'var(--tinta-inv)' : 'var(--tinta)' } : { cor: 'var(--div-0)' }; };
+const comHora = (t) => `${dia(t)} às ${hora(t).replace(':', 'h')}`;
+
+/** As dez bacias em que o último valor mais difere do anterior a ele. A tabela e o CSV levam todas. `dica(b, j)`: o que dizer de cada coluna; a partir de n, da mudança. */
+function dezMaiores({ nome, sub, nota, antes, bacias, colunas, completas, valores, mudanca, dica }) {
+  const n = colunas.length, todas = bacias.map((b) => { const [era, e] = b.v.slice(-2), tem = era != null && e != null; return { ...b, muda: tem ? e - era : null, pct: tem ? parte(e - era, era) : null }; }).sort((a, b) => Math.abs(b.muda ?? 0) - Math.abs(a.muda ?? 0));
+  const dez = todas.filter((b) => Math.abs(b.muda ?? 0) >= 0.5).slice(0, 10);
+  if (!dez.length) return h('div', { class: 'quadro' }, h('div', { class: 'cab' }, h('h2', {}, nome), h('p', { class: 'fino' }, sub)), antes, h('p', { class: 'fino' }, todas.some((b) => b.muda != null) ? 'Nenhuma bacia mudou.' : 'O arquivo não tem os dois valores para comparar.'));
+  return matriz({
+    titulo: nome, sub, antes, ref: 'ena.bacia', fonte: 'ONS, ENA diária por bacia', nomeLinhas: 'Bacia', alt: 26, folga: 2, recolhe: n - 2, classes: [{ nome: 'Subiu', cor: 'var(--div-pos2)' }, { nome: 'Caiu', cor: 'var(--div-neg2)' }],
+    nota: [nota, todas.length > dez.length ? `As outras ${todas.length - dez.length} bacias estão na tabela e no CSV.` : null].filter(Boolean).join(' ') || null,
+    linhas: dez.map((b) => b.nome), colunas: [...colunas, 'MWmed', '%'], curtas: [...colunas, 'MWmed', '%'], grupos: [{ nome: valores, n }, { nome: mudanca, n: 2 }], tituloCelula: (i, j) => [dez[i].nome, completas[j]].filter(Boolean).join(', '),
+    celula: (i, j) => {
+      const b = dez[i], comum = { dica: dica(b, j) };
+      if (j < n) return b.v[j] == null ? null : { ...comum, ...tomDaENA(b.v[j]), valor: b.v[j], texto: num(b.v[j]) };
+      return j === n ? { ...comum, ...tomDaMudanca(b.muda), valor: b.muda, texto: sinal(b.muda) } : { ...comum, cor: 'none', valor: b.pct, texto: sinal(b.pct, 1) };
+    },
+    pegar: () => [[['Bacia', 'texto'], ...completas.map((c) => [`${c} (MWmed)`, 'numero']), [`${mudanca} (MWmed)`, 'numero'], [`${mudanca} (%)`, 'numero', 1]], todas.map((b) => [b.nome, ...b.v, b.muda, b.pct])],
+  });
+}
+
+/** Quanto cada bacia mudou no último dia e quanto o ONS corrigiu do dia de antes, de um arquivo para o outro. */
+function deUmDiaParaOOutro(r) {
+  const [vespera, fim] = r.datas.slice(-2), n = r.datas.length, c = r.correcao, semUsina = r.bacias.filter((b) => b.falta).sort((a, b) => a.falta - b.falta);
+  const incrementos = dezMaiores({
+    nome: `Top 10 incrementos de ENA em ${dia(fim)}`, sub: `MWmed. As bacias que mais mudaram desde ${dia(vespera)}, da maior mudança para a menor.`, valores: 'ENA bruta', mudanca: 'Incremento', bacias: r.bacias, colunas: r.datas.map(dia), completas: r.datas.map(data),
+    nota: semUsina.length ? `Em ${dia(fim)} ainda faltavam usinas no arquivo: ${new Intl.ListFormat('pt-BR').format(semUsina.map((b) => (b.falta < 99.9 ? `${num(b.falta, 1)}% da MLT de ${b.nome}` : `toda a bacia ${b.nome}`)))}.` : null,
+    dica: (b, j) => (j < n ? [[`${num(b.v[j])} MWmed`, 'de ENA bruta']] : [[`${sinal(b.muda)} MWmed`, `de ${dia(vespera)} para ${dia(fim)}`], [`${sinal(b.pct, 1)}%`, `da ENA de ${dia(vespera)}`], ...(b.falta ? [[`${num(b.falta, 1)}%`, 'da MLT ainda sem dado']] : [])]),
+  });
+  let k = c ? c.dias.length - 1 : 0, correcoes = aviso('neutro', 'A correção compara duas versões do arquivo do ONS, e a central só leu uma até agora. O quadro aparece na próxima publicação dele.');
+  const quais = c?.dias.length > 1 ? h('div', { class: 'so-na-pagina' }, segmentos({ rotulo: 'Dia corrigido', valor: k, opcoes: c.dias.map((d, i) => [i, dia(d)]), aoMudar: (v) => { k = v; corrigir(); } })) : null;
+  const corrigir = () => {
+    const foco = document.activeElement, d = c.dias[k], [era, e] = [c.gravado, r.gravado].map(comHora), novo = dezMaiores({
+      nome: `Top 10 correções da ENA de ${dia(d)}`, sub: `MWmed. O arquivo anterior do ONS é de ${era}; o atual, de ${e}.`, antes: quais && h('div', { class: 'topo-do-grafico seletor-a-direita' }, quais), valores: `ENA de ${dia(d)}`, mudanca: 'Correção', colunas: ['Anterior', 'Atual'], completas: [`${data(d)}, arquivo de ${era}`, `${data(d)}, arquivo de ${e}`],
+      bacias: r.bacias.filter((b) => b.antes).map((b) => ({ nome: b.nome, v: [b.antes[k], b.depois[k]] })),
+      dica: (b, j) => (j < 2 ? [[`${num(b.v[j])} MWmed`, 'de ENA bruta']] : [[`${sinal(b.muda)} MWmed`, `em ${dia(d)}, de um arquivo para o outro`], [`${sinal(b.pct, 1)}%`, 'do que estava publicado']]),
+    });
+    correcoes.replaceWith(novo); correcoes = novo;
+    if (quais?.contains(foco)) foco.focus({ preventScroll: true }); // o seletor muda de quadro junto com a escolha
+  };
+  if (c) corrigir();
+  return secao('Bacias, de um dia para o outro', 'O SIN inteiro, qualquer que seja o filtro do alto da página.', fatos(r.fatos), h('div', { class: 'grade alinhada', style: { '--partes': 5 } }, incrementos, correcoes));
+}
+
 // ---------------------------------------------------------------- página
 
 export default async function ena(params) {
-  const r = await dados('ena'), locais = new Map(r.locais.map((l) => [l.id, l])), fim = ms(r.dias.datas.at(-1)), atual = anoDe(fim), recentes = CORES.map((_, i) => atual - i);
+  const [r, doDia] = await Promise.all([dados('ena'), opcional('ena-bacias')]), locais = new Map(r.locais.map((l) => [l.id, l])), fim = ms(r.dias.datas.at(-1)), atual = anoDe(fim), recentes = CORES.map((_, i) => atual - i);
   const doNivel = (n) => r.locais.filter((l) => l.nivel === n), doEndereco = (t, nivel) => (t || '').split(',').map((x) => `${nivel}-${x}`).filter((id) => locais.has(id));
   // De outubro até o mês de hoje, com três meses no mínimo.
   const padrao = ORDEM.slice(0, Math.max(3, ORDEM.indexOf(new Date(fim).getUTCMonth()) + 1)), dosParams = (params.mes || '').split(',').map((m) => m - 1).filter((m) => ORDEM.includes(m));
@@ -210,20 +259,20 @@ export default async function ena(params) {
   // A legenda vai de um gráfico para o seguinte. O foco do teclado volta para o botão que a pessoa usou.
   const desenhar = () => { const foco = document.activeElement; return montarPartes().then(() => { if (legenda.contains(foco)) foco.focus({ preventScroll: true }); }); };
   let vez = 0;
-  const noSistema = secao('No sistema inteiro', null, fatos(r.fatos));
+  const noSistema = secao('No sistema inteiro', null, fatos(r.fatos)), bacias24h = doDia ? deUmDiaParaOOutro(doDia) : null; // os dois não dependem da escolha
   const montarPartes = () => trocar(alvo, async () => {
     const minha = ++vez;
     const ids = usinas.length ? usinas : bacias.length ? bacias : subs.map((q) => q.toLowerCase()), quais = ids.map((id) => locais.get(id)), { nivel } = quais[0];
     const p = await preparar(ids, meses, suave), nome = ids.length > 3 ? `${ids.length} ${nivel}s` : quais.map(nomeDo).join(' + ');
     if (minha !== vez) return null; // o leitor já pediu outra coisa, e a legenda está no gráfico dela
-    if (p.base == null) return [aviso('neutro', `O ONS não publica ENA de ${nome} em ${descrever(meses)}.`), noSistema];
+    if (p.base == null) return [aviso('neutro', `O ONS não publica ENA de ${nome} em ${descrever(meses)}.`), noSistema, bacias24h];
     const casas = Math.max(...p.s.v.filter((v) => v != null)) >= 1000 ? 0 : 1, ref = nivel === 'submercado' ? 'ena.subsistema' : 'ena.usina', fonte = `ONS, ENA diária por ${nivel === 'submercado' ? 'subsistema' : 'reservatório'}`;
     const falta = nivel === 'submercado' ? subs.filter((q) => r.incompleto[q]).map((q) => `${num(r.incompleto[q], 1)}% da MLT em ${CURTOS[q]}`).join(' e ') : '';
     const op = { nome, nivel, falta, umSub: nivel === 'submercado' && ids.length === 1, ref, fonte, legenda, pct, casas, atual, corDe, visiveis: [...anos, ...(outro == null ? [] : [outro])] };
     const deUsinas = bacias.length || usinas.length, mostradas = bacias.length ? usinasDe() : usinas.length ? quais : baciasDe();
     const escolher = (l) => { if (l.nivel === 'bacia') { bacias = [l.id]; usinas = []; } else usinas = [l.id]; listar(); mudou(); ondeFica.scrollIntoView({ block: 'start', behavior: 'smooth' }); };
     return [h('div', { class: 'grade' }, principal(p, op)), placas(p, op), noSistema,
-      secao('Últimos dias', null, ultimosDias(r, p, op)),
+      secao('Últimos dias', null, ultimosDias(r, p, op)), bacias24h,
       secao('De onde vem', `${bacias.length ? `As usinas de ${bacias.map((id) => nomeDo(locais.get(id))).join(' + ')}` : usinas.length ? 'As usinas escolhidas' : `As bacias ${subs.length === 1 ? de(subs[0]) : `de ${nome}`}`} e quanto cada uma mudou em sete dias. Clique para ver os anos de uma delas.`, origem(mostradas, deUsinas ? 'Usina' : 'Bacia', escolher, usinas)),
       secao('Contra os outros anos', null, p.linhas.length > 1 ? h('div', { class: 'grade' }, largo(contraOsAnos(p, op))) : null, h('div', { style: { 'margin-top': '36px' } }, anoAAno(p, op)))];
   });
@@ -260,6 +309,7 @@ export default async function ena(params) {
       'No SE/CO, as usinas somam um pouco menos do que o submercado, porque o ONS não abre por usina uma parte pequena da bacia do Teles Pires. Nos outros três a soma é exata.',
       'O % da MLT de um período é a soma da ENA dividida pela soma da MLT. A MLT muda de patamar no dia 1º de cada mês, e o percentual muda junto, mesmo com a água estável.',
       'Para comparar com anos antigos, use % da MLT: o arquivo tinha 76 usinas em 2000 e tem 154 em 2026.',
+      'Nos quadros das bacias, incremento é a ENA do último dia menos a da véspera, e correção é o que o ONS mudou em um mesmo dia de um arquivo para o outro. Os dois vêm do arquivo por bacia, que chega junto com o de submercado e traz o Paraná inteiro, sem separar o Alto do Baixo, e inteiras também as bacias de dois submercados. O ONS grava cada arquivo por cima do anterior, e a central anota o que cada um dizia desde 01/01/2027.',
       'O ONS revê os últimos dias. Entre os arquivos de 27 e de 28/12/2026, a ENA do SE/CO em 24/12 baixou 2,1%.',
     ])),
     veja(['hidrologia', 'ENA por mês, REE e reservatórios'], ['radar', 'Bacias fora do comum'], ['clima-ena', 'Clima e ENA'], ['similares', 'Anos de similaridade'], ['chuva', 'Chuva em 15 dias']),

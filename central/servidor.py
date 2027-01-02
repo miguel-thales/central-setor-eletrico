@@ -24,7 +24,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from . import __version__, atualizacao, campos, carga_prevista, cascatas, catalogo, chuva_observada, config, consulta, ena, forma, gsf, indices, intercambio, liquida, mapas, operacao, painel, pld_estimado, pmo, previsao, programa, quinzena, radar, referencias, regulatorio, series, similaridade, sobra, temperatura
+from . import __version__, atualizacao, campos, carga_prevista, cascatas, catalogo, chuva_observada, config, consulta, ena, ena_diaria, forma, gsf, indices, intercambio, liquida, mapas, operacao, painel, pld_estimado, pmo, previsao, programa, quinzena, radar, referencias, regulatorio, series, similaridade, sobra, temperatura
 from .deposito import manifesto, versao
 from .rede import FalhaRede, liberar
 
@@ -105,6 +105,7 @@ ROTAS = {
     "radar": radar.resumo,
     "ena": ena.resumo,
     "ena-local": ena.local,
+    "ena-bacias": ena_diaria.resumo,
     "programa": programa.resumo,
     "operacao": operacao.resumo,
     "intercambio": intercambio.resumo,

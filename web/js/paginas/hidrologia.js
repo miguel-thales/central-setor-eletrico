@@ -36,7 +36,7 @@ async function historico(id, dim, nome) {
 async function detalhe(r) {
   const [d, ano] = await Promise.all([serie('reservatorio.diario', r.nome), serie('reservatorio.diario', r.nome, '365d')]);
   return h('div', { class: 'grade' },
-    porAnoGrafico({ d, campo: 'volume', titulo: (a) => `${titulo(r.nome)}: volume útil em ${a} e nos anos anteriores`, sub: '% do volume útil, por dia do ano', unidade: '% do volume útil', fonte: 'ONS, dados hidrológicos' }),
+    porAnoGrafico({ d, campo: 'volume', valorNaPonta: true, titulo: (a) => `${titulo(r.nome)}: volume útil em ${a} e nos anos anteriores`, sub: '% do volume útil, por dia do ano', unidade: '% do volume útil', fonte: 'ONS, dados hidrológicos' }),
     grafico({ titulo: `${titulo(r.nome)}: vazões`, ref: 'reservatorio.diario', sub: 'm³/s, últimos 365 dias', unidade: 'm³/s', fonte: 'ONS, dados hidrológicos', x: ano.datas.map(ms), zero: true,
       series: [{ nome: 'Afluente', v: ano.campos.afluente, cor: 'var(--agua)', rotulo: true }, { nome: 'Defluente', v: ano.campos.defluente, cor: 'var(--c2)', rotulo: true }] }));
 }

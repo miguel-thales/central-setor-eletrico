@@ -15,7 +15,7 @@ import time
 import traceback
 from pathlib import Path
 
-from . import campos, carga_prevista, cascatas, catalogo, chuva_observada, ena, forma, gsf, indices, intercambio, liquida, mapas, operacao, painel, pld_estimado, pmo, previsao, programa, quinzena, radar, referencias, regulatorio, series, similaridade, sobra, temperatura, vento
+from . import campos, carga_prevista, cascatas, catalogo, chuva_observada, ena, ena_diaria, forma, gsf, indices, intercambio, liquida, mapas, operacao, painel, pld_estimado, pmo, previsao, programa, quinzena, radar, referencias, regulatorio, series, similaridade, sobra, temperatura, vento
 from .atualizacao import situacao
 from .fontes import campos as fonte_campos
 from .fontes import merge
@@ -119,7 +119,7 @@ def rotas() -> dict[str, object]:
     saida: dict[str, object] = {
         "situacao": _situacao, "resumo": painel.resumo, "reservatorios": painel.reservatorios, "merito": painel.merito,
         "series": lambda: [s for s in publicas if s["id"] not in FORA],
-        "radar": radar.resumo, "ena": ena.resumo, "programa": programa.resumo, "carga-prevista": carga_prevista.resumo, "carga-liquida-prevista": liquida.prevista, "pld-estimado": pld_estimado.resumo, "sobra": sobra.resumo, "forma": forma.resumo, "pmo": pmo.resumo, "gsf": gsf.resumo,
+        "radar": radar.resumo, "ena": ena.resumo, "ena-bacias": ena_diaria.resumo, "programa": programa.resumo, "carga-prevista": carga_prevista.resumo, "carga-liquida-prevista": liquida.prevista, "pld-estimado": pld_estimado.resumo, "sobra": sobra.resumo, "forma": forma.resumo, "pmo": pmo.resumo, "gsf": gsf.resumo,
         "clima": indices.resumo, "previsao": previsao.resumo, "quinzena": quinzena.resumo, "chuva-observada": chuva_observada.resumo, "campos": campos.resumo, "temperatura": temperatura.resumo, "temperatura-meses": temperatura.meses, "referencias": referencias.referencias, **{f"mapa/{k}": f for k, f in mapas.MAPAS.items()},
         "expansao": regulatorio.expansao, "leiloes": regulatorio.leiloes, "limites": regulatorio.limites_pld,
         "decisoes-filtros": regulatorio.filtros_decisoes, "tarifas-filtros": regulatorio.filtros_tarifas,
@@ -210,6 +210,7 @@ def exportar(pasta: str, aviso=print) -> Path:
             pronta = destino / "dados" / "pronto" / f"campos_{m}" / f"{r}.npz"
             pronta.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(fonte_campos.pasta(m) / pronta.name, pronta)
+    ena_diaria.publicar(destino / "dados" / "pronto" / "ena_versoes.csv")
     aviso(f"Cópia pronta em {destino}: {len(todas) - len(fora)} arquivos de dados, {total / 1e6:.0f} MB.")
     aviso("Publique a pasta em um servidor de páginas. Aberto direto do disco, o navegador bloqueia a leitura dos dados.")
     return destino

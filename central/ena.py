@@ -162,7 +162,8 @@ def _na_temporada(s: dict[str, pd.DataFrame]) -> list[dict]:
     lider = sin["pct"].idxmax() if ponta == "maior" else sin["pct"].idxmin()
     texto = f"De 01/10 a {fim:%d/%m}, o SIN teve {pt(atual['pct'], 1)}% da MLT, a {'' if n == 1 else f'{n}ª '}{ponta} em {p['SIN']['anos']} anos hidrológicos"
     texto += f"; a {ponta} é a de {nome_do_ano(lider)}, com {pt(sin.loc[lider, 'pct'], 1)}%" if n > 1 else ""
-    texto += f". Por submercado, contando da maior: {_lista([f'{CURTO[k]} {p[k]['posicao']}ª' for k in SUBSISTEMAS])}."
+    lugares = _lista([f"{CURTO[k]} {p[k]['posicao']}ª" for k in SUBSISTEMAS])
+    texto += f". Por submercado, contando da maior: {lugares}."
     saida = [{"tema": f"Temporada {nome_do_ano(sin.index[-1])}", "texto": texto}]
     if sin.index[-1] - 1 in sin.index:
         antes = sin.loc[sin.index[-1] - 1]

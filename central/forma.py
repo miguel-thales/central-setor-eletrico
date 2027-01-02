@@ -34,7 +34,8 @@ def _abrir():
     c = con()
     c.execute(f"create view p as select data, dim, pld, strftime(data, '%Y-%m') mes, cast(data as date) dia, hour(data) hora from {_de('pld.horario')}")
     c.execute(f"create view b as select * from {_de('balanco.horario')} where data >= '{DESDE}-01-01'")
-    c.execute(f"create view piso as select * from (values {', '.join(f'({l['ano']}, {l['minimo']})' for l in limites_pld())}) f(ano, piso)")
+    pisos = ", ".join(f"({l['ano']}, {l['minimo']})" for l in limites_pld())
+    c.execute(f"create view piso as select * from (values {pisos}) f(ano, piso)")
     return c
 
 

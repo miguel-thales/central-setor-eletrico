@@ -109,7 +109,8 @@ def _fatos(r: dict) -> list[dict]:
                                                     + (f", contra {pt(q['eolica_pct'][antes], 1)}% e {pt(q['solar_pct'][antes], 1)}% um ano antes." if antes >= 0 else ".")})
     piores = [e for e in r["estados"] if e["geracao"] + e["corte"] >= 200][:3]
     if piores:
-        fatos.append({"tema": "Onde", "texto": f"De {_dia(r['janela']['de'])} a {_dia(r['janela']['ate'])}, os maiores cortes foram em {_lista([f'{_NOME[e['fonte']].lower()} de {e['uf']} ({pt(e['corte'])} MWmed, {pt(e['pct'], 1)}% do potencial)' for e in piores])}."})
+        onde = _lista([f"{_NOME[e['fonte']].lower()} de {e['uf']} ({pt(e['corte'])} MWmed, {pt(e['pct'], 1)}% do potencial)" for e in piores])
+        fatos.append({"tema": "Onde", "texto": f"De {_dia(r['janela']['de'])} a {_dia(r['janela']['ate'])}, os maiores cortes foram em {onde}."})
     h = {k: sum(r["horas"][f][k] for f in r["horas"]) for k in range(24)}
     pico = max(h, key=h.get)
     texto = f"No mesmo período a sobra chega a {pt(h[pico] / 1000, 1)} GW às {pico}h, na média dos dias, e cai a {pt(min(h.values()) / 1000, 1)} GW às {min(h, key=h.get)}h."

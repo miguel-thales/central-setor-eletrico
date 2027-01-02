@@ -156,6 +156,67 @@ def test_zcas_pede_quatro_dias_no_mesmo_lugar(dias, episodios):
     assert s.episodios(dias) == episodios
 
 
+# ---------------------------------------------------------------- o que segura a chuva
+
+@pytest.mark.parametrize("tem, fica", [
+    ("1111", "1111"), ("1110", "0000"), ("0111110", "0111110"),  # a sequência conta desde o primeiro dia
+    ("11011", "00000"), ("1111011", "1111000"),                  # um dia de falha interrompe
+])
+def test_dorsal_so_para_com_quatro_dias_seguidos_no_mesmo_ponto(tem, fica):
+    dias = np.zeros((len(tem), *s.LAT.shape), bool)
+    dias[:, 50, 80] = [x == "1" for x in tem]
+    r = s.paradas(dias)
+    assert "".join("1" if x else "0" for x in r[:, 50, 80]) == fica and r.sum() == fica.count("1")
+
+
+def crista(lat: float = -25, raio: float = 10, m: float = 80) -> np.ndarray:
+    return 5880 + monte(-48, lat, m, raio)
+
+
+def test_bloqueio_e_a_dorsal_grande_e_parada():
+    v = s.preparar(dia(z500=crista()))["desvio500"]
+    acima = v >= s._DORSAL
+    fica, passa = s.dorsal(v, acima), s.dorsal(v, acima & False)
+    assert fica["parada"] and not passa["parada"] and fica["linha"] and passa["linha"] is None  # o contorno é só do bloqueio
+    assert (fica["lon"], fica["lat"]) == pytest.approx((-48, -23.5), abs=1) and fica["m"] == passa["m"] == pytest.approx(62, abs=5)
+    x, y = np.array(fica["linha"]).T
+    assert x.min() < -54 and x.max() > -42 and y.min() < -29 and y.max() > -17 and abs(x[0] - x[-1]) < 8  # dá a volta nela
+    for outra in (crista(raio=3), crista(lat=-52, raio=8, m=400)):  # pequena demais; ao sul do Brasil
+        v = s.preparar(dia(z500=outra))["desvio500"]
+        assert (v >= s._DORSAL).any() and s.dorsal(v, v >= s._DORSAL) is None
+
+
+@pytest.mark.parametrize("alta, ate", [(LON >= -43, -43), ((LON > -60) & (LON < -50), None), ((LON >= -36) | (LON < -46), -36)])  # a do continente, que não vem do mar, não conta
+def test_alta_subtropical_entra_ate_onde_a_isobara_chega(alta, ate):
+    r = s.isobara(s.preparar(dia(msl=np.where(alta, 1020, 1010)))["msl"])
+    assert r is ate or r == pytest.approx(ate, abs=1)
+
+
+def test_lado_de_uma_linha():
+    deitada, inclinada = s._a_direita([[x, -30] for x in range(-60, -39)]), s._a_direita([[x, -20 - 0.75 * (x + 60)] for x in range(-60, -39)])
+    assert [round(float(deitada[s._celula(-50, y)]), 1) for y in (-36, -30, -25)] == [6, 0, -5]
+    assert inclinada[s._celula(-56, -34)] > 5 and inclinada[s._celula(-44, -20)] < -5
+
+
+def test_o_que_segura_a_chuva_tem_lugar():
+    calmo = {"desvio500": np.zeros(s.LAT.shape), "msl": np.full(s.LAT.shape, 1010.0), "serra": s.LON < -65}
+    linha = lambda lat: [[x, lat] for x in range(-66, -29)]
+
+    def por_cima(lon, lat, campos={}, parada=False, **tem):
+        r = s.segura(calmo | campos, {"vcan": None, "corredor": None, "frentes": [], "dorsal": None} | tem, np.full(s.LAT.shape, parada))
+        return [n for n, m in zip(s.SEGURAM, r) if m[s._celula(lon, lat)]]
+
+    assert por_cima(-45, -20) == []
+    assert [por_cima(-36, y, vcan=[-36, -12, 9]) for y in (-12, -18, -20)] == [["vcan"], ["vcan"], []]                                             # seco no centro, chuva na borda
+    assert [por_cima(-45, y, corredor=linha(-15)) for y in (-5, -19, -25, -32)] == [[], [], ["corredor"], []]                                     # só ao sul dele, e não colado
+    duas = [{"linha": linha(-25)}, {"linha": linha(-42)}]
+    assert [por_cima(-45, y, frentes=duas) for y in (-20, -27, -32, -39, -48)] == [[], [], ["frente"], [], ["frente"]]                            # com duas, o lado é o da mais próxima
+    alto = {"desvio500": np.full(s.LAT.shape, 30.0)}
+    assert por_cima(-45, -25, alto) == ["dorsal"] and por_cima(-45, -35, alto) == []                                                              # mais para o sul, a altura varia mais
+    assert por_cima(-45, -25, alto, parada=True, dorsal={"parada": False}) == ["dorsal"] and por_cima(-45, -25, alto, parada=True, dorsal={"parada": True}) == ["bloqueio", "dorsal"]
+    assert por_cima(-45, -25, {"msl": calmo["msl"] + 8}) == ["alta"] and por_cima(-68, -25, {"msl": calmo["msl"] + 8}) == []                      # nos Andes, a pressão ao nível do mar é só conta
+
+
 # ---------------------------------------------------------------- de quem é a chuva
 
 def de_quem(lon: float, lat: float, abre: float = 1e-4, **sistemas) -> str:
@@ -197,3 +258,14 @@ def test_cada_seis_horas_de_chuva_e_metade_de_quem_manda_em_cada_ponta(curta):
     da_frente = r["por_classe"][(slice(None), s.CLASSES.index("frente"), *s._celula(-45, -29.5))]
     assert da_frente.tolist() == pytest.approx([0, 5, 1, 0]) and r["por_classe"].sum(axis=1) == pytest.approx(8)
     assert [len(x["frentes"]) for _, x in r["dias"]] == [0, 0, 1, 0, 0] and r["medias"][0][1]["frentes"] == []  # o estado do dia é o das 00Z, no meio dele
+
+
+def test_rodada_com_bloqueio_e_o_ar_que_desce(curta):
+    """O movimento vertical é a média das mesmas horas da chuva, com meio peso nas pontas: se ele vale a hora, o do dia 2 é 48."""
+    seco = np.zeros((16, *s.LAT.shape))
+    r = s.analisar(lambda h: dia(z500=crista(), w500=h), seco)
+    assert r["bloqueios"] == [(0, 4)] and all(x["dorsal"]["parada"] for _, x in (*r["dias"], *r["medias"]))
+    assert [float(np.round(c["vertical"].mean(), 3)) for c, _ in (*r["dias"][1:], *r["medias"])] == [24, 48, 72, 96, 60] and "vertical" not in r["dias"][0][0]
+    assert r["por_cima"].shape == (4, len(s.SEGURAM), *s.LAT.shape) and r["por_cima"][(slice(None), s.SEGURAM.index("bloqueio"), *s._celula(-48, -25))].all()
+    r = s.analisar(lambda h: dia(z500=crista()) if h <= 48 else dia(), seco)  # três dias: só passou
+    assert r["bloqueios"] == [] and [bool(x["dorsal"]) for _, x in r["dias"]] == [True, True, True, False, False] and not r["dias"][1][1]["dorsal"]["parada"]

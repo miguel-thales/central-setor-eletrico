@@ -204,6 +204,8 @@ function isolinhas(c, passo, larg, alto) {
 
 const f1 = (v) => (Math.round(v * 10) / 10).toString();
 const reta = (p) => p.map(([x, y], i) => `${i ? 'L' : 'M'}${f1(x)} ${f1(y)}`).join('');
+/** Os pedaços de uma linha em que todo ponto serve. */
+const trechosDe = (l, serve) => l.reduce((t, p) => { if (!serve(p)) t.push([]); else t.at(-1).push(p); return t; }, [[]]).filter((t) => t.length > 1);
 /** Curva que passa por todos os pontos. */
 const curva = (p) => p.map(([x, y], i) => {
   if (!i) return `M${f1(x)} ${f1(y)}`;
@@ -253,6 +255,8 @@ function vortice(x, y, letra, cor, r = 10) {
 const jato = (p, tam = 1) => { const [x, y, dx, dy] = aCada(p, 1e9, Math.max(1, comprimento(p) - 1))[0] || [...p.at(-1), 1, 0]; return s('g', {}, s('path', { d: curva(p), fill: 'none', stroke: '#fff', 'stroke-width': 9 * tam, 'stroke-linecap': 'round', opacity: 0.75 }), s('path', { d: curva(p), fill: 'none', stroke: 'var(--sis-jato)', 'stroke-width': 5.5 * tam, 'stroke-linecap': 'round' }), s('path', { d: seta(x, y, dx, dy, 17 * tam, 0.5), fill: 'var(--sis-jato)', stroke: '#fff', 'stroke-width': 1 })); };
 const corrente = (p, tam = 1) => { const [x, y, dx, dy] = aCada(p, 1e9, Math.max(1, comprimento(p) - 1))[0] || [...p.at(-1), 0, 1]; return s('g', {}, s('path', { d: `${curva(p)}`, fill: 'none', stroke: '#fff', 'stroke-width': 7.5 * tam, opacity: 0.8 }), s('path', { d: curva(p), fill: 'none', stroke: 'var(--sis-jbn)', 'stroke-width': 4.5 * tam }), s('path', { d: seta(x, y, dx, dy, 15 * tam, 0.55), fill: 'var(--sis-jbn)', stroke: '#fff', 'stroke-width': 1 })); };
 const cavado = (p) => s('g', {}, s('path', { d: curva(p), fill: 'none', stroke: '#fff', 'stroke-width': 4.6, opacity: 0.8 }), s('path', { d: curva(p), fill: 'none', stroke: 'var(--sis-cavado)', 'stroke-width': 2.4, 'stroke-dasharray': '8 5' }));
+/** A dorsal parada: o contorno dela, em linha cheia e grossa, para não se confundir com as isolinhas. */
+const bloqueio = (d) => s('g', {}, s('path', { d, fill: 'none', stroke: '#fff', 'stroke-width': 5.5, 'stroke-linejoin': 'round', opacity: 0.8 }), s('path', { d, fill: 'none', stroke: 'var(--sis-bloqueio)', 'stroke-width': 2.8, 'stroke-linejoin': 'round' }));
 const corredor = (d, cheio = 0.2) => s('path', { d, fill: 'var(--sis-corredor)', 'fill-opacity': cheio, stroke: 'var(--sis-corredor-fio)', 'stroke-width': 1.8, 'stroke-dasharray': '6 4' });
 
 /** Os símbolos das cartas em tamanho de legenda. */
@@ -261,6 +265,9 @@ export const SIMBOLOS = {
   jato: [() => jato([[3, 8], [26, 8]], 0.8), 'Jato em altitude'], jbn: [() => corrente([[3, 8], [24, 8]], 0.8), 'Jato de baixos níveis'], cavado: [() => cavado([[1, 8], [33, 8]]), 'Cavado em 500 hPa'],
   corredor: [() => corredor('M8 2H26A6 6 0 0 1 26 14H8A6 6 0 0 1 8 2Z', 0.3), 'Corredor de umidade'], bolivia: [() => vortice(17, 8, 'A', 'var(--sis-bolivia-fio)', 7), 'Alta da Bolívia'], vcan: [() => vortice(17, 8, 'B', 'var(--sis-vcan)', 7), 'Vórtice ciclônico de altos níveis (VCAN)'],
   ciclone: [() => s('text', { x: 17, y: 13.5, 'text-anchor': 'middle', style: { 'font-size': '15px', 'font-weight': 700, fill: 'var(--sis-ciclone-texto)' } }, 'B'), 'Ciclone'],
+  bloqueio: [() => bloqueio('M9 2H25A6 6 0 0 1 25 14H9A6 6 0 0 1 9 2Z'), 'Bloqueio: dorsal parada em 500 hPa'],
+  desce: [() => s('path', { d: `M17 1V9${seta(17, 11, 0, 1, 10, 0.55)}`, fill: 'var(--seco3)', stroke: 'var(--seco3)', 'stroke-width': 2.4 }), 'Ar que desce'],
+  subtropical: [() => s('g', {}, s('path', { d: 'M33 1C22 2 22 14 33 15', fill: 'none', stroke: 'var(--sis-subtropical)', 'stroke-width': 2 }), s('text', { x: 12, y: 13.5, 'text-anchor': 'middle', style: { 'font-size': '15px', 'font-weight': 700, fill: 'var(--sis-subtropical)' } }, 'A')), 'Alta subtropical'],
   isolinha: [() => s('path', { d: 'M1 11C10 2 22 14 33 5', fill: 'none', stroke: 'var(--tinta2)', 'stroke-width': 1.2 }), 'Isolinhas'], corrente: [() => s('path', { d: `M1 11C10 2 22 14 33 5${seta(18, 8, 1, 0.1, 7)}`, fill: 'var(--tinta2)', 'fill-opacity': 0, stroke: 'var(--tinta2)', 'stroke-width': 1.1 }), 'Linhas de corrente'],
 };
 export const simbolo = (id, nome) => s('svg', { viewBox: '0 0 34 16', width: 34, height: 16, 'aria-hidden': 'true', style: { overflow: 'visible', flex: 'none' } }, SIMBOLOS[id][0]());
@@ -270,7 +277,7 @@ export const simbolo = (id, nome) => s('svg', { viewBox: '0 0 34 16', width: 34,
 let vezes = 0;
 /**
  * op: { titulo, base: { america, contornos }, campos: o que se pinta, paleta: [[r, g, b]], pintor: porFaixa ou porDono, soTerra: pinta só o continente, chao: a pressão no chão, para deixar em cinza onde ele passa do nível,
- *   isolinhas: { campo, passo, rotulo(v), fio }, correntes: { u, v, vao, minimo, leve: mais apagadas, quando não são o assunto }, estados, bacias: false para não traçar, numeros: { bacia: texto }, sistemas, mostrar: quais deles, alcance,
+ *   isolinhas: { campo, passo, rotulo(v), fio, fora(lat, lon): onde não traçar }, correntes: { u, v, vao, minimo, leve: mais apagadas, quando não são o assunto }, estados, bacias: false para não traçar, numeros: { bacia: texto }, sistemas, mostrar: quais deles, alcance,
  *   partes: [{ nome, cor, valor }] em % e tituloPartes: a barra embaixo da carta, ler(lat, lon): linhas da dica }
  */
 export function carta(op) {
@@ -299,7 +306,8 @@ export function carta(op) {
       for (const l of linhas) for (let i = Math.max(1, (l.length >> 1) % 46); i < l.length - 1; i += 46) { const dx = l[i + 1][0] - l[i - 1][0], dy = l[i + 1][1] - l[i - 1][1], n = Math.hypot(dx, dy) || 1; pontas += seta(l[i][0], l[i][1], dx / n, dy / n, 6.5, 0.42); }
       g.append(s('path', { d: linhas.map((l) => reta(l.filter((_, i) => i % 2 === 0 || i === l.length - 1))).join(''), fill: 'none', stroke: 'var(--tinta)', 'stroke-width': leve ? 0.6 : 0.8, opacity: leve ? 0.26 : 0.42 }), s('path', { d: pontas, fill: 'var(--tinta)', opacity: leve ? 0.36 : 0.5 }));
     }
-    const niveis = op.isolinhas ? isolinhas(op.isolinhas.campo, op.isolinhas.passo, larg, alto).filter(([, l]) => comprimento(l) > 40) : [];
+    const inteiras = op.isolinhas ? isolinhas(op.isolinhas.campo, op.isolinhas.passo, larg, alto) : [], { fora } = op.isolinhas || {};
+    const niveis = (fora ? inteiras.flatMap(([v, l]) => trechosDe(l, ([x, y]) => !fora(JANELA.norte - y / k, JANELA.oeste + x / k)).map((t) => [v, t])) : inteiras).filter(([, l]) => comprimento(l) > 40);
     if (niveis.length) g.append(s('path', { d: niveis.map(([, l]) => reta(l)).join(''), fill: 'none', stroke: 'var(--tinta)', 'stroke-width': op.isolinhas.fio || 1.2, opacity: 0.72 }));
 
     // Os nomes se afastam uns dos outros e dos símbolos: cada um tenta alguns lugares em volta dos seus pontos e fica no primeiro vago. Sem vaga, fica onde cobre menos:
@@ -321,6 +329,7 @@ export function carta(op) {
     const ocupar = (x, y, r, peso) => caixas.push({ x: x - r, y: y - r, w: 2 * r, a: 2 * r, peso }), ver = (n) => mostrar.has(n), kmh = (v) => num(3.6 * v), trechos = (p) => [0.5, 0.25, 0.75, 0.12, 0.88].map((f) => aCada(p, 1e9, comprimento(p) * f)[0] || [...p[p.length >> 1], 1, 0]), meio = (p) => trechos(p)[0];
     const adiar = [];
     if (q && ver('corredor') && q.corredor) { const p = naTela(q.corredor); g.append(corredor(faixa(p, op.alcance.corredor * k), op.semCheio ? 0 : 0.2)); adiar.push([1, () => escrever(trechos(p), op.zcas ? ['Corredor de umidade', 'padrão de ZCAS'] : ['Corredor de umidade'], { perto: 2, lugares: [[0, 0], [0, 16], [0, -16]], cor: 'var(--sis-corredor-texto)' })]); }
+    if (q && ver('bloqueio') && q.dorsal?.parada) { const p = naTela(q.dorsal.linha); g.append(bloqueio(`${reta(p)}Z`)); aCada([...p, p[0]], 16).forEach(([a, b]) => ocupar(a, b, 4)); adiar.push([1, () => escrever([[px(q.dorsal.lon), py(q.dorsal.lat)]], ['Bloqueio'], { perto: 2, lugares: [[0, 0], [0, 16], [0, -16], [0, 32], [0, -32], [40, 0], [-40, 0]], cor: 'var(--sis-bloqueio)' })]); }
     if (q && ver('cavados')) for (const l of q.cavados) g.append(cavado(naTela(l)));
     if (q && ver('jatos')) for (const j of q.jatos) { const p = naTela(j.linha); if (p.at(-1)[0] > larg - 6) p.pop(); /* a ponta da seta fica dentro do mapa */ g.append(jato(p)); aCada(p, 12).forEach(([a, b]) => ocupar(a, b, 4)); adiar.push([3, () => escrever(trechos(p), [`Jato ${j.nome} ${kmh(j.max)} km/h`], { perto: 7, cor: 'var(--sis-jato-texto)' })]); }
     if (q && ver('jbn') && q.jbn) { const p = naTela(q.jbn.linha), [x, y] = meio(p); g.append(corrente(p)); p.forEach(([a, b], i) => { if (i % 3 === 0) ocupar(a, b, 4); }); adiar.push([4, () => escrever([[x, y]], ['Jato de baixos níveis', `${kmh(q.jbn.max)} km/h`], { perto: 7, lugares: [[-64, 0], [64, 0], [-64, 18], [64, 18], [-64, -18], [64, -18]], cor: 'var(--sis-jbn)' })]); }

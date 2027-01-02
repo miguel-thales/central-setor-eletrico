@@ -14,7 +14,7 @@ from tempo_falso import LAT, dia, frente
 
 HOJE = date(2027, 1, 16)
 ONTEM, AMANHA = HOJE - timedelta(days=1), HOJE + timedelta(days=1)
-BACIAS, CLASSES = list(grades.BACIAS), sinotica.CLASSES
+BACIAS, CLASSES, SEGURAM = list(grades.BACIAS), sinotica.CLASSES, sinotica.SEGURAM
 
 
 # ---------------------------------------------------------------- a coleta
@@ -25,7 +25,7 @@ _LAT, _LON = np.meshgrid(LARGA[0] + LARGA[1] * np.arange(LARGA[2]), LARGA[3] - 3
 
 def tempo(hora: int) -> dict:
     """Campos que mudam de um lugar para o outro e com a hora."""
-    return {"u250": _LON / 2 + hora / 10, "t850": 18 + _LAT / 10, "msl": 1013 + _LAT / 5}
+    return {"u250": _LON / 2 + hora / 10, "t850": 18 + _LAT / 10, "msl": 1013 + _LAT / 5, "w500": _LAT / 4}
 
 
 @pytest.fixture
@@ -56,10 +56,20 @@ def test_robo_colhe_a_rodada(nuvem, modelo):
     for k, hora in enumerate(PASSOS):                                                              # do sul para o norte, em °C e hPa, cada hora na sua posição
         assert np.abs(c["u250"][k] - ((lon - 360) / 2 + hora / 10)).max() < 0.06
     assert np.abs(c["t850"] - (18 + lat[:, None] / 10)).max() < 0.03 and np.abs(c["msl"] - (1013 + lat[:, None] / 5)).max() < 0.03
+    assert np.abs(c["w500"] - lat[:, None] / 4).max() < 0.06                                       # de Pa por segundo para hPa por hora, com o mesmo sinal: positivo, o ar desce
     assert np.abs(c["sp"] - 1000).max() < 0.3 and np.abs(c["z500"] - 5880).max() < 0.6
     assert mm.shape == (8, *sinotica.LAT.shape) and np.abs(mm - np.arange(3, 11)[:, None, None]).max() < 0.03  # das 12 às 18 h, 3 mm; das 54 às 60, 10
     antes = len(nuvem.pedidos)
     assert fonte.atualizar(modelo).iguais == 1 and len(nuvem.pedidos) == antes
+
+
+def test_rodada_guardada_antes_de_um_campo_novo_se_baixa_de_novo(nuvem):
+    publicar(nuvem, "gfs", HOJE)
+    fonte.atualizar("gfs")
+    with np.load(fonte.pasta("gfs") / f"{HOJE}.npz") as z:
+        velho = {"campos": z["campos"][:-1], "chuva": z["chuva"]}
+    salvar(fonte.pasta("gfs"), HOJE, **velho)
+    assert not fonte.completa("gfs", HOJE) and fonte.atualizar("gfs").novos == [f"campos_gfs/{HOJE}.npz"] and fonte.completa("gfs", HOJE)
 
 
 @pytest.mark.parametrize("modelo", ["gfs", "ecmwf"])
@@ -141,14 +151,14 @@ def ler(t: dict, grade: tuple) -> np.ndarray:
 
 
 def test_conta_de_uma_rodada_ate_a_tela(curta):
-    """2 mm a cada 6 horas em todo lugar e uma frente parada sobre o Paraná: as bacias somam o que choveu, e é da frente a parte que ela alcança."""
-    guardar("gfs", HOJE, lambda h: frente(lat=-25), lambda k: 2.0)
+    """2 mm a cada 6 horas em todo lugar e uma frente parada sobre o Paraná: as bacias somam o que choveu, e é da frente a parte que ela alcança. O ar desce ao sul de 10°S e sobe ao norte."""
+    guardar("gfs", HOJE, lambda h: frente(lat=-25) | {"w500": np.where(LAT < -10, 1.5, -20)}, lambda k: 2.0)
     guardar("ecmwf", HOJE, mm=lambda k: k / 4)
     anotar({f"campos_gfs/{HOJE}.npz": {"baixado": "2027-01-16T05:40:00"}})
     assert campos.derivar() == {}
     r = campos.resumo()
     assert list(r["modelos"]) == ["gfs", "ecmwf"] and r["modelos"]["gfs"]["ref"] == {"nome": "GFS", "rodada": "2027-01-16T00:00Z", "lido": "2027-01-16T05:40:00"}
-    assert [f["tema"] for f in r["fatos"]] == ["Corredor de umidade", "Frentes", "O que traz a chuva", "GFS e ECMWF"] and len(json.dumps(r, allow_nan=False)) > 1000
+    assert [f["tema"] for f in r["fatos"]] == ["Corredor de umidade", "Frentes", "O que traz a chuva", "O que segura a chuva", "GFS e ECMWF"] and len(json.dumps(r, allow_nan=False)) > 1000
 
     g = r["modelos"]["gfs"]
     bacias = np.array(g["bacias"])  # [quadro, classe, bacia], a partir do dia 1
@@ -159,6 +169,10 @@ def test_conta_de_uma_rodada_ate_a_tela(curta):
     assert partes.sum(axis=1) == pytest.approx(100, abs=0.3) and (partes[:, CLASSES.index("frente")] > 5).all() and g["numeros"] == [[8.0] * 13] * 4 + [[16.0] * 13] * 2
     assert len(g["calendario"]) == 5 and all(d["frente"][1] == "fria" and abs(d["frente"][0] - 24.5) <= 1 for d in g["calendario"])
     assert len(g["sistemas"]) == 5 + 2 and len(g["sistemas"][1]["frentes"]) == 1 and g["sistemas"][5]["frentes"] == []  # na média de dias não se traça frente
+    onde = lambda bacia: [d[BACIAS.index(bacia)] for d in g["seco"]]
+    assert onde("JACUI") == [str(SEGURAM.index("frente"))] * 4 and onde("PARANAPANEMA") == [""] * 4 and onde("XINGU") == [None] * 4  # no ar frio atrás da frente; perto demais dela; onde o ar sobe
+    assert np.array(g["vertical"]).shape == (6, 13) and [d[BACIAS.index("JACUI")] for d in g["vertical"]] == [1.5] * 6 and g["bloqueios"] == []
+    assert {x for d in r["modelos"]["ecmwf"]["seco"] for x in d} == {None}  # parado não é descendo
     assert np.array(r["modelos"]["ecmwf"]["bacias"]).sum(axis=1)[:, 0] == pytest.approx([1.5, 5.5, 9.5, 13.5, 7, 23], abs=0.05)  # e cada dia leva as suas quatro janelas
 
     alturas = campos.mapa("500")
@@ -166,6 +180,10 @@ def test_conta_de_uma_rodada_ate_a_tela(curta):
     vento = campos.mapa("850")["modelos"]["gfs"]
     bruto = frente(lat=-25)["u850"][(LAT[:, 0] >= -56) & (LAT[:, 0] <= 12)][:, 6:85]  # a mesma janela, antes de suavizar
     assert np.abs(ler(vento["u850"], campos.GRADE_CAMPOS)[1] - bruto).max() < 3.5
+    sobe = campos.mapa("vertical")
+    raiz = ler(sobe["modelos"]["gfs"]["vertical"], sobe["grade"])  # a partir do dia 1, em raiz quadrada com sinal: o que passa de 15 hPa/h conta como 15
+    assert raiz.shape == (6, 69, 79) and raiz[:, 0] * np.abs(raiz[:, 0]) == pytest.approx(1.5, abs=0.3) and raiz[:, -1] * np.abs(raiz[:, -1]) == pytest.approx(-15, abs=0.8)
+    assert sobe["chao"]["grade"] == campos.GRADE_CHUVA and ler(sobe["chao"], campos.GRADE_CHUVA) == pytest.approx(1000, abs=2)
     chuva_ = campos.mapa("chuva")
     assert chuva_["grade"] == campos.GRADE_CHUVA == (-56, 0.5, 137, -98, 0.5, 157)
     assert ler(chuva_["modelos"]["gfs"]["mm"], chuva_["grade"]) ** 2 == pytest.approx(np.repeat([8, 16], [4, 2])[:, None, None] * np.ones((137, 157)), abs=0.5)
@@ -178,7 +196,7 @@ def test_so_um_modelo_tambem_serve(curta):
     guardar("ecmwf", ONTEM)
     campos.derivar()
     r = campos.resumo()
-    assert list(r["modelos"]) == ["ecmwf"] and [f["tema"] for f in r["fatos"]] == ["Corredor de umidade", "Frentes", "O que traz a chuva"]
+    assert list(r["modelos"]) == ["ecmwf"] and [f["tema"] for f in r["fatos"]] == ["Corredor de umidade", "Frentes", "O que traz a chuva", "O que segura a chuva"]
     assert all(list(campos.mapa(g)["modelos"]) == ["ecmwf"] for g in (*campos.GRUPOS, "chuva"))
 
 
@@ -218,9 +236,11 @@ def test_calendario_diz_so_o_que_toca_o_brasil():
     c = {"vento250": np.full(sinotica.LAT.shape, 50.0)}
     tem = {"frentes": [{"tipo": "fria", "linha": [[-70, -20], [-50, -25.4], [-45, -28]]}, {"tipo": "parada", "linha": [[-40, -40]]}],  # o primeiro ponto está a oeste demais, e a segunda, ao sul
            "baixas": [{"nome": "ciclone", "lon": -45, "lat": -35, "hpa": 998}, {"nome": "ciclone", "lon": -20, "lat": -35, "hpa": 990}, {"nome": "termica", "lon": -62, "lat": -27, "hpa": 985}],
-           "corredor": [[-60, -13], [-30, -25]], "bolivia": [-65.5, -17, 9], "vcan": [-36, -10, 8], "jbn": {"max": 15}, "jatos": [{"linha": [[-60, -33], [-40, -45]]}]}
-    assert campos._no_calendario(c, tem, True) == {"frente": [25, "fria"], "ciclone": 998, "corredor": [19, True], "bolivia": 66, "vcan": 36, "jato": 180, "jbn": 54}
-    nada = {"frentes": [], "baixas": [], "corredor": None, "bolivia": None, "vcan": None, "jbn": None, "jatos": [{"linha": [[-60, -45], [-40, -48]]}]}
+           "corredor": [[-60, -13], [-30, -25]], "bolivia": [-65.5, -17, 9], "vcan": [-36, -10, 8], "jbn": {"max": 15}, "jatos": [{"linha": [[-60, -33], [-40, -45]]}],
+           "dorsal": {"lon": -50, "lat": -24.6, "parada": True}, "isobara": -43.5}
+    assert campos._no_calendario(c, tem, True) == {"frente": [25, "fria"], "ciclone": 998, "corredor": [19, True], "bolivia": 66, "vcan": 36, "jato": 180, "jbn": 54,
+                                                "bloqueio": [25, True], "subtropical": 44}
+    nada = {"frentes": [], "baixas": [], "corredor": None, "bolivia": None, "vcan": None, "jbn": None, "jatos": [{"linha": [[-60, -45], [-40, -48]]}], "dorsal": None, "isobara": -38}  # a alta ainda no mar
     assert set(campos._no_calendario(c, nada, False).values()) == {None}
 
 
@@ -248,9 +268,9 @@ def test_contorno_da_america_cobre_a_janela_dos_mapas():
 
 # ---------------------------------------------------------------- as frases
 
-def modelo(rodada: date = HOJE, zcas=(), corredor=(), frentes=None, partes=None, numeros=None, bacias=None) -> dict:
+def modelo(rodada: date = HOJE, zcas=(), corredor=(), frentes=None, partes=None, numeros=None, bacias=None, bloqueios=(), seco=None) -> dict:
     """Um modelo como resumo() passa às frases. corredor: os dias em que ele aparece; frentes: {dia: latitude sul}."""
-    return {"rodada": rodada.isoformat(), "dia": lambda d: f"{rodada + timedelta(days=d):%d/%m}", "zcas": zcas, "partes": partes, "numeros": numeros, "bacias": bacias,
+    return {"rodada": rodada.isoformat(), "dia": lambda d: f"{rodada + timedelta(days=d):%d/%m}", "zcas": zcas, "partes": partes, "numeros": numeros, "bacias": bacias, "bloqueios": bloqueios, "seco": seco,
             "calendario": [{"corredor": [20, False] if d in corredor else None, "frente": [frentes[d], "fria"] if d in (frentes or {}) else None} for d in range(15)]}
 
 
@@ -288,6 +308,31 @@ def test_frase_da_origem_pesa_cada_dia_pela_chuva_dele():
                                                                       "a Alta da Bolívia, 0% e 25%. Convecção local e outros, 30% e 35%.")
     frente_ = modelo(partes=[parte(frente=60, ciclone=10, outros=30)] * 14, numeros=[chove] * 14)
     assert campos._fato_origem({"GFS": frente_})["texto"] == "Na área das 13 bacias, as frentes trazem 60% da chuva de 14 dias no GFS; os ciclones, 10%. Convecção local e outros, 30%."
+
+
+def seca(**dias) -> list:
+    """[dia][bacia] do que está por cima onde o ar desce: bacia=(quantos dias, o que), e "" se não há nada claro."""
+    v = [[None] * 13 for _ in range(14)]
+    for b, (n, *quem) in dias.items():
+        for d in range(n):
+            v[d][BACIAS.index(b)] = "".join(str(SEGURAM.index(q)) for q in quem)
+    return v
+
+
+@pytest.mark.parametrize("quem, texto", [
+    ({"GFS": modelo(seco=seca(JACUI=(9, "corredor"), IGUACU=(7, "corredor", "alta"), URUGUAI=(6, "frente"), TIETE=(4,))), "ECMWF": modelo(seco=seca(JACUI=(8, "corredor"), IGUACU=(7, "corredor"), URUGUAI=(8,), TIETE=(4,)))},
+     "Nenhum dos dois modelos traz bloqueio. O ar desce por mais tempo em Jacuí (9 no GFS e 8 no ECMWF, em 14 dias), Iguaçu (7 e 7) e Uruguai (6 e 8). Na maior parte desses dias, elas estão ao sul do corredor de umidade."),
+    ({"GFS": modelo(bloqueios=[(3, 9)], seco=seca(GRANDE=(9, "bloqueio"))), "ECMWF": modelo(bloqueios=[(1, 4), (9, 14)], seco=seca(GRANDE=(6, "bloqueio", "alta")))},
+     "Há bloqueio de 19/01 a 25/01 no GFS e de 17/01 a 20/01 e de 25/01 até o fim da rodada no ECMWF. O ar desce por mais tempo em Grande (9 no GFS e 6 no ECMWF, em 14 dias). Na maior parte desses dias, ela está debaixo do bloqueio."),
+    ({"GFS": modelo(seco=seca(XINGU=(9,), MADEIRA=(5, "dorsal"))), "ECMWF": modelo(seco=seca(XINGU=(3,), MADEIRA=(4, "dorsal")))},  # nove dias nos dois não dão cinco em cada
+     "Nenhum dos dois modelos traz bloqueio. O ar desce por mais tempo em Xingu (9 no GFS e 3 no ECMWF, em 14 dias). Na maior parte desses dias, não há um sistema claro por cima."),
+    ({"GFS": modelo(seco=seca(TIETE=(6, "frente"), GRANDE=(6, "vcan"), PARANAIBA=(6,)))},  # cada uma com o seu motivo: a frase não escolhe nenhum
+     "O modelo não traz bloqueio. O ar desce por mais tempo em Paranaíba (6 no GFS, em 14 dias), Grande (6) e Tietê (6)."),
+    ({"GFS": modelo(seco=seca(TIETE=(4,))), "ECMWF": modelo(seco=seca())}, "Nenhum dos dois modelos traz bloqueio. Em nenhuma bacia o ar desce em 5 dias ou mais, na média dos dois modelos."),
+    ({"ECMWF": modelo(seco=seca())}, "O modelo não traz bloqueio. Em nenhuma bacia o ar desce em 5 dias ou mais."),
+])
+def test_frase_do_que_segura_a_chuva(quem, texto):
+    assert campos._fato_seca(quem)["texto"] == texto
 
 
 def por_bacia(**mm) -> list:

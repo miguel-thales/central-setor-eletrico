@@ -16,7 +16,7 @@
   --chuva0: #efefef; --chuva1: #d3e6fc; --chuva2: #9cc6f6; --chuva3: #4f95e8; --chuva4: #1b5fb5; --chuva5: #0b2f63; --chuva0-t: #191919; --chuva1-t: #191919; --chuva2-t: #191919; --chuva3-t: #0b0b0b; --chuva4-t: #ffffff; --chuva5-t: #ffffff;
   --caiu1: #d3e6fc; --caiu2: #b6d5f9; --caiu3: #93c0f4; --caiu4: #63a1ec; --caiu5: #3276ca; --caiu6: #16509c; --caiu7: #0b2f63; /* sete tons para os mapas do que já choveu, com mais contraste onde choveu muito */
   /* Campos meteorológicos. As seis cores dos sistemas se distinguem duas a duas, também para quem não vê o vermelho ou o verde; as de texto e de traço são as mesmas, mais escuras. */
-  --sis-frente: #1a4cc3; --sis-ciclone: #b466c7; --sis-corredor: #34cbe2; --sis-vcan: #902833; --sis-bolivia: #e69e35; --sis-jato: #408a42; --sis-outros: #d9d0c0; --sis-outros-claro: #ece7df; --sis-outros-escuro: #b7b0ab;
+  --sis-frente: #1a4cc3; --sis-ciclone: #b466c7; --sis-corredor: #34cbe2; --sis-vcan: #902833; --sis-bolivia: #e69e35; --sis-jato: #408a42; --sis-outros: #d9d0c0; --sis-bloqueio: #4f2c05; --sis-subtropical: #875210; --sis-outros-claro: #ece7df; --sis-outros-escuro: #b7b0ab;
   --sis-ciclone-texto: #83389a; --sis-corredor-fio: #0e7c90; --sis-corredor-texto: #0a5f6f; --sis-bolivia-fio: #9a5b00; --sis-jato-texto: #286a2c; --sis-jbn: #172130; --sis-cavado: #172130;
   --ur1: #f1f5f6; --ur2: #cde2e3; --ur3: #a9ced2; --ur4: #85b9bf; --ur5: #61a2aa; --vento1: #ece7f8; --vento2: #d5caf1; --vento3: #b3a1e4; --vento4: #8a70d2; --vento5: #5f45b3; --chao: #d3d0ca;
   --menu: 232px; --menu-fundo: #1857a8; --menu-linha: rgb(255 255 255 / .2); --menu-tinta2: #c9dcf6; /* o azul da água da logo; todo texto sobre ele passa de 4,5:1 */

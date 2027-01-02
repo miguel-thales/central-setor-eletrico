@@ -1,6 +1,8 @@
 """Os sistemas do tempo na América do Sul, achados por regra nos campos de um modelo: jatos, Alta da Bolívia, VCAN, cavados, frentes, ciclones,
 jato de baixos níveis e corredor de umidade. E de qual deles vem a chuva em cada ponto.
 
+Também o que segura a chuva: onde o ar desce, e o que está por cima dele, do bloqueio à alta subtropical.
+
 Os campos chegam em células de 1° (BRUTA), são suavizados para a escala desses sistemas e passam para 0,5° (GRADE), onde se fazem as contas.
 Tudo é [latitude, longitude], do sul para o norte e do oeste para o leste, com vento em m/s e longitude negativa. Só usa numpy.
 
@@ -15,19 +17,24 @@ import numpy as np
 BRUTA = (-60.0, 1.0, 77, 256.0, 1.0, 93)      # lat0, dlat, nlat, lon0, dlon, nlon, como em grades.py: a folga em volta serve às derivadas
 GRADE = (-58.0, 0.5, 145, 258.0, 0.5, 173)
 JANELA = (-56, 12, -98, -20)                  # sul, norte, oeste, leste: o que a página mostra
-NOMES = ("u250", "v250", "z500", "u850", "v850", "t850", "rh850", "msl", "sp")  # m/s, m, °C, % e hPa
+NOMES = ("u250", "v250", "z500", "u850", "v850", "t850", "rh850", "msl", "sp", "w500")  # m/s, m, °C, %, hPa e, no fim, hPa por hora: positivo, o ar desce
 DIAS = 14                                     # dias de chuva, das 12Z às 12Z, que cabem inteiros na rodada
 PASSOS = (0, *range(12, 24 * DIAS + 13, 6))   # as horas da rodada em que se olha o estado do tempo: o começo, e as bordas de cada 6 horas de chuva
 PERIODOS = ((1, 5), (6, 10), (11, 14))        # primeiro e último dia de cada média
 # De onde a chuva pode vir, na ordem em que se pergunta: vale o primeiro que alcança o ponto. E até quantos graus cada um alcança.
 CLASSES = ("frente", "ciclone", "corredor", "vcan", "bolivia", "jato", "outros")
 ALCANCE = {"frente": 4, "ciclone": 9, "corredor": 4, "vcan": 10, "bolivia": 12, "jato": 6}
+# O que costuma estar por cima onde o ar desce, na mesma ideia: vale o primeiro. E de quantos a quantos graus cada um conta: do centro do VCAN,
+# do eixo do corredor para o sul e da linha da frente para o lado frio. Os outros três contam onde estão.
+SEGURAM = ("vcan", "corredor", "frente", "bloqueio", "dorsal", "alta")
+SECO = {"vcan": (0, 7), "corredor": (6, 16), "frente": (4, 16)}
 
 P = GRADE[1]
 LATS, LONS = GRADE[0] + P * np.arange(GRADE[2]), GRADE[3] - 360 + P * np.arange(GRADE[5])
 LON, LAT = np.meshgrid(LONS, LATS)
 _COS = np.cos(np.radians(LAT))
 _DY, _DX = 111.2e3 * P, 111.2e3 * P * _COS
+_KM2 = _DY * _DX / 1e9  # mil km² em cada célula
 
 LIMITES = {
     "giro": 4.0,            # m/s: o que o vento de 250 hPa gira em volta do centro de um vórtice, no lado mais fraco, somado a 3°, 5° e 7° dele
@@ -47,6 +54,12 @@ LIMITES = {
     "zcas_dias": 4,         # dias de corredor no mesmo lugar, com até um de falha no meio, para falar em ZCAS
     "zcas_graus": 6,        # quanto ele pode mudar de latitude, a 45°O, de um dia para o outro
     "jbn": 12.0,            # m/s de norte a 850 hPa
+    "desce": 0.5,           # hPa por hora a 500 hPa, na média do dia: daí para cima o ar desce
+    "dorsal": 10.0,         # m: desvio da altura de 500 hPa em uma dorsal a 15°S ou mais ao norte
+    "dorsal_grau": 1.088,   # por quanto ele se multiplica a cada grau para o sul, porque a altura varia mais: 23 m a 25°S, 54 m a 35°S
+    "bloqueio_dias": 4,     # dias seguidos de dorsal no mesmo ponto, como em Rodrigues e Woollings (2017)
+    "bloqueio_area": 700.0, # mil km² de dorsal entre 15 e 35°S e 60 e 35°O
+    "isobara": 1016.0,      # hPa: a borda da alta subtropical, na média de 15 a 25°S
 }
 
 
@@ -355,6 +368,72 @@ def corredor(mm: np.ndarray, umidade: np.ndarray) -> list[list[float]] | None:
     return None
 
 
+# ---------------------------------------------------------------- o que segura a chuva
+
+_DORSAL = LIMITES["dorsal"] * LIMITES["dorsal_grau"] ** (np.maximum(-LAT, 15) - 15)
+_SUDESTE = _na_caixa(-35, -15, -60, -35)  # do Rio Grande do Sul à Bahia, e o mar em frente
+
+
+def paradas(m: np.ndarray) -> np.ndarray:
+    """[dia, GRADE] de sim e não: onde a dorsal fica no mesmo ponto por LIMITES["bloqueio_dias"] dias seguidos ou mais. A sequência conta inteira, desde o primeiro dia."""
+    n = m.astype(int)
+    for d in range(1, len(n)):
+        n[d] *= n[d - 1] + 1
+    for d in range(len(n) - 2, -1, -1):
+        n[d] = np.where(m[d] & m[d + 1], n[d + 1], n[d])
+    return n >= LIMITES["bloqueio_dias"]
+
+
+def dorsal(desvio: np.ndarray, parada: np.ndarray) -> dict | None:
+    """A dorsal de 500 hPa de um dia sobre o Brasil, se é grande o bastante: o centro, quanto passa da média da latitude e, se está parada, o contorno dela. Parada, é um bloqueio."""
+    for m, fica in ((parada, True), (desvio >= _DORSAL, False)):
+        aqui = m & _SUDESTE
+        if (_KM2 * aqui).sum() >= LIMITES["bloqueio_area"]:
+            peso = desvio * aqui
+            linha = _volta(*max(manchas(m), key=lambda q: aqui[q].sum())) if fica else None
+            return {"lon": round(float((peso * LON).sum() / peso.sum()), 1), "lat": round(float((peso * LAT).sum() / peso.sum()), 1), "m": round(float((desvio * aqui).max())), "parada": fica, "linha": linha}
+    return None
+
+
+def _volta(i: np.ndarray, j: np.ndarray) -> list[list[float]]:
+    """O contorno de uma mancha: pela borda leste do sul para o norte e, pela oeste, de volta."""
+    linhas = np.unique(i)
+    leste, oeste = (_alisar(np.array([LONS[lado(j[i == k])] for k in linhas]), 5) for lado in (np.max, np.min))
+    return _linha(leste, LATS[linhas], 2) + _linha(oeste[::-1], LATS[linhas][::-1], 2)
+
+
+def isobara(pressao: np.ndarray) -> float | None:
+    """Até que longitude a alta subtropical do Atlântico entra: onde a pressão média de 15 a 25°S, vinda do mar, deixa de passar de LIMITES["isobara"]. None se nem perto de 30°O ela passa."""
+    j = np.flatnonzero((LONS >= -65) & (LONS <= -20))
+    acima = pressao[(LATS >= -25) & (LATS <= -15)].mean(axis=0)[j] >= LIMITES["isobara"]
+    trechos = [t for t in _seguidos(acima) if LONS[j[t[-1]]] >= -32]
+    return float(LONS[j[trechos[-1][0]]]) if trechos else None
+
+
+def _a_direita(linha: list) -> np.ndarray:
+    """Distância de cada célula a uma linha, em graus: positiva à direita de quem anda nela, que é o lado frio de uma frente e o lado sul do corredor, e negativa à esquerda."""
+    x, y = np.array(linha).T
+    d = np.array([_ate(a, b) for a, b in linha])
+    k = d.argmin(axis=0)
+    return np.where((LON - x[k]) * np.gradient(y)[k] > (LAT - y[k]) * np.gradient(x)[k], 1, -1) * d.min(axis=0)
+
+
+def segura(c: dict, s: dict, parada: np.ndarray) -> np.ndarray:
+    """[SEGURAM, GRADE] de sim e não: o que está por cima de cada célula em um dia. Se ali o ar desce mesmo, quem diz é o movimento vertical."""
+    m, conta = {q: np.zeros(LAT.shape, bool) for q in SEGURAM}, lambda q, d: (d >= SECO[q][0]) & (d < SECO[q][1])
+    if s["vcan"]:
+        m["vcan"] = conta("vcan", _ate(*s["vcan"][:2]))
+    if s["corredor"]:
+        m["corredor"] = conta("corredor", _a_direita(s["corredor"]))
+    if s["frentes"]:  # com mais de uma, vale o lado da mais próxima
+        d = np.array([_a_direita(f["linha"]) for f in s["frentes"]])
+        m["frente"] = conta("frente", np.take_along_axis(d, np.abs(d).argmin(axis=0)[None], axis=0)[0])
+    if s["dorsal"] and s["dorsal"]["parada"]:
+        m["bloqueio"] = parada
+    m["dorsal"], m["alta"] = c["desvio500"] >= _DORSAL, (c["msl"] >= LIMITES["isobara"]) & ~c["serra"]
+    return np.array([m[q] for q in SEGURAM])
+
+
 # ---------------------------------------------------------------- tudo junto
 
 def sistemas(c: dict) -> dict:
@@ -369,7 +448,7 @@ def sistemas(c: dict) -> dict:
         "divergencia": sobe[0][:2] if sobe else None,
         "altas500": [[x, y, round(v)] for x, y, v in altas500], "baixas500": [[x, y, round(v)] for x, y, v in baixas500], "cavados": cavados(c, baixas500),
         "altas": [[x, y, round(v)] for x, y, v in extremos(c["msl"], LIMITES["alta"], 14, _na_caixa(-54, -8, JANELA[2] + 2, JANELA[3] - 2) & ~c["serra"])],
-        "baixas": baixas(c), "frentes": frentes(c), "jbn": jato_de_baixos_niveis(c),
+        "baixas": baixas(c), "frentes": frentes(c), "jbn": jato_de_baixos_niveis(c), "isobara": isobara(c["msl"]),
     }
 
 
@@ -424,12 +503,12 @@ def analisar(campo, mm: np.ndarray) -> dict:
     """A rodada inteira. `campo(hora)`: os NOMES de um dos PASSOS, em BRUTA. `mm`: [4 * DIAS, GRADE], a chuva de cada 6 horas, a partir das 12 h da rodada.
 
     O dia n vai das 12Z da véspera às 12Z dele, e o estado que o representa é o das 00Z, no meio. O dia 0 é só o estado do começo da rodada."""
-    estados, de_quem, ur, somas = {}, {}, {}, [{n: 0 for n in NOMES} for _ in PERIODOS]
+    estados, de_quem, ur, sobe, somas = {}, {}, {}, {}, [{n: 0 for n in NOMES} for _ in PERIODOS]
     for h in PASSOS:
         bruto = campo(h)
         c = preparar(bruto)
         s = sistemas(c)
-        de_quem[h], ur[h] = influencia(c, s), c["rh850"]
+        de_quem[h], ur[h], sobe[h] = influencia(c, s), c["rh850"], bruto["w500"]
         if h % 24 == 0:
             estados[h // 24] = (c, s)
         for (de, ate), soma in zip(PERIODOS, somas):
@@ -438,6 +517,7 @@ def analisar(campo, mm: np.ndarray) -> dict:
                     soma[n] = soma[n] + bruto[n] / (4 * (ate - de + 1) + 1)
     do_dia = mm.reshape(DIAS, 4, *LAT.shape).sum(axis=1)
     horas = lambda de, ate: range(24 * de - 12, 24 * ate + 13, 6)
+    vertical = lambda de, ate: _abrir(np.average([sobe[h] for h in horas(de, ate)], axis=0, weights=[0.5, *[1] * (4 * (ate - de + 1) - 1), 0.5]), 1.0)  # a média das mesmas horas da chuva
     eixos = [corredor(do_dia[d - 1], np.mean([ur[h] for h in horas(d, d)], axis=0)) for d in range(1, DIAS + 1)]
     por_classe, lugar = np.zeros((DIAS, len(CLASSES), *LAT.shape), np.float32), CLASSES.index("corredor")
     for d, eixo in enumerate(eixos):
@@ -447,12 +527,20 @@ def analisar(campo, mm: np.ndarray) -> dict:
             metades = sum(mm[4 * d + q] for q in (n - 1, n) if 0 <= q < 4) / 2
             for x in range(len(CLASSES)):
                 por_classe[d, x] += np.where(k == x, metades, 0)
+    desvios = np.array([c["desvio500"] for c, _ in estados.values()])
+    parada = paradas(desvios >= _DORSAL)
+    dias = [(c, s | {"corredor": eixos[d - 1] if d else None, "dorsal": dorsal(desvios[d], parada[d])}) for d, (c, s) in estados.items()]
+    por_cima = np.array([segura(c, s, parada[d]) for d, (c, s) in enumerate(dias) if d])
+    for d in range(1, DIAS + 1):
+        dias[d][0]["vertical"] = vertical(d, d)
     medias = []
     for (de, ate), soma in zip(PERIODOS, somas):
         c = preparar(soma)
         s = sistemas(c) | {"frentes": []}  # na média de cinco dias a frente some: ela anda
-        medias.append((c, s | {"corredor": corredor(do_dia[de - 1 : ate].mean(axis=0), np.mean([ur[h] for h in horas(de, ate)], axis=0))}))
+        c["vertical"] = vertical(de, ate)
+        medias.append((c, s | {"corredor": corredor(do_dia[de - 1 : ate].mean(axis=0), np.mean([ur[h] for h in horas(de, ate)], axis=0)),
+                               "dorsal": dorsal(c["desvio500"], parada[de : ate + 1].mean(axis=0) >= 0.5)}))  # parada em metade dos dias do período
     return {
-        "dias": [(c, s | {"corredor": eixos[d - 1] if d else None}) for d, (c, s) in estados.items()], "medias": medias,
-        "zcas": [(a + 1, b + 1) for a, b in episodios(eixos)], "por_classe": por_classe,
+        "dias": dias, "medias": medias, "zcas": [(a + 1, b + 1) for a, b in episodios(eixos)], "por_classe": por_classe, "por_cima": por_cima,
+        "bloqueios": [(int(t[0]), int(t[-1])) for t in _seguidos(np.array([bool(s["dorsal"] and s["dorsal"]["parada"]) for _, s in dias]))],
     }

@@ -1,4 +1,4 @@
-"""Campos meteorológicos desenhados à mão, em que se sabe que sistema há e onde. Tudo em sinotica.BRUTA, do sul para o norte, em m/s, m, °C, % e hPa."""
+"""Campos meteorológicos desenhados à mão, em que se sabe que sistema há e onde. Tudo em sinotica.BRUTA, do sul para o norte, em m/s, m, °C, %, hPa e hPa por hora."""
 import numpy as np
 
 from central import sinotica
@@ -6,7 +6,7 @@ from central import sinotica
 _lat, _lon = (np.arange(n) * d + a for a, d, n in (sinotica.BRUTA[:3], sinotica.BRUTA[3:]))
 LAT, LON = np.meshgrid(_lat, _lon - 360, indexing="ij")
 # Sem sistema nenhum: vento fraco de oeste em altitude, o resto igual em todo lugar e o chão baixo.
-CALMO = {"u250": 8, "v250": 0, "z500": 5880, "u850": 0, "v850": 0, "t850": 18, "rh850": 60, "msl": 1013, "sp": 1000}
+CALMO = {"u250": 8, "v250": 0, "z500": 5880, "u850": 0, "v850": 0, "t850": 18, "rh850": 60, "msl": 1013, "sp": 1000, "w500": 0}
 
 
 def dia(**troca) -> dict:

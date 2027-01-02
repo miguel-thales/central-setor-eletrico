@@ -1,4 +1,4 @@
-// Campos meteorológicos: os sistemas do tempo que o GFS e o ECMWF põem na América do Sul nos próximos 14 dias, e a chuva que cada um leva às bacias.
+// Campos meteorológicos: os sistemas do tempo que o GFS e o ECMWF põem na América do Sul nos próximos 14 dias, a chuva que cada um leva às bacias e o que a segura.
 import { h, s, dados, num, dia, data, ms, iso, segmentos, cabeca, tabela, trocar, gravar, secao, aviso, pe } from '../nucleo.js';
 import { area, matriz, legenda, moldura, cabecaDePainel, botaoImagem, mostrarDica, esconderDica, largura } from '../graficos.js';
 import { calor } from '../calor.js';
@@ -8,6 +8,8 @@ import { CC_BY, comSubsistema, fatos, fora, notas, opcional } from '../clima/com
 
 const DIAS = 14, SEMANA = ['dom.', 'seg.', 'ter.', 'qua.', 'qui.', 'sex.', 'sáb.'], PARADA = 2.2 * 864e5; // a rodada das 00Z chega na manhã do dia dela: depois disso, já era para haver outra
 const SISTEMAS = { frente: 'Frente', ciclone: 'Ciclone', corredor: 'Corredor de umidade', vcan: 'VCAN', bolivia: 'Alta da Bolívia', jato: 'Jato em altitude', outros: 'Convecção local e outros' };
+// O que costuma estar por cima onde o ar desce: a letra no quadro das bacias e o nome.
+const SEGURAM = { vcan: ['V', 'VCAN'], corredor: ['C', 'corredor de umidade ao norte'], frente: ['F', 'ar frio atrás da frente'], bloqueio: ['B', 'bloqueio'], dorsal: ['D', 'dorsal de passagem'], alta: ['A', 'alta pressão à superfície'] };
 const FONTE = 'NOAA (GFS) e ECMWF; cálculo da central', FONTE_MAPA = 'NOAA (GFS) e ECMWF; contornos da Natural Earth e do IBGE; cálculo da central';
 const comSemana = (d) => `${SEMANA[new Date(ms(d)).getUTCDay()]}, ${dia(d)}`, comAno = (d) => `${SEMANA[new Date(ms(d)).getUTCDay()]}, ${data(d)}`;
 const maiuscula = (t) => t[0].toUpperCase() + t.slice(1), somar = (v) => v.reduce((a, b) => a + b, 0), kmh = (v) => 3.6 * v, hPa = (v) => String(Math.round(v)); // pressão se escreve sem o ponto de milhar
@@ -18,6 +20,7 @@ const classes = (limites, cores, nomes) => ({ limites, itens: nomes.map((nome, i
 const UMIDADE = classes([50, 70, 80, 90], ['ur1', 'ur2', 'ur3', 'ur4', 'ur5'], ['até 50%', '50 a 70%', '70 a 80%', '80 a 90%', '90% ou mais']);
 const VENTO = classes([60, 100, 130, 180, 230], ['vento1', 'vento2', 'vento3', 'vento4', 'vento5'], ['60 a 100 km/h', '100 a 130', '130 a 180', '180 a 230', '230 km/h ou mais']); // até 60 km/h, sem cor
 const ALTURA = classes([-150, -75, -25, 25, 75, 150], ['div-pos3', 'div-pos2', 'div-pos1', 'div-0', 'div-neg1', 'div-neg2', 'div-neg3'], ['−150 m ou menos', '−150 a −75', '−75 a −25', 'perto da média', '+25 a +75', '+75 a +150', '+150 m ou mais']);
+const VERTICAL = classes([-5, -2, -0.5, 0.5, 1, 2], ['umido3', 'umido2', 'umido1', 'div-0', 'seco1', 'seco2', 'seco3'], ['sobe 5 hPa/h ou mais', '2 a 5', '0,5 a 2', 'quase parado', 'desce 0,5 a 1', '1 a 2', '2 hPa/h ou mais']);
 const paleta = (c) => c.itens.map((i) => tom(i.cor.slice(4, -1)));
 // De que sistema é a chuva diz a cor; quanto choveu, o tom dela. Abaixo do primeiro limite, sem cor. As sete cores se separam nos três tons também para quem não distingue bem o
 // vermelho do verde: mais claro que isto, não. "Outros" tem os tons dele.
@@ -40,11 +43,12 @@ function agenda(q) {
   };
 }
 const nomeDoQuadro = (c, k) => (k > DIAS ? `dias ${c.periodo(k).join(' a ')}` : comAno(c.dia(k)));
-function quando(c, m, i, chuva) {
+/** `conta`: o que se faz com as horas do dia da chuva, somar ou tirar a média. Sem ela, o mapa é de um instante. */
+function quando(c, m, i, conta) {
   const d = (n) => dia(c.data(m, n));
-  if (i <= DIAS) return chuva ? `Das 9h de ${d(i - 1)} às 9h de ${d(i)}, em Brasília` : `00Z de ${d(i)}: 21h de ${d(i - 1)} em Brasília`;
+  if (i <= DIAS) return conta ? `${conta === 'Média' ? 'Média das' : 'Das'} 9h de ${d(i - 1)} às 9h de ${d(i)}, em Brasília` : `00Z de ${d(i)}: 21h de ${d(i - 1)} em Brasília`;
   const [de, ate] = c.periodo(i);
-  return chuva ? `Soma das 9h de ${d(de - 1)} às 9h de ${d(ate)}, em Brasília` : `Média de ${d(de)} a ${d(ate)}`;
+  return conta ? `${conta} das 9h de ${d(de - 1)} às 9h de ${d(ate)}, em Brasília` : `Média de ${d(de)} a ${d(ate)}`;
 }
 
 // ---------------------------------------------------------------- o que cada mapa mostra
@@ -59,10 +63,10 @@ function baixosNiveis(t, m, i) {
 }
 const umidade = (ur) => ({ campos: [ur], paleta: paleta(UMIDADE), pintor: porFaixa(UMIDADE.limites) });
 
-/** rotas: os campos que o mapa pede; montar: o que a carta pinta e traça; mostrar: os sistemas por cima. */
+/** rotas: os campos que o mapa pede; montar: o que a carta pinta e traça; mostrar: os sistemas por cima; conta: o mapa é do dia inteiro da chuva, e não das 00Z; quadro: a tabela dele, se não é a dos sistemas. */
 const MAPAS = {
   sistemas: {
-    nome: 'Sistemas atuantes', rotas: ['850', 'superficie'], classes: UMIDADE, simbolos: ['corredor', 'frente', 'parada', 'jato', 'jbn', 'cavado', 'bolivia', 'vcan', ['isolinha', 'Pressão ao nível do mar, em hPa'], ['corrente', 'Vento em 850 hPa']], mostrar: ['corredor', 'jatos', 'jbn', 'cavados', 'frentes', 'bolivia', 'vcan', 'baixas', 'altas'],
+    nome: 'Sistemas atuantes', rotas: ['850', 'superficie'], classes: UMIDADE, simbolos: ['corredor', 'frente', 'parada', 'jato', 'jbn', 'cavado', 'bolivia', 'vcan', 'bloqueio', ['isolinha', 'Pressão ao nível do mar, em hPa'], ['corrente', 'Vento em 850 hPa']], mostrar: ['corredor', 'jatos', 'jbn', 'cavados', 'frentes', 'bolivia', 'vcan', 'bloqueio', 'baixas', 'altas'],
     sub: 'Os sistemas que a central achou, sobre a umidade em 850 hPa no continente, a pressão ao nível do mar e o vento em 850 hPa. A: centro de alta pressão. B: de baixa.',
     montar(t, m, i) {
       const { u, v, ur, chao } = baixosNiveis(t, m, i), p = alisar(quadroDe(t.superficie.modelos[m].msl, t.superficie.grade, i));
@@ -78,7 +82,7 @@ const MAPAS = {
     },
   },
   medios: {
-    nome: 'Níveis médios (500 hPa)', rotas: ['500'], classes: ALTURA, simbolos: ['cavado', ['isolinha', 'Altura do nível, em decâmetros']], mostrar: ['cavados', 'centros500'],
+    nome: 'Níveis médios (500 hPa)', rotas: ['500'], classes: ALTURA, simbolos: ['cavado', 'bloqueio', ['isolinha', 'Altura do nível, em decâmetros']], mostrar: ['cavados', 'bloqueio', 'centros500'],
     sub: 'Altura do nível de 500 hPa, perto de 5,8 km: linhas a cada 4 decâmetros e, em cor, a diferença para a média da mesma latitude no mapa. Azul: cavado. Vermelho: dorsal.',
     montar(t, m, i) {
       const g = t['500'].grade, x = t['500'].modelos[m], z = alisar(quadroDe(x.z500, g, i)), d = alisar(quadroDe(x.desvio500, g, i));
@@ -90,8 +94,22 @@ const MAPAS = {
     sub: 'Umidade e vento perto de 1,5 km de altura, por onde a umidade da Amazônia chega ao Sul e ao Sudeste. Cinza: o chão passa desse nível. A e B: centros de alta e de baixa pressão ao nível do mar.',
     montar(t, m, i) { const { u, v, ur, chao } = baixosNiveis(t, m, i); return { ...umidade(ur), chao, correntes: { u, v }, ler: (lat, lon) => (chao.em(lat, lon) < 850 ? [ALTO] : [[`${num(ur.em(lat, lon))}%`, 'de umidade'], vento(u, v, lat, lon)]) }; },
   },
+  vertical: {
+    nome: 'Movimento vertical (500 hPa)', rotas: ['vertical', 'superficie'], conta: 'Média', classes: VERTICAL, simbolos: ['bloqueio', 'corredor', 'frente', 'parada', 'vcan', ['isolinha', 'Isóbara de 1016 hPa, a borda das altas pressões']], mostrar: ['bloqueio', 'corredor', 'frentes', 'vcan', 'altas'],
+    sub: (media) => `Onde o ar desce, perto de 5,8 km de altura, o céu limpa e chove menos. Por cima, ${media ? 'na média do período' : 'às 00Z'}, o que costuma segurar a chuva. A: centro de alta pressão.`,
+    montar(t, m, i, c) {
+      const v = alisar(quadroDe(t.vertical.modelos[m].vertical, t.vertical.grade, i - 1, (x) => Math.sign(x) * x * x)), g = t.superficie.grade, p = alisar(quadroDe(t.superficie.modelos[m].msl, g, i)), chao = quadroDe(t.vertical.chao, t.vertical.chao.grade, 0), { desce, isobara } = c.q.limites;
+      return { campos: [v], paleta: paleta(VERTICAL), pintor: porFaixa(VERTICAL.limites), semCheio: true, isolinhas: { campo: calculado(p.v, g, (k) => p.v[k] - isobara), passo: 1e6, rotulo: () => hPa(isobara), fio: 1.6, fora: (lat, lon) => lon < -62 && chao.em(lat, lon) < 900 },
+        ler: (lat, lon) => { const x = v.em(lat, lon); return [[`${num(Math.abs(x), 1)} hPa/h`, x >= desce ? 'o ar desce' : x <= -desce ? 'o ar sobe' : 'quase parado']]; } };
+    },
+    quadro(c, m, i) {
+      const q = c.q.modelos[m], media = i > DIAS, [de, ate] = media ? c.periodo(i) : [i, i], dias = Array.from({ length: ate - de + 1 }, (_, k) => de + k - 1);
+      return [[['Bacia', 'texto'], ['hPa/h, positivo desce', 'numero', 1], ['Para onde o ar vai', 'texto'], [media ? 'Dias em que desce' : 'O que está por cima', 'texto'], ['Chuva, mm', 'numero', 1]],
+        c.q.bacias.map((b, n) => { const v = q.vertical[i - 1][n]; return [b.nome, v, rumoDoAr(c, v), media ? `${dias.filter((d) => q.seco[d][n] != null).length} de ${dias.length}` : porCima(c, q.seco[i - 1][n]), somar(q.bacias[i - 1].map((y) => y[n]))]; })];
+    },
+  },
   origem: {
-    nome: 'Chuva por sistema', rotas: ['chuva'], chuva: true, simbolos: [], mostrar: ['corredor', 'frentes', 'ciclones', 'bolivia', 'vcan'],
+    nome: 'Chuva por sistema', rotas: ['chuva'], chuva: true, conta: 'Soma', simbolos: [], mostrar: ['corredor', 'frentes', 'ciclones', 'bolivia', 'vcan'],
     sub: (media) => `A cor é o sistema que mais trouxe chuva a cada ponto, e o tom, quanto choveu. Os símbolos são os ${media ? 'da média do período, só dos sistemas que trouxeram chuva' : 'das 00Z, no meio do dia'}. A barra soma a área das 13 bacias.`,
     montar(t, m, i, c) {
       const g = t.chuva.grade, x = t.chuva.modelos[m], mm = quadroDe(x.mm, g, i - 1), dono = classesDe(x.classe, g, i - 1), ids = Object.keys(SISTEMAS), { limites } = i > DIAS ? POR_PERIODO : POR_DIA;
@@ -102,7 +120,7 @@ const MAPAS = {
     },
   },
   chuva: {
-    nome: 'Chuva em mm', rotas: ['chuva'], chuva: true, simbolos: [], mostrar: [], sub: 'Chuva somada, em mm. O número é a média na área de cada bacia.',
+    nome: 'Chuva em mm', rotas: ['chuva'], chuva: true, conta: 'Soma', simbolos: [], mostrar: [], sub: 'Chuva somada, em mm. O número é a média na área de cada bacia.',
     montar(t, m, i, c) {
       const g = t.chuva.grade, mm = quadroDe(t.chuva.modelos[m].mm, g, i - 1), cores = i > DIAS ? CHUVA_SOMA : CHUVA_DIA, n = c.q.modelos[m].numeros[i - 1];
       return { campos: [mm], paleta: paleta(cores), pintor: porFaixa(cores.limites.map(Math.sqrt)), estados: true, numeros: Object.fromEntries(c.q.bacias.map((b, k) => [b.id, num(n[k])])), ler: (lat, lon) => [[`${num(Math.max(0, mm.em(lat, lon)) ** 2)} mm`, '']] };
@@ -110,10 +128,15 @@ const MAPAS = {
   },
 };
 
+const rumoDoAr = (c, v) => (v >= c.q.limites.desce ? 'desce' : v <= -c.q.limites.desce ? 'sobe' : 'quase parado');
+/** O que está por cima de uma bacia, por extenso. `x`: as posições em q.seguram, '' se o ar desce sem nada claro por cima, null se não desce. */
+const porCima = (c, x) => (x == null ? '' : x ? [...x].map((k) => SEGURAM[c.q.seguram[k]][1]).join(', ') : 'nenhum sistema claro');
+
 /** Os sistemas de um quadro em linhas: o que é, onde está e quanto mede. */
 function lista(x, mostrar, persiste) {
   const em = ([lon, lat]) => posicao(lat, lon), linha = (l) => `de ${em(l[0])} a ${em(l.at(-1))}`, ver = (n) => mostrar.includes(n), saida = [];
   if (ver('corredor') && x.corredor) saida.push([persiste ? 'Corredor de umidade, com o padrão da ZCAS' : 'Corredor de umidade', linha(x.corredor), '']);
+  if (ver('bloqueio') && x.dorsal?.parada) saida.push(['Bloqueio', em([x.dorsal.lon, x.dorsal.lat]), `+${x.dorsal.m} m`]);
   if (ver('frentes')) for (const f of x.frentes) saida.push([f.tipo === 'fria' ? 'Frente fria' : 'Frente estacionária', linha(f.linha), '']);
   for (const b of x.baixas) if (ver('baixas') || (ver('ciclones') && b.nome === 'ciclone')) saida.push([{ ciclone: 'Ciclone', termica: 'Baixa térmica', sotavento: 'Baixa ao pé dos Andes' }[b.nome], em([b.lon, b.lat]), `${b.hpa} hPa`]);
   if (ver('altas')) for (const a of x.altas) saida.push(['Alta pressão', em(a), `${a[2]} hPa`]);
@@ -154,10 +177,10 @@ const semDado = (texto) => ({ desenhar: (l) => s('svg', { viewBox: `0 0 ${l} 60`
 function montar(c, base, id, t, m, k) {
   const p = MAPAS[id], i = c.quadro(m, k), titulo = c.rodada(m), q = c.q.modelos[m];
   if (i == null) return { titulo, sub: ' ', ...semDado(`Esta rodada vai até ${dia(c.data(m, DIAS))}.`) };
-  const sub = quando(c, m, i, p.chuva), x = q.sistemas[i], persiste = c.persiste(m, i);
+  const sub = quando(c, m, i, p.conta), x = q.sistemas[i], persiste = c.persiste(m, i);
   return {
     titulo, sub, desenhar: carta({ titulo: `${p.nome}. ${titulo}. ${sub}`, base, sistemas: x, mostrar: new Set(p.mostrar), zcas: persiste, alcance: c.q.alcance, ...p.montar(t, m, i, c) }),
-    pegar: () => (p.chuva ? [[['Bacia', 'texto'], ['Total, mm', 'numero', 1], ...Object.values(SISTEMAS).map((n) => [`${n}, mm`, 'numero', 1])], c.q.bacias.map((b, n) => { const v = q.bacias[i - 1].map((y) => y[n]); return [b.nome, somar(v), ...v]; })]
+    pegar: () => (p.quadro ? p.quadro(c, m, i) : p.chuva ? [[['Bacia', 'texto'], ['Total, mm', 'numero', 1], ...Object.values(SISTEMAS).map((n) => [`${n}, mm`, 'numero', 1])], c.q.bacias.map((b, n) => { const v = q.bacias[i - 1].map((y) => y[n]); return [b.nome, somar(v), ...v]; })]
       : [[['Sistema', 'texto'], ['Onde', 'texto'], ['Medida', 'texto']], lista(x, p.mostrar, persiste)]),
   };
 }
@@ -182,7 +205,7 @@ function painelDosMapas(c, base, id, t) {
 async function mapas(c, params) {
   const [america, contornos] = await Promise.all([dados('mapa/america'), dados('mapa/contornos')]), base = { america, contornos }, alvo = h('div');
   let id = params.mapa in MAPAS ? params.mapa : 'sistemas', k = Math.max(0, Math.min(DIAS + c.q.periodos.length, +(params.dia ?? 1) || 0)), ultimo = k > DIAS ? 1 : k, painel = null, relogio = 0;
-  const minimo = () => (MAPAS[id].chuva ? 1 : 0); // a chuva começa no primeiro dia
+  const minimo = () => (MAPAS[id].conta ? 1 : 0); // o dia da chuva só começa às 12Z do começo da rodada
   const faixa = h('input', { type: 'range', max: DIAS, 'aria-label': 'Dia do mapa', oninput: () => { parar(); ir(+faixa.value); } }), texto = h('span', { class: 'fino', style: { 'min-width': '5.5em' } });
   const passo = (n, nome, desenho) => h('button', { type: 'button', class: 'botao', title: nome, 'aria-label': nome, onclick: () => { parar(); ir(Math.max(minimo(), Math.min(DIAS, k + n))); } }, desenho);
   const percorrer = h('button', { type: 'button', class: 'botao', onclick: () => { if (relogio) { parar(); return; } percorrer.textContent = 'Parar'; relogio = setInterval(() => { if (!faixa.isConnected) parar(); else ir(k >= DIAS ? minimo() : k + 1); }, 1300); } }, 'Percorrer');
@@ -211,7 +234,7 @@ async function mapas(c, params) {
 // ---------------------------------------------------------------- quando cada sistema aparece
 
 // [no calendário, cor, nome com a unidade, o que o número é, na dica, e quando o tom é cheio]
-const LINHAS = [
+const TRAZEM = [
   ['corredor', 'corredor', 'Corredor de umidade (°S)', (v) => [[`${v[0]}°S`, 'onde ele cruza 45°O'], [v[1] ? 'Persiste' : 'Não persiste', v[1] ? 'é o padrão da ZCAS' : 'no mesmo lugar por dias seguidos']], (v) => v[1]],
   ['frente', 'frente', 'Frente (°S)', (v) => [[`${v[0]}°S`, 'o ponto mais ao norte, entre 62°O e 34°O'], [v[1] === 'fria' ? 'Fria' : 'Estacionária', v[1] === 'fria' ? 'o ar frio avança' : 'quase sem sair do lugar']], (v) => v[1] === 'fria'],
   ['ciclone', 'ciclone', 'Ciclone (hPa)', (v) => [[`${v} hPa`, 'no centro mais fundo']]],
@@ -220,12 +243,17 @@ const LINHAS = [
   ['jato', 'jato', 'Jato em altitude (km/h)', (v) => [[`${num(v)} km/h`, 'vento mais forte no eixo ao norte de 37°S, em 250 hPa']]],
   ['jbn', null, 'Jato de baixos níveis (km/h)', (v) => [[`${num(v)} km/h`, 'vento de norte mais forte, em 850 hPa']]],
 ];
+const LINHAS = [...TRAZEM,
+  ['bloqueio', 'bloqueio', 'Dorsal e bloqueio (°S)', (v) => [[`${v[0]}°S`, 'latitude do centro da dorsal, em 500 hPa'], [v[1] ? 'Parada' : 'De passagem', v[1] ? 'no mesmo lugar por dias seguidos: é um bloqueio' : 'não fica no mesmo lugar por dias seguidos']], (v) => v[1]],
+  ['subtropical', 'subtropical', 'Alta subtropical (°O)', (v) => [[`${v}°O`, 'até onde a isóbara de 1016 hPa entra no continente, na média de 15 a 25°S']]],
+];
 function calendario(c) {
   const n = c.modelos.length, fim = (d) => [0, 6].includes(new Date(ms(d)).getUTCDay());
   return calor({
     titulo: 'Quando cada sistema aparece', nomeLinhas: 'Sistema', nomeDetalhe: 'Modelo', casas: 0, ref: c.modelos.map((m) => c.q.modelos[m].ref), fonte: FONTE,
-    sub: 'Às 00Z de cada dia, 21h da véspera em Brasília. Corredor: a latitude em que cruza 45°O. Frente: até onde ela chega. Alta da Bolívia e VCAN: a longitude do centro. Tom claro: frente estacionária ou corredor que não persiste.',
-    linhas: LINHAS.flatMap(([, , nome]) => c.modelos.map((m, k) => ({ nome: k ? null : nome, altura: n, detalhe: c.q.modelos[m].nome }))),
+    sub: 'Às 00Z de cada dia, 21h da véspera em Brasília. Corredor: a latitude em que cruza 45°O. Frente: até onde ela chega. Alta da Bolívia e VCAN: a longitude do centro. Dorsal e bloqueio: a latitude do centro. Alta subtropical: até onde ela entra no continente. Tom claro: frente estacionária, corredor que não persiste ou dorsal que só passa, sem bloqueio.',
+    nota: 'O VCAN faz as duas coisas: traz chuva na borda e a segura debaixo do centro.',
+    linhas: LINHAS.flatMap(([, , nome], i) => c.modelos.map((m, k) => ({ nome: k ? null : nome, altura: n, detalhe: c.q.modelos[m].nome, secao: i < TRAZEM.length ? 'O que traz a chuva' : 'O que segura a chuva' }))),
     colunas: Array.from({ length: DIAS + 1 }, (_, k) => ({ nome: c.dia(k).slice(8), completo: comAno(c.dia(k)), leve: fim(c.dia(k)) })), faixas: [{ nome: 'Início', n: 1 }, ...c.q.periodos.map(([a, b], i) => ({ nome: `${i ? '' : 'Dias '}${a} a ${b}`, n: b - a + 1 }))],
     celula: (i, k) => {
       const [chave, cor, nome, dica, cheio] = LINHAS[Math.floor(i / n)], m = c.modelos[i % n], j = c.quadro(m, k), v = j == null ? null : c.q.modelos[m].calendario[j][chave];
@@ -248,6 +276,22 @@ function origemPorDia(c, m) {
     celula: (i, d) => {
       const v = q.bacias[d].map((x) => x[i]), total = somar(v), k = faixaDoDia(total), id = ids[v.indexOf(Math.max(...v))], cor = k ? tomDe(id, k - 1) : nulo;
       return { valor: total, texto: num(total), cor: rgb(cor), tinta: tintaSobre(cor), dica: [[`${num(total, 1)} mm`, 'no dia'], ...partes(v, total).map(([n, mm]) => [`${num(mm, 1)} mm`, SISTEMAS[n], rgb(corDe(n)), 'cheia'])] };
+    },
+  });
+}
+/** Em que dias o ar desce sobre cada bacia, quanto, e o que está por cima dela. A última coluna conta os dias. */
+function secaPorDia(c, m) {
+  const q = c.q.modelos[m], dias = Array.from({ length: DIAS }, (_, d) => d), faixa = faixaDe(VERTICAL.limites), cores = paleta(VERTICAL), nulo = tom('--chuva0'), chuvaDe = (i, d) => somar(q.bacias[d].map((x) => x[i])), desce = (i) => dias.filter((d) => q.seco[d][i] != null);
+  return matriz({
+    titulo: `${q.nome}: onde o ar desce e o que está por cima`, sub: 'A cor é quanto o ar desce sobre a bacia, na média do dia, e a letra, o que está por cima dela. Sem letra, nenhum sistema claro. A última coluna conta os dias em que ele desce.', ref: [q.ref], fonte: FONTE, nomeLinhas: 'Bacia', alt: 24, tipo: 'texto', folga: 2,
+    classes: [...VERTICAL.itens.slice(4), { nome: 'não desce', cor: rgb(nulo) }], nota: `${Object.values(SEGURAM).map(([letra, nome]) => `${letra}: ${nome}`).join('. ')}. Com mais de um por cima, vale o primeiro desta ordem.`,
+    linhas: c.q.bacias.map(comSubsistema), colunas: [...dias.map((d) => dia(c.data(m, d + 1))), 'nº'], curtas: [...dias.map((d) => c.data(m, d + 1).slice(8)), 'nº'], completas: [...dias.map((d) => dia(c.data(m, d + 1))), 'Dias em que desce'],
+    grupos: [...c.q.periodos.map(([a, b], i) => ({ nome: `${i ? '' : 'Dias '}${a} a ${b}`, n: b - a + 1 })), { nome: 'dias', n: 1 }],
+    tituloCelula: (i, d) => `${c.q.bacias[i].nome}, ${d < DIAS ? comAno(c.data(m, d + 1)) : `${DIAS} dias`}`,
+    celula: (i, d) => {
+      if (d === DIAS) { const quais = desce(i); return { valor: String(quais.length), texto: String(quais.length), cor: 'none', dica: [[`${quais.length} de ${DIAS} dias`, 'com o ar descendo'], ...(quais.length ? [[`${num(somar(quais.map((x) => chuvaDe(i, x))) / quais.length, 1)} mm por dia`, 'neles'], ...(quais.length < DIAS ? [[`${num(somar(dias.filter((x) => q.seco[x][i] == null).map((x) => chuvaDe(i, x))) / (DIAS - quais.length), 1)} mm por dia`, 'nos outros']] : [])] : [])] }; }
+      const v = q.vertical[d][i], x = q.seco[d][i], cor = x == null ? nulo : cores[Math.max(4, faixa(v))], letra = x ? SEGURAM[c.q.seguram[x[0]]][0] : '';
+      return { valor: `${num(v, 1)}${letra ? ` ${letra}` : ''}`, texto: letra, cor: rgb(cor), tinta: tintaSobre(cor), dica: [[`${num(Math.abs(v), 1)} hPa/h`, { desce: 'o ar desce', sobe: 'o ar sobe', 'quase parado': 'quase parado' }[rumoDoAr(c, v)]], ...(x == null ? [] : [[null, `Por cima: ${porCima(c, x)}`]]), [`${num(chuvaDe(i, d), 1)} mm`, 'de chuva no dia']] };
     },
   });
 }
@@ -308,18 +352,32 @@ function criterios({ limites: l }) {
     ['jato', 'Jato em altitude', 'Guia as frentes e reforça a chuva onde o ar se abre ao lado dele.', `Vento de ${num(kmh(l.jato))} km/h ou mais em 250 hPa, em uma linha na direção dele com ${num(l.jato_graus)}° de longitude ou mais. Ao norte de ${num(-l.subtropical)}°S é o subtropical; ao sul, o polar.`],
     ['jbn', 'Jato de baixos níveis', 'Leva a umidade da Amazônia para o Sul, com temporais onde ele acaba.', `Vento de norte de ${num(kmh(l.jbn))} km/h ou mais em 850 hPa, a leste dos Andes.`],
     ['cavado', 'Cavado em 500 hPa', 'A leste do eixo o ar sobe, e a chuva se forma.', `A altura do nível fica ${num(l.altura)} m ou mais abaixo da média da mesma latitude. O tracejado segue o eixo para o norte.`],
+    ['desce', 'Ar que desce', 'Descendo, o ar esquenta e seca: o céu limpa e chove menos.', `Em 500 hPa, na média do dia, ${num(l.desce, 1)} hPa por hora ou mais para baixo. Um hPa por hora são uns 15 metros por hora.`],
+    ['bloqueio', 'Dorsal e bloqueio', 'Debaixo da dorsal o ar tende a descer. Quando ela para, as frentes ficam no Sul, e chove menos no Sudeste, no São Francisco e no Tocantins.', `Em 500 hPa, a altura do nível fica acima da média da mesma latitude: ${[15, 25, 35].map((g) => `${num(l.dorsal * l.dorsal_grau ** (g - 15))} m a ${g}°S`).join(', ').replace(/, (?=[^,]*$)/, ' e ')}, ou mais. Com ${num(l.bloqueio_area)} mil km² ou mais entre 15 e 35°S, e no mesmo lugar por ${num(l.bloqueio_dias)} dias ou mais, é um bloqueio.`],
+    ['subtropical', 'Alta subtropical', 'Quando a alta do Atlântico avança sobre o continente, chove menos no Sudeste e no São Francisco.', `A isóbara de ${hPa(l.isobara)} hPa ao nível do mar, na média de 15 a 25°S, chega a 40°O ou mais para oeste.`],
   ];
   return h('ul', { class: 'fatos', style: { margin: '14px 0 0' } }, itens.map(([id, nome, faz, regra]) => h('li', {}, h('span', { class: 'tema com-simbolo' }, simbolo(id), nome), h('span', {}, faz), h('span', { class: 'fino' }, regra))));
 }
 
-const comoLer = ({ alcance: a }) => [
+const comoLer = ({ alcance: a, alcance_seco: b }) => [
   'São regras automáticas em cima dos campos dos modelos. Servem de apoio e não substituem a análise de um meteorologista.',
   ['Cada mapa é uma rodada só de cada modelo, e não a média dos cenários. Depois do dia 7, o dia e o lugar de cada sistema mudam bastante de uma rodada para a outra. Para decidir sobre chuva, a referência é a página ', h('a', { href: '#chuva' }, 'Chuva'), '.'],
-  ['A regra do corredor foi comparada com os registros de ZCAS do ', fora('https://portal.inmet.gov.br/noticias/mar%C3%A7o-inicia-com-fortes-chuvas-nas-regi%C3%B5es-norte-e-nordeste', 'INMET'), ' e da ', fora('https://files.cercomp.ufg.br/weby/up/1320/o/Eventos_meteorologicos_Goias_Fevereiro_2026.pdf', 'UFG'), ' de 1º de janeiro a 25 de março de 2026, na previsão do GFS para o primeiro dia. Ela achou 24 dias de ZCAS, 23 deles entre os 33 registrados. Os limites foram escolhidos com esse mesmo período: em outros, o acerto pode ser menor.'],
-  'As frentes, os ciclones e os vórtices não foram comparados com cartas feitas por meteorologistas.',
+  'Vento, pressão, umidade e movimento vertical vão suavizados para a escala desses sistemas, de uns 300 km: temporal isolado e detalhe de serra não aparecem. A chuva vai em células de 0,5°, sem isso.',
   `De quem é a chuva: a cada 6 horas, a de cada ponto vai para o primeiro destes que o alcança: frente (até ${a.frente}° de distância), ciclone (${a.ciclone}°), corredor (${a.corredor}°), VCAN (${a.vcan}°), Alta da Bolívia (${a.bolivia}°) e jato em altitude (${a.jato}°), os dois últimos só onde o ar se abre em cima. O que sobra é convecção local e outros, inclusive a ZCIT. Um grau são uns 111 km.`,
   'Por essa ordem, uma frente que alimenta o corredor fica com a chuva perto dela, e o corredor, com o resto da faixa.',
+  `O que está por cima de uma bacia conta quando cobre metade dela ou mais: o VCAN, até ${b.vcan[1]}° do centro; o corredor, de ${b.corredor.join(' a ')}° ao sul do eixo; a frente, de ${b.frente.join(' a ')}° para o lado frio; bloqueio, dorsal e alta pressão, onde estão.`,
+  'Os dias de bloqueio se contam dentro da rodada: o que já vinha de antes e acaba logo, ou começa nos últimos dias, aparece como dorsal de passagem.',
   'O dia da chuva vai das 9h da véspera às 9h dele, em Brasília, como no resto da central, e o mapa das 00Z é o do meio desse dia.',
+];
+/** As contas ficam aqui, e não na central: são de um período fechado, e refazer uma delas é refazer a medição. */
+const CONFERIDO = [
+  ['A regra do corredor foi comparada com os registros de ZCAS do ', fora('https://portal.inmet.gov.br/noticias/mar%C3%A7o-inicia-com-fortes-chuvas-nas-regi%C3%B5es-norte-e-nordeste', 'INMET'), ' e da ', fora('https://files.cercomp.ufg.br/weby/up/1320/o/Eventos_meteorologicos_Goias_Fevereiro_2026.pdf', 'UFG'), ' de 1º de janeiro a 25 de março de 2026, na previsão do GFS para o primeiro dia. Ela achou 24 dias de ZCAS, 23 deles entre os 33 registrados. Os limites foram escolhidos com esse mesmo período: em outros, o acerto pode ser menor.'],
+  'As frentes, os ciclones e os vórtices não foram comparados com cartas feitas por meteorologistas.',
+  'O ar que desce foi comparado com a chuva medida nas bacias, do CPC, em 417 dias de outubro a abril de 2025 e 2026, com o que o GFS previa na véspera. Com o ar descendo, choveu 38% da média do mês nesses dois anos; sem isso, 134%. Com um dos sistemas do quadro por cima, 23%; sem nenhum claro, 51%. Com a chuva do MERGE, dá quase o mesmo.',
+  'Em metade dos casos em que o ar desce, não há um sistema claro por cima. Em Madeira, Teles Pires e Xingu, em mais de 80%.',
+  ['A regra do bloqueio pede 4 dias seguidos, como em ', fora('https://doi.org/10.1175/JCLI-D-16-0493.1', 'Rodrigues e Woollings (2017)'), '. Ela acusou os 7 dias do bloqueio de 14 a 20 de julho de 2026, registrado pela ', fora('https://files.cercomp.ufg.br/weby/up/1320/o/Eventos_meteorologicos_Goias_Julho_2026.pdf', 'UFG'), ', e os 5 primeiros da onda de calor que o ', fora('https://portal.inmet.gov.br/noticias/primavera-tem-primeira-onda-de-calor-neste-fim-de-semana', 'INMET'), ' avisou para 26 de setembro, e nenhum dos 33 dias de ZCAS. Mas acusou 7 dias em novembro, e o boletim da UFG desse mês não fala em bloqueio. Os limites foram escolhidos com esses mesmos episódios: em outros, o acerto pode ser menor.'],
+  'Nos mesmos meses de chuva, com bloqueio choveu 68% da média nas bacias do Sudeste, 37% no São Francisco e 116% no Sul. Com a alta subtropical a oeste de 40°O, 73%, 61% e 89%.',
+  'De maio a setembro, na estação seca, não houve comparação com a chuva, e a regra acusa bloqueio em mais da metade dos dias.',
 ];
 
 function avisos(c) {
@@ -336,10 +394,12 @@ export default async function campos(params) {
   if (!q) return [cabeca('Campos meteorológicos'), aviso('atencao', h('strong', {}, 'Ainda sem os campos do GFS e do ECMWF. '), 'Atualize a central para baixar.')];
   const c = agenda(q), ano = c.base.slice(0, 4);
   return [
-    cabeca('Campos meteorológicos', 'Os sistemas do tempo que o GFS e o ECMWF põem na América do Sul nos próximos 14 dias, e a chuva que cada um leva às bacias.', c.modelos.map((m) => q.modelos[m].ref)),
+    cabeca('Campos meteorológicos', 'Os sistemas do tempo que o GFS e o ECMWF põem na América do Sul nos próximos 14 dias, a chuva que cada um leva às bacias e o que a segura.', c.modelos.map((m) => q.modelos[m].ref)),
     ...avisos(c), fatos(q.fatos), ...(await mapas(c, params)), h('div', { class: 'quebra-nomes' }, calendario(c)),
     secao('De onde vem a chuva de cada bacia', null, h('div', { class: 'grade', style: { 'margin-top': '12px' } }, c.modelos.map((m) => origemPorDia(c, m))), h('div', { style: { 'margin-top': '32px' } }, origemDaSoma(c))),
+    secao('O que segura a chuva em cada bacia', 'Quando o ar desce a uns 5,8 km de altura, o céu limpa e chove menos. A letra diz o que costuma segurar a chuva ali. Estar por cima não prova que é a causa.', h('div', { class: 'grade', style: { 'margin-top': '12px' } }, c.modelos.map((m) => secaPorDia(c, m)))),
     secao('O que é cada sistema e como a central o acha', null, criterios(q)),
+    secao('O que já foi conferido', null, notas(CONFERIDO)),
     secao('Como ler', null, notas(comoLer(q)), h('p', { class: 'fino' }, 'GFS: NOAA, domínio público. ', q.modelos.ecmwf ? [`ECMWF: Copyright © ${ano} European Centre for Medium-Range Weather Forecasts, `, fora('https://www.ecmwf.int', 'www.ecmwf.int'), ', licença ', fora(CC_BY, 'CC BY 4.0'), '. O ECMWF não responde por erro ou omissão nos dados. '] : null,
       'A central modificou os dados: células maiores, médias por período e por bacia, e os sistemas achados por regra.')),
   ];

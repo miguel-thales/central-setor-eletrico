@@ -102,7 +102,7 @@ def indice_ecmwf(cliente: Cliente, base: str, rodada: date, hora: int, variaveis
 
 def campo_ecmwf(cliente: Cliente, onde: tuple[str, int, int], rodada: date, hora: int, nome: str, de: int, unidade: str) -> grib.CampoGrib:
     c = grib.abrir(cliente.trecho(*onde))
-    veio = f"{c.nivel}{c.nome}" if c.nome in ("u", "v", "gh", "t", "r") else c.nome  # o nível vem à parte; até fevereiro de 2026, também o do vento a 100 m
+    veio = f"{c.nivel}{c.nome}" if c.nome in ("u", "v", "w", "gh", "t", "r") else c.nome  # o nível vem à parte; até fevereiro de 2026, também o do vento a 100 m
     if (veio, c.rodada, c.de, c.ate, c.unidade) != (nome, f"{rodada:%Y%m%d}00", de, hora, unidade):
         raise ValueError(f"o ECMWF mandou {veio} de {c.de} a {c.ate} h da rodada {c.rodada}, em {c.unidade}")
     return c

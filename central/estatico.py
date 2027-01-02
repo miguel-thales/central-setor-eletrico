@@ -205,7 +205,7 @@ def exportar(pasta: str, aviso=print) -> Path:
         if fonte_vento.arquivo(m).exists():
             (destino / "dados" / "pronto").mkdir(parents=True, exist_ok=True)
             shutil.copy2(fonte_vento.arquivo(m), destino / "dados" / "pronto" / f"vento_{m}.npz")
-    for m in fonte_campos.MODELOS:  # os campos da rodada mais nova, já recortados: 5 MB no lugar dos 300 do ECMWF
+    for m in fonte_campos.MODELOS:  # os campos da rodada mais nova, já recortados: 5,5 MB no lugar dos 350 do ECMWF
         for r in fonte_campos.guardadas(m)[-1:]:
             pronta = destino / "dados" / "pronto" / f"campos_{m}" / f"{r}.npz"
             pronta.parent.mkdir(parents=True, exist_ok=True)

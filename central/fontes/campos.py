@@ -1,8 +1,8 @@
 """Os campos meteorológicos das rodadas das 00Z sobre a América do Sul, para achar os sistemas do tempo e a chuva que cada um traz (central/sinotica.py).
 
-Vento a 250 e a 850 hPa, altura a 500, temperatura e umidade a 850 e pressão, no começo da rodada e de 6 em 6 horas até o 14º dia de chuva; e a chuva de cada 6 horas.
-GFS (NOAA), em 1°, com a chuva em 0,5°: uns 50 MB por rodada. ECMWF, a rodada de um cenário só, em 0,25°: uns 300 MB.
-De cada rodada fica o recorte da área, em células de 1° e de 0,5°, com uns 5 MB. Uma por dia, porque a página mostra a mais nova.
+Vento a 250 e a 850 hPa, altura e sobe e desce do ar a 500, temperatura e umidade a 850 e pressão, no começo da rodada e de 6 em 6 horas até o 14º dia de chuva; e a
+chuva de cada 6 horas. GFS (NOAA), em 1°, com a chuva em 0,5°: uns 55 MB por rodada. ECMWF, a rodada de um cenário só, em 0,25°: uns 350 MB.
+De cada rodada fica o recorte da área, em células de 1° e de 0,5°, com uns 5,5 MB. Uma por dia, porque a página mostra a mais nova.
 Quem baixa os campos é o robô do site; a central de cada máquina pega de lá o recorte (config.toml, [previsao] site).
 """
 from __future__ import annotations
@@ -28,13 +28,13 @@ MANTER = 2                         # rodadas de cada modelo que ficam no disco
 RECUO = 2                          # se a de hoje ainda não saiu, vale a de ontem
 # Como cada campo se chama e em que unidade vem em cada modelo, na ordem de NOMES.
 _GFS = [("UGRD", "250 mb", "m s**-1"), ("VGRD", "250 mb", "m s**-1"), ("HGT", "500 mb", "gpm"), ("UGRD", "850 mb", "m s**-1"), ("VGRD", "850 mb", "m s**-1"),
-        ("TMP", "850 mb", "K"), ("RH", "850 mb", "%"), ("PRMSL", "mean sea level", "Pa"), ("PRES", "surface", "Pa")]
-_ECMWF = [("250u", "m s**-1"), ("250v", "m s**-1"), ("500gh", "gpm"), ("850u", "m s**-1"), ("850v", "m s**-1"), ("850t", "K"), ("850r", "%"), ("msl", "Pa"), ("sp", "Pa")]
+        ("TMP", "850 mb", "K"), ("RH", "850 mb", "%"), ("PRMSL", "mean sea level", "Pa"), ("PRES", "surface", "Pa"), ("VVEL", "500 mb", "Pa s**-1")]
+_ECMWF = [("250u", "m s**-1"), ("250v", "m s**-1"), ("500gh", "gpm"), ("850u", "m s**-1"), ("850v", "m s**-1"), ("850t", "K"), ("850r", "%"), ("msl", "Pa"), ("sp", "Pa"), ("500w", "Pa s**-1")]
 # Para as unidades de sinotica.NOMES: o que se soma e por quanto se multiplica. E quanto vale um passo do inteiro em que cada campo é guardado.
-_CONVERTE = {"t850": (-273.15, 1), "msl": (0, 0.01), "sp": (0, 0.01)}
-_PASSO = {"u250": 0.1, "v250": 0.1, "z500": 1, "u850": 0.05, "v850": 0.05, "t850": 0.05, "rh850": 0.5, "msl": 0.05, "sp": 0.5}
+_CONVERTE = {"t850": (-273.15, 1), "msl": (0, 0.01), "sp": (0, 0.01), "w500": (0, 36)}  # 1 Pa/s são 36 hPa por hora
+_PASSO = {"u250": 0.1, "v250": 0.1, "z500": 1, "u850": 0.05, "v850": 0.05, "t850": 0.05, "rh850": 0.5, "msl": 0.05, "sp": 0.5, "w500": 0.1}
 _PASSO_CHUVA = 0.05                # mm
-_FAIXA = {"u250": (-130, 130), "v250": (-130, 130), "z500": (4500, 6100), "u850": (-80, 80), "v850": (-80, 80), "t850": (-45, 50), "rh850": (-1, 130), "msl": (920, 1070), "sp": (450, 1070)}
+_FAIXA = {"u250": (-130, 130), "v250": (-130, 130), "z500": (4500, 6100), "u850": (-80, 80), "v850": (-80, 80), "t850": (-45, 50), "rh850": (-1, 130), "msl": (920, 1070), "sp": (450, 1070), "w500": (-3000, 3000)}  # um temporal isolado passa de 1.000 hPa por hora em uma célula do GFS
 
 
 def pasta(modelo: str) -> Path:
@@ -43,6 +43,12 @@ def pasta(modelo: str) -> Path:
 
 def guardadas(modelo: str) -> list[date]:
     return datas(pasta(modelo))
+
+
+def completa(modelo: str, rodada: date) -> bool:
+    """Se a rodada guardada traz todos os NOMES. A que é de antes de a central pedir mais um campo não serve: baixa-se de novo."""
+    with np.load(pasta(modelo) / f"{rodada}.npz") as z:
+        return len(z["campos"]) == len(NOMES)
 
 
 def abrir(modelo: str, rodada: date) -> tuple[dict[str, np.ndarray], np.ndarray]:
@@ -108,7 +114,7 @@ def atualizar(modelo: str, aviso=lambda _: None) -> Relatorio:
     site = p["site"] if os.environ.get("GITHUB_ACTIONS") != "true" else None
     cliente = Cliente("monitor" if site else "ecmwf_nuvem" if modelo == "ecmwf" else "gefs")
     for rodada in (chuva._hoje() - timedelta(days=k) for k in range(RECUO)):
-        if rodada in guardadas(modelo):
+        if rodada in guardadas(modelo) and completa(modelo, rodada):
             rel.iguais += 1
             break
         aviso(f"{modelo.upper()}, campos da rodada de {rodada:%d/%m}")

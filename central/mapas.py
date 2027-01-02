@@ -16,6 +16,9 @@ from .similaridade import ANO0, ENA, ena_seguinte, marca
 DESDE = f"{ANO0}-01"
 RECENTES = 12                  # meses observados nos mapas do mês
 MUNDO = (-50, 50, 0, 360)      # latitude e longitude do mapa do mar
+# Onde o mapa escreve o número de cada bacia, em longitude e latitude: dentro dela e sem encostar no da vizinha, mesmo com sinal e três algarismos.
+NUMERO = {"PARANAIBA": (-49.4, -18.0), "GRANDE": (-45.0, -21.5), "TIETE": (-49.2, -21.8), "PARANAPANEMA": (-50.0, -23.6), "PARANA": (-53.5, -21.5), "MADEIRA": (-65.1, -14.4),
+          "TELES PIRES": (-56.0, -10.0), "IGUACU": (-52.2, -25.8), "URUGUAI": (-51.7, -27.5), "JACUI": (-52.1, -29.3), "SAO FRANCISCO": (-44.4, -14.6), "TOCANTINS": (-49.5, -11.4), "XINGU": (-53.0, -8.3)}
 
 
 def _grades() -> grades.Grades:
@@ -27,7 +30,7 @@ def _grades() -> grades.Grades:
 def contornos() -> dict:
     """Bacias com nome e subsistema, estados e linha de costa. Cada anel é [lon, lat, lon, lat, ...]."""
     c = grades.contornos()
-    return {"bacias": [{"id": b, "nome": nome, "subsistema": sub, "aneis": c["bacias"][b]} for b, (nome, sub) in grades.BACIAS.items()],
+    return {"bacias": [{"id": b, "nome": nome, "subsistema": sub, "aneis": c["bacias"][b], "numero": NUMERO[b]} for b, (nome, sub) in grades.BACIAS.items()],
             "ufs": c["ufs"], "costa": c["costa"]}
 
 

@@ -6,6 +6,7 @@ from datetime import date, datetime, timedelta
 import pytest
 
 from central import atualizacao, config
+from central.__main__ import FONTES
 from central.deposito import Relatorio, salvar_json
 from central.fontes import ccee, ons
 from central.rede import registrar_pausa
@@ -82,3 +83,7 @@ def test_arquivo_anual_e_mensal_nao_se_somam():
     lista, avisos = ons.remotos()
     assert [r.destino for r in lista] == ["despacho/2026_01.parquet"]
     assert any("ena-diario-por-subsistema" in a for a in avisos)  # conjunto que sumiu do portal vira aviso
+
+
+def test_comando_conhece_todas_as_fontes():
+    assert sorted(FONTES) == sorted(atualizacao.NOMES) == sorted(f for etapa in atualizacao.ETAPAS for f in etapa)

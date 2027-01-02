@@ -185,11 +185,11 @@ def _dentro(x: np.ndarray, y: np.ndarray, anel: list[float]) -> np.ndarray:
 
 
 @lru_cache(maxsize=64)
-def _fracoes(bacia: str, grade: tuple, passo: float = 0.1) -> dict[int, float]:
-    """Parte da área da bacia em cada célula da grade, contando pontos a cada 0,1°."""
+def _fracoes(bacia: str, grade: tuple, passo: float = 0.1, so: bool = False) -> dict[int, float]:
+    """Parte da área da bacia em cada célula da grade, contando pontos a cada 0,1°. `so`: sem as bacias de cima."""
     lat0, dlat, nlat, lon0, dlon, nlon = grade
     soma: dict[int, float] = {}
-    for anel in (a for b in A_MONTANTE.get(bacia, (bacia,)) for a in contornos()["bacias"][b]):
+    for anel in (a for b in ((bacia,) if so else A_MONTANTE.get(bacia, (bacia,))) for a in contornos()["bacias"][b]):
         xs = np.arange(min(anel[::2]), max(anel[::2]), passo) + passo / 2
         ys = np.arange(min(anel[1::2]), max(anel[1::2]), passo) + passo / 2
         x, y = (m.ravel() for m in np.meshgrid(xs, ys))
@@ -222,6 +222,17 @@ def pesos_diaria() -> np.ndarray:
     w = np.zeros((len(BACIAS), DIARIA[2] * DIARIA[5]))
     for k, b in enumerate(BACIAS):
         f = _fracoes(b, DIARIA)
+        w[k, list(f)] = list(f.values())
+    return w
+
+
+@lru_cache(maxsize=1)
+def pesos_contorno() -> np.ndarray:
+    """Os de pesos_diaria com cada bacia só na área que o mapa contorna: o Paraná fica sem as de cima, que têm o contorno delas."""
+    w = pesos_diaria().copy()
+    for b in A_MONTANTE:
+        f, k = _fracoes(b, DIARIA, so=True), list(BACIAS).index(b)
+        w[k] = 0
         w[k, list(f)] = list(f.values())
     return w
 
@@ -261,10 +272,10 @@ def nas_cidades(c: Campo, onde: list[tuple[float, float]]) -> np.ndarray:
     return c.v[:, quais]
 
 
-def media_bacias(campos: np.ndarray) -> np.ndarray:
+def media_bacias(campos: np.ndarray, pesos: np.ndarray | None = None) -> np.ndarray:
     """[..., célula de DIARIA] em [..., bacia], pesado pela área, só com as células que têm dado. Falta metade da bacia, falta a bacia."""
     tem = np.isfinite(campos)
-    soma, area = (np.einsum("...c,bc->...b", x, pesos_diaria()) for x in (np.where(tem, campos, 0).astype(float), tem.astype(float)))
+    soma, area = (np.einsum("...c,bc->...b", x, pesos_diaria() if pesos is None else pesos) for x in (np.where(tem, campos, 0).astype(float), tem.astype(float)))
     with np.errstate(invalid="ignore", divide="ignore"):
         return np.where(area >= 0.5, soma / area, np.nan)
 

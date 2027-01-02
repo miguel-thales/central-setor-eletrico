@@ -57,7 +57,7 @@ Não há senha: quem estiver na mesma rede vê tudo, inclusive o que estiver na 
 | Entenda a operação | O que é cada conceito, com exemplos que você mexe e os números do dia |
 | Hidrologia | EAR e ENA por subsistema, REE e bacia; matriz de ENA desde 2000; reservatórios com volume, vazão e quanto cada um representa do armazenamento do subsistema |
 | ENA | A ENA bruta de cada ano hidrológico sobre os mesmos dias, com filtro de submercado, bacia, usina, mês e ano, em MWmed ou % da MLT; os últimos nove dias, de que bacia veio a mudança e a posição do ano desde 2000 |
-| Chuva observada | Mapas da chuva das últimas 24 horas e dos últimos 3, 7 e 14 dias pelo MERGE, a soma e o dia a dia de cada bacia, e a anomalia do GEFS e do ECMWF: o que cada um previa menos o que caiu |
+| Chuva observada | Mapas da chuva das últimas 24 horas e dos últimos 3, 7 e 14 dias pelo MERGE, com a média de cada bacia escrita nela, a soma e o dia a dia por bacia, e a anomalia do GEFS e do ECMWF: o que cada um previa menos o que caiu |
 | Carga e geração | Ano contra ano, geração por fonte, dia médio hora a hora e intercâmbio |
 | Carga líquida | A carga global menos eólica e solar: estimativa por dia e por hora até o 14º dia, com a folga e, até a sexta-feira, com a previsão do deck do DESSEM; o que já se mediu por subsistema, por que mudou e a rampa do fim da tarde |
 | Programa do dia | O que o ONS programou na véspera, por fonte e meia hora; por que cada térmica entra; o corte já programado; a carga medida contra a programada |
@@ -233,6 +233,7 @@ O RONI é o índice com que a NOAA classifica El Niño e La Niña desde fevereir
 - **O montado soma menos.** Em 40 dias de janeiro, fevereiro e novembro de 2026, ele deu de 81% a 90% do MERGE do dia; de 21/12/2026 a 01/01/2027, cerca de 55%. Como isso muda, a central monta também os dias que já têm o do INPE e mostra na página quanto um somou do outro nos últimos 14.
 - **A anomalia** é o previsto menos o observado, em mm. Cada período se compara com a rodada das 00Z de tantos dias antes quantos ele tem: os últimos 7 dias, com a de 7 dias atrás. O previsto é a média dos 31 cenários do GEFS e dos 50 do ECMWF, como eles publicam.
 - **Um pouco de excesso é o comum.** GEFS e ECMWF previram cerca de 30% mais chuva do que o MERGE mediu nos dias 1 a 7, e 45% mais nos dias 8 a 14.
+- **O número escrito no mapa** é a média da área em que ele está. Nas tabelas, Paraná até Itaipu inclui Paranaíba, Grande, Tietê e Paranapanema, como na ENA dele; no mapa, essas quatro têm o número delas, e o do Paraná é só o da área entre elas e Itaipu, 35% do total. A nota embaixo dos mapas dá os dois.
 - **Grades:** 0,25° no mapa de quanto choveu; 0,5° na anomalia e nas médias por bacia, para o observado e os dois modelos estarem nas mesmas células.
 - **Do ECMWF** vem só a soma de cada período, que são dois passos da rodada, uns 54 MB. O robô do site faz a conta e a versão local lê dele o resultado.
 

@@ -210,6 +210,7 @@ def test_dia_que_falta_tira_so_os_periodos_que_passam_por_ele():
     assert r["diario"]["mm"]["GRANDE"][8] is None and all(f["tema"] != "Últimos 7 dias" for f in r["fatos"])
     t = chuva_observada.mapa()
     assert np.isnan(ler_mapa(t["desenho"], t["desenho"], 3)).all() and ler_mapa(t["desenho"], t["desenho"], 1) == pytest.approx(6, abs=0.05)
+    assert t["numeros"]["observado"][1]["XINGU"] == pytest.approx(6) and t["numeros"]["observado"][2:] == [None, None]
 
 
 def test_sem_dado_a_rota_explica():
@@ -260,6 +261,16 @@ def test_mapa_traz_o_observado_e_o_erro_de_cada_modelo():
     np.testing.assert_allclose(ler_mapa(t["grade"], t["observado"], 1), 3 * x[celulas], atol=0.3)
     np.testing.assert_allclose(ler_mapa(t["grade"], t["modelos"]["gefs"], 1), 6 - 3 * x[celulas], atol=0.3)
     assert np.isnan(ler_mapa(t["grade"], t["modelos"]["gefs"], 0)).all()  # sem a rodada do período, fica sem cor
+
+
+def test_numero_do_mapa_e_o_da_area_em_que_ele_esta():
+    quatorze_dias(lambda k: np.where(grades.pesos_contorno()[BACIAS.index("PARANA")] > 0, 30.0, 5.0))  # chove forte só entre as quatro bacias de cima e Itaipu
+    gefs(ONTEM - timedelta(days=3), lambda k: np.full(DIARIA, 10.0))
+    n, r = chuva_observada.mapa()["numeros"], chuva_observada.resumo()["periodos"]
+    assert list(n) == ["observado", "gefs"] and [x["PARANA"] for x in n["observado"]] == pytest.approx([30, 90, 210, 420])
+    assert 10 < r[0]["observado"]["PARANA"] < 18  # nas tabelas, a bacia até Itaipu conta também as de cima
+    assert all(n["observado"][k][b] == p["observado"][b] for k, p in enumerate(r) for b in BACIAS if b != "PARANA")
+    assert n["gefs"][1] == pytest.approx(dict.fromkeys(BACIAS, 30)) and n["gefs"][0] is None  # sem a rodada do período, sem número
 
 
 # ---------------------------------------------------------------- no resto da central

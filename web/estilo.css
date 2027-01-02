@@ -181,6 +181,7 @@ figure { margin: 0; }
 .desenho text { font-size: 11px; fill: var(--tinta2); font-family: inherit; }
 .desenho .num { font-variant-numeric: tabular-nums; }
 .desenho .rotulo { fill: var(--tinta); font-size: 12px; }
+.desenho .valor { fill: var(--tinta); font-weight: 700; font-variant-numeric: tabular-nums; stroke: var(--quadro); stroke-width: 3px; stroke-linejoin: round; paint-order: stroke; pointer-events: none; } /* o claro em volta separa o número das cores escuras */
 .pe { display: flex; flex-wrap: wrap; gap: 3px 16px; margin-top: 8px; font-size: 12px; line-height: 1.45; color: var(--tinta2); align-items: baseline; }
 .pe .fonte { margin-right: auto; }
 .pe .ref { align-self: center; }

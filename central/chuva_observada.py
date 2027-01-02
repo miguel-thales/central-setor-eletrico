@@ -23,6 +23,10 @@ COMPARAVEIS = 5                       # dias com MERGE do dia e montado, no mín
 _TEMA = {1: "Últimas 24 horas", 7: "Últimos 7 dias"}
 
 
+def _por_bacia(v: np.ndarray | None, pesos: np.ndarray | None = None) -> dict | None:
+    return None if v is None else {b: _num(x, 2) for b, x in zip(grades.BACIAS, grades.media_bacias(v, pesos))}
+
+
 # ---------------------------------------------------------------- na grade
 
 def _previsto(modelo: str, rodada: date, n: int) -> np.ndarray | None:
@@ -77,6 +81,9 @@ def mapa() -> dict:
             saida["observado"] = parte
         else:
             saida["modelos"][m] = parte
+    # O número que o mapa escreve em cada bacia é a média da área em que ele está. No Paraná, é outro que o do resumo, que conta também as bacias de cima.
+    escritos = lambda campos: [_por_bacia(v, grades.pesos_contorno()) for v in campos]
+    saida["numeros"] = {"observado": escritos(p["mm"] for p in periodos), **{m: escritos(p["previstos"].get(m) for p in periodos) for m in saida["modelos"]}}
     return saida
 
 
@@ -135,11 +142,10 @@ def resumo() -> dict:
     c, m, bacias = _campos(), manifesto(), list(grades.BACIAS)
     iso = lambda d: d.isoformat()
     lido = lambda fonte, d: (m.get(f"chuva_{fonte}/{d}.npz") or {}).get("baixado")
-    por_bacia = lambda v: None if v is None else {b: _num(x, 2) for b, x in zip(bacias, grades.media_bacias(v))}
-    montado, diario = c["ate"] in c["montados"], {d: por_bacia(v["mm"]) for d, v in c["dias"].items()}
+    montado, diario = c["ate"] in c["montados"], {d: _por_bacia(v["mm"]) for d, v in c["dias"].items()}
     periodos = [{
-        "dias": p["dias"], "inicio": iso(p["rodada"]), "fim": iso(c["ate"]), "falta": [iso(d) for d in p["falta"]], "observado": por_bacia(p["mm"]),
-        "modelos": {k: {"rodada": iso(p["rodada"]), "mm": por_bacia(v), "ref": {"nome": NOMES[k], "rodada": f"{p['rodada']}T00:00Z", "lido": lido("ecmwf_somas" if k == "ecmwf" else k, p["rodada"])}} for k, v in p["previstos"].items()},
+        "dias": p["dias"], "inicio": iso(p["rodada"]), "fim": iso(c["ate"]), "falta": [iso(d) for d in p["falta"]], "observado": _por_bacia(p["mm"]),
+        "modelos": {k: {"rodada": iso(p["rodada"]), "mm": _por_bacia(v), "ref": {"nome": NOMES[k], "rodada": f"{p['rodada']}T00:00Z", "lido": lido("ecmwf_somas" if k == "ecmwf" else k, p["rodada"])}} for k, v in p["previstos"].items()},
     } for p in c["periodos"]]
     return {
         "ate": iso(c["ate"]), "montados": [iso(d) for d in c["montados"]], "montagem": _montagem(),

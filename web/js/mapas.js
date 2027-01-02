@@ -144,7 +144,8 @@ const posicao = (lat, lon) => {
 
 /**
  * op: { titulo, sub, fonte, nota, campo, valores (um por célula), cores: { limites, itens }, classe(v, i) quando a cor não sai só do valor,
- *   area: { sul, norte, oeste, leste }, contornos, estados (desenha), bacias (desenha e nomeia, com os estados), moldura: área com borda, unidade, casas, sinal, extra(i), mini, semLegenda }
+ *   area: { sul, norte, oeste, leste }, contornos, estados (desenha), bacias (desenha e nomeia, com os estados), numeros: { id da bacia: valor escrito nela },
+ *   moldura: área com borda, unidade, casas, sinal, extra(i), mini, semLegenda }
  */
 export function mapa(op) {
   const { campo, valores, cores, area: a, contornos, casas = 1, unidade = '' } = op;
@@ -189,6 +190,10 @@ export function mapa(op) {
       if (op.bacias) {
         const d = traco(contornos.bacias.flatMap((b) => b.aneis)), fio = op.mini ? 1 : 1.3; // o claro por baixo separa a linha das cores escuras
         g.append(s('path', { d, fill: 'none', stroke: 'var(--quadro)', 'stroke-width': fio + 1.4, opacity: 0.6 }), s('path', { d, fill: 'none', stroke: 'var(--tinta)', 'stroke-width': fio }));
+      }
+      if (op.numeros) {
+        const letra = 6.5 + larg / 70; // cresce menos que o mapa: quanto maior ele é, mais da bacia aparece em volta do número
+        for (const b of contornos.bacias) if (b.numero && op.numeros[b.id] != null) g.append(s('text', { x: f(px(b.numero[0])), y: f(py(b.numero[1]) + letra * 0.35), 'text-anchor': 'middle', class: 'valor', style: { 'font-size': `${letra.toFixed(1)}px` } }, formato(op.numeros[b.id])));
       }
     }
     if (op.moldura) g.append(s('rect', { x: px(op.moldura.oeste), y: py(op.moldura.norte), width: (op.moldura.leste - op.moldura.oeste) * k, height: (op.moldura.norte - op.moldura.sul) * k, fill: 'none', stroke: 'var(--tinta)', 'stroke-width': 1.2, 'stroke-dasharray': '5 4' }));

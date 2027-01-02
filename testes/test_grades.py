@@ -80,6 +80,16 @@ def test_mapas_dos_meses_so_levam_mar_no_mar():
     assert {b["id"] for b in mapas.MAPAS["contornos"]()["bacias"]} == set(grades.BACIAS)
 
 
+def test_numero_de_cada_bacia_fica_dentro_dela_e_longe_dos_outros():
+    bacias = mapas.MAPAS["contornos"]()["bacias"]
+    for b in bacias:
+        x, y = (np.array([v]) for v in b["numero"])
+        assert sum(bool(grades._dentro(x, y, anel)[0]) for anel in b["aneis"]) == 1, b["id"]
+    for i, a in enumerate(bacias):
+        for b in bacias[i + 1 :]:  # com sinal e três algarismos, um número ocupa 4,2° por 1,4° no mapa do celular
+            assert abs(a["numero"][0] - b["numero"][0]) > 4.19 or abs(a["numero"][1] - b["numero"][1]) > 1.4, (a["id"], b["id"])
+
+
 def test_sem_o_monitor_o_mapa_explica():
     historico()
     for nome in ("mar", "meses"):
@@ -136,6 +146,16 @@ def test_peso_diario_soma_um_e_cai_no_lugar_certo():
     np.testing.assert_allclose(w.sum(axis=1), 1)
     for k, b in enumerate(grades.BACIAS):
         assert (lat @ w[k], lon @ w[k]) == (pytest.approx(CENTROS[b][0], abs=1.5), pytest.approx(CENTROS[b][1], abs=1.5)), b
+
+
+def test_area_desenhada_do_parana_fica_sem_as_bacias_de_cima():
+    toda, so, ordem = grades.pesos_diaria(), grades.pesos_contorno(), list(grades.BACIAS)
+    k, cinco = ordem.index("PARANA"), [ordem.index(b) for b in grades.A_MONTANTE["PARANA"]]
+    np.testing.assert_allclose(so.sum(axis=1), 1)
+    np.testing.assert_array_equal(np.delete(so, k, 0), np.delete(toda, k, 0))
+    partes = np.linalg.lstsq(so[cinco].T, toda[k], rcond=None)[0]
+    np.testing.assert_allclose(partes @ so[cinco], toda[k], atol=1e-9)  # as cinco áreas, cada uma com o seu tamanho, fazem a bacia até Itaipu
+    assert partes.sum() == pytest.approx(1) and partes[-1] == pytest.approx(0.35, abs=0.02)
 
 
 def test_media_da_bacia_usa_so_as_celulas_com_dado():

@@ -91,10 +91,13 @@ const MAPAS = {
     montar(t, m, i) { const { u, v, ur, chao } = baixosNiveis(t, m, i); return { ...umidade(ur), chao, correntes: { u, v }, ler: (lat, lon) => (chao.em(lat, lon) < 850 ? [ALTO] : [[`${num(ur.em(lat, lon))}%`, 'de umidade'], vento(u, v, lat, lon)]) }; },
   },
   origem: {
-    nome: 'Chuva por sistema', rotas: ['chuva'], chuva: true, simbolos: [], mostrar: ['corredor', 'frentes', 'ciclones', 'bolivia', 'vcan'], sub: 'A cor é o sistema que mais choveu em cada ponto, somado a cada 6 horas, e o tom, quanto choveu. Os símbolos são os das 00Z, no meio do dia, ou os da média do período. A barra soma a área das 13 bacias.',
+    nome: 'Chuva por sistema', rotas: ['chuva'], chuva: true, simbolos: [], mostrar: ['corredor', 'frentes', 'ciclones', 'bolivia', 'vcan'],
+    sub: (media) => `A cor é o sistema que mais trouxe chuva a cada ponto, e o tom, quanto choveu. Os símbolos são os ${media ? 'da média do período, só dos sistemas que trouxeram chuva' : 'das 00Z, no meio do dia'}. A barra soma a área das 13 bacias.`,
     montar(t, m, i, c) {
       const g = t.chuva.grade, x = t.chuva.modelos[m], mm = quadroDe(x.mm, g, i - 1), dono = classesDe(x.classe, g, i - 1), ids = Object.keys(SISTEMAS), { limites } = i > DIAS ? POR_PERIODO : POR_DIA;
-      return { campos: [mm], paleta: ids.flatMap((id) => [0, 1, 2].map((k) => tomDe(id, k))), pintor: porDono(dono, limites.map(Math.sqrt)), semCheio: true, tituloPartes: 'De onde vem a chuva na área das 13 bacias', partes: ids.map((id, k) => ({ nome: SISTEMAS[id], cor: corDe(id), valor: c.q.modelos[m].partes[i - 1][k] })),
+      // na média de um período pode aparecer um corredor que nenhum dia teve: sem chuva dele no mapa, o contorno só confundiria
+      const pintado = new Set(), minimo = Math.sqrt(limites[0]); if (i > DIAS) mm.v.forEach((v, p) => { if (v >= minimo) pintado.add(ids[dono.v[p]]); });
+      return { ...(i > DIAS ? { mostrar: new Set(Object.entries({ corredor: 'corredor', ciclones: 'ciclone', bolivia: 'bolivia', vcan: 'vcan' }).filter(([, id]) => pintado.has(id)).map(([n]) => n)) } : {}), campos: [mm], paleta: ids.flatMap((id) => [0, 1, 2].map((k) => tomDe(id, k))), pintor: porDono(dono, limites.map(Math.sqrt)), semCheio: true, tituloPartes: 'De onde vem a chuva na área das 13 bacias', partes: ids.map((id, k) => ({ nome: SISTEMAS[id], cor: corDe(id), valor: c.q.modelos[m].partes[i - 1][k] })),
         ler: (lat, lon) => { const id = ids[dono.perto(lat, lon)]; return [[`${num(Math.max(0, mm.em(lat, lon)) ** 2)} mm`, ''], [null, SISTEMAS[id], rgb(corDe(id)), 'cheia']]; } };
     },
   },
@@ -161,12 +164,12 @@ function montar(c, base, id, t, m, k) {
 
 const MEDIA = 'Nas médias entram os campos de 6 em 6 horas do período. As frentes ficam de fora, porque andam de um dia para o outro.', PARANA = 'No Paraná, o número é só o da área desenhada, sem Paranaíba, Grande, Tietê e Paranapanema.';
 function painelDosMapas(c, base, id, t) {
-  const p = MAPAS[id], cab = cabecaDePainel(p.nome, p.sub), chaves = h('div'), nota = h('p', { class: 'fino', style: { 'margin-top': '8px' } }), telas = c.modelos.map((m) => [m, tela()]);
+  const p = MAPAS[id], sub = (media) => (typeof p.sub === 'function' ? p.sub(media) : p.sub), cab = cabecaDePainel(p.nome, sub(false)), chaves = h('div'), nota = h('p', { class: 'fino', style: { 'margin-top': '8px' } }), telas = c.modelos.map((m) => [m, tela()]);
   return {
     el: h('section', { class: 'quadro largo' }, cab, chaves, h('div', { class: 'minis mapas', 'data-coluna': 560, style: { '--colunas': telas.length } }, telas.map(([, x]) => x.el)), nota, pe(c.modelos.map((m) => c.q.modelos[m].ref), `Fonte: ${FONTE_MAPA}`)),
     ir(k) {
       const media = k > DIAS, simbolos = p.simbolos.map((x) => (Array.isArray(x) ? x : [x, SIMBOLOS[x][1]])).filter(([x]) => !media || !['frente', 'parada'].includes(x)), tons = media ? POR_PERIODO : POR_DIA;
-      cab.querySelector('h2').textContent = `${p.nome}, ${nomeDoQuadro(c, k)}`;
+      cab.querySelector('h2').textContent = `${p.nome}, ${nomeDoQuadro(c, k)}`; cab.querySelector('.fino').textContent = sub(media);
       chaves.replaceChildren(...[id === 'origem' ? legenda(legendaDeSistemas()) : null, legenda(id === 'origem' ? legendaDeTons(tons) : id === 'chuva' ? (media ? CHUVA_SOMA : CHUVA_DIA).itens.map((x) => ({ ...x, tipo: 'coluna' })) : p.classes.itens),
         simbolos.length ? h('ul', { class: 'legenda' }, simbolos.map(([x, nome]) => h('li', {}, simbolo(x), nome))) : null].filter(Boolean));
       nota.textContent = [media && !p.chuva ? MEDIA : '', id === 'chuva' ? PARANA : ''].filter(Boolean).join(' ');
@@ -201,7 +204,7 @@ async function mapas(c, params) {
     });
   };
   await abrir(id);
-  return [h('div', { class: 'filtros', style: { margin: '8px 0 12px' } }, segmentos({ rotulo: 'Mapa', valor: id, opcoes: Object.entries(MAPAS).map(([v, p]) => [v, p.nome]), aoMudar: abrir }),
+  return [h('div', { class: 'filtros', style: { margin: '8px 0 12px' } }, segmentos({ rotulo: 'Mapa', classe: 'segmentos em-fileiras', valor: id, opcoes: Object.entries(MAPAS).map(([v, p]) => [v, p.nome]), aoMudar: abrir }),
     segmentos({ rotulo: 'Período', valor: k > DIAS ? k : 'dia', opcoes: [['dia', 'Um dia'], ...c.q.periodos.map(([a, b], i) => [DIAS + 1 + i, `Dias ${a} a ${b}`])], aoMudar: (v) => { parar(); ir(v === 'dia' ? Math.max(ultimo, minimo()) : v); } }), regua), alvo];
 }
 
@@ -239,7 +242,7 @@ const faixaDoDia = faixaDe(POR_DIA.limites);
 function origemPorDia(c, m) {
   const q = c.q.modelos[m], ids = Object.keys(SISTEMAS), nulo = tom('--chuva0');
   return matriz({
-    titulo: `${q.nome}: o que traz a chuva de cada dia`, sub: 'Chuva média na área de cada bacia, em mm. A cor é o sistema que mais choveu no dia.', ref: [q.ref], fonte: FONTE, nomeLinhas: 'Bacia', alt: 24, casas: 1, folga: 2, classes: [...legendaDeSistemas(), ...legendaDeTons(POR_DIA)],
+    titulo: `${q.nome}: o que traz a chuva de cada dia`, sub: 'Chuva média na área de cada bacia, em mm. A cor é o sistema que mais trouxe chuva no dia.', ref: [q.ref], fonte: FONTE, nomeLinhas: 'Bacia', alt: 24, casas: 1, folga: 2, classes: [...legendaDeSistemas(), ...legendaDeTons(POR_DIA)],
     linhas: c.q.bacias.map(comSubsistema), colunas: Array.from({ length: DIAS }, (_, d) => dia(c.data(m, d + 1))), curtas: Array.from({ length: DIAS }, (_, d) => c.data(m, d + 1).slice(8)), grupos: c.q.periodos.map(([a, b], i) => ({ nome: `${i ? '' : 'Dias '}${a} a ${b}`, n: b - a + 1 })),
     tituloCelula: (i, d) => `${c.q.bacias[i].nome}, ${comAno(c.data(m, d + 1))}`,
     celula: (i, d) => {
@@ -335,7 +338,7 @@ export default async function campos(params) {
   return [
     cabeca('Campos meteorológicos', 'Os sistemas do tempo que o GFS e o ECMWF põem na América do Sul nos próximos 14 dias, e a chuva que cada um leva às bacias.', c.modelos.map((m) => q.modelos[m].ref)),
     ...avisos(c), fatos(q.fatos), ...(await mapas(c, params)), h('div', { class: 'quebra-nomes' }, calendario(c)),
-    secao('De onde vem a chuva de cada bacia', null, h('div', { class: 'grade', style: { 'margin-top': '12px' } }, c.modelos.map((m) => origemPorDia(c, m))), origemDaSoma(c)),
+    secao('De onde vem a chuva de cada bacia', null, h('div', { class: 'grade', style: { 'margin-top': '12px' } }, c.modelos.map((m) => origemPorDia(c, m))), h('div', { style: { 'margin-top': '32px' } }, origemDaSoma(c))),
     secao('O que é cada sistema e como a central o acha', null, criterios(q)),
     secao('Como ler', null, notas(comoLer(q)), h('p', { class: 'fino' }, 'GFS: NOAA, domínio público. ', q.modelos.ecmwf ? [`ECMWF: Copyright © ${ano} European Centre for Medium-Range Weather Forecasts, `, fora('https://www.ecmwf.int', 'www.ecmwf.int'), ', licença ', fora(CC_BY, 'CC BY 4.0'), '. O ECMWF não responde por erro ou omissão nos dados. '] : null,
       'A central modificou os dados: células maiores, médias por período e por bacia, e os sistemas achados por regra.')),

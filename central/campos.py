@@ -155,7 +155,7 @@ def _tem() -> list[str]:
 
 
 def mapa(grupo: str) -> dict:
-    """Os campos de um dos mapas, [quadro, latitude, longitude], em cada modelo. A chuva vai em raiz quadrada, com o sistema que mais choveu em cada célula."""
+    """Os campos de um dos mapas, [quadro, latitude, longitude], em cada modelo. A chuva vai em raiz quadrada, com o sistema que mais trouxe chuva a cada célula."""
     modelos = {m: _abrir(m) for m in _tem()}
     if grupo == "chuva":
         return {"grade": GRADE_CHUVA, "modelos": {m: {"mm": _em_letras(np.sqrt(z["mm"]), 0.1), "classe": _escrever(z["classe"])} for m, z in modelos.items()}}

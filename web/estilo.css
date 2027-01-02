@@ -459,6 +459,11 @@ a.placa:focus-visible { outline-offset: -3px; border-radius: 3px; }
 }
 @container folha (max-width: 843px) { .placas:has(> :nth-child(4):last-child) { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @container folha (min-width: 624px) and (max-width: 1103px) { .minis:not(.mapas):has(> :nth-child(4):last-child), .mapas[style*="--colunas: 4"] { grid-template-columns: repeat(2, minmax(0, 1fr)); } } /* quatro gráficos ficam dois a dois */
+@container folha (min-width: 624px) and (max-width: 883px) { /* os seis mapas dos campos meteorológicos não cabem em uma fileira: ficam em duas, todos à vista */
+  .segmentos.em-fileiras { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .segmentos.em-fileiras > :nth-child(3n + 1) { border-left: 0; }
+  .segmentos.em-fileiras > :nth-child(n + 4) { border-top: 1px solid var(--borda); }
+}
 @container folha (max-width: 1223px) { .cascata.larga { grid-template-columns: minmax(0, 1fr); } .cascata.larga .curvas { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @container folha (max-width: 983px) {
   .cascata, .cascata.larga .curvas { grid-template-columns: minmax(0, 1fr); }
@@ -489,7 +494,11 @@ a.placa:focus-visible { outline-offset: -3px; border-radius: 3px; }
   .segmentos:has(> :nth-child(12):last-child) > button { padding: 5px 0; }
   .segmentos > button:nth-child(7):nth-last-child(6) { border-left: 0; }
   .segmentos:has(> :nth-child(12):last-child) > :nth-child(n + 7) { border-top: 1px solid var(--borda); }
-  .filtros > :has(.escolhas) { flex: 1 1 100%; }
+  .segmentos.em-fileiras { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); } /* e aqui em três */
+  .segmentos.em-fileiras > button { padding: 5px 4px; white-space: normal; line-height: 1.2; }
+  .segmentos.em-fileiras > :nth-child(odd) { border-left: 0; }
+  .segmentos.em-fileiras > :nth-child(n + 3) { border-top: 1px solid var(--borda); }
+  .filtros > :has(.escolhas, .em-fileiras) { flex: 1 1 100%; }
   .escolhas summary { max-width: none; }
   .escolhas .abertas { position: static; width: auto; max-width: none; margin-top: 4px; box-shadow: none; }
   dl.ficha { grid-template-columns: 1fr; gap: 0; }

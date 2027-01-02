@@ -247,7 +247,7 @@ function frente(p, tipo, tam = 1) {
 function vortice(x, y, letra, cor, r = 10) {
   const anti = letra === 'A', [a, b] = [40, 320].map((g) => (anti ? g : 180 - g) * RAD), em = (q) => [x + r * Math.cos(q), y - r * Math.sin(q)], [x1, y1] = em(a), [x2, y2] = em(b), t = anti ? 1 : -1;
   const arco = `M${f1(x1)} ${f1(y1)}A${r} ${r} 0 1 ${anti ? 0 : 1} ${f1(x2)} ${f1(y2)}`, ponta = seta(x2, y2, -t * Math.sin(b), -t * Math.cos(b), r * 0.85, 0.55);
-  return s('g', {}, s('circle', { cx: x, cy: y, r: r + 2, fill: '#fff', opacity: 0.82 }), s('path', { d: arco, fill: 'none', stroke: cor, 'stroke-width': 2.2 }), s('path', { d: ponta, fill: cor }),
+  return s('g', { class: 'vortice-da-carta' }, s('circle', { cx: x, cy: y, r: r + 2, fill: '#fff', opacity: 0.82 }), s('path', { d: arco, fill: 'none', stroke: cor, 'stroke-width': 2.2 }), s('path', { d: ponta, fill: cor }),
     s('text', { x, y: y + 4.2, 'text-anchor': 'middle', style: { fill: cor, 'font-size': '12px', 'font-weight': 700 } }, letra));
 }
 const jato = (p, tam = 1) => { const [x, y, dx, dy] = aCada(p, 1e9, Math.max(1, comprimento(p) - 1))[0] || [...p.at(-1), 1, 0]; return s('g', {}, s('path', { d: curva(p), fill: 'none', stroke: '#fff', 'stroke-width': 9 * tam, 'stroke-linecap': 'round', opacity: 0.75 }), s('path', { d: curva(p), fill: 'none', stroke: 'var(--sis-jato)', 'stroke-width': 5.5 * tam, 'stroke-linecap': 'round' }), s('path', { d: seta(x, y, dx, dy, 17 * tam, 0.5), fill: 'var(--sis-jato)', stroke: '#fff', 'stroke-width': 1 })); };
@@ -302,37 +302,38 @@ export function carta(op) {
     const niveis = op.isolinhas ? isolinhas(op.isolinhas.campo, op.isolinhas.passo, larg, alto).filter(([, l]) => comprimento(l) > 40) : [];
     if (niveis.length) g.append(s('path', { d: niveis.map(([, l]) => reta(l)).join(''), fill: 'none', stroke: 'var(--tinta)', 'stroke-width': op.isolinhas.fio || 1.2, opacity: 0.72 }));
 
-    // Os nomes se afastam uns dos outros e dos símbolos: cada um tenta alguns lugares em volta do ponto e fica no primeiro vago.
+    // Os nomes se afastam uns dos outros e dos símbolos: cada um tenta alguns lugares em volta dos seus pontos e fica no primeiro vago. Sem vaga, fica onde cobre menos:
+    // em cima de uma linha ainda se lê, e por isso a letra de um centro e outro nome pesam mais.
     const grau = larg < 420 ? 20 : 10, paralelos = [], meridianos = [];
     for (let lat = -50; lat <= 0; lat += grau) paralelos.push(lat);
     for (let lon = -90; lon <= -30; lon += grau) meridianos.push(lon);
     const caixas = [...paralelos.map((lat) => ({ x: 0, y: py(lat) - 7, w: 32, a: 14 })), ...meridianos.map((lon) => ({ x: px(lon) - 15, y: alto - 17, w: 30, a: 17 }))], sobra = ({ x, y, w, a }) => Math.max(0, 3 - x) + Math.max(0, x + w - larg + 3) + Math.max(0, 3 - y) + Math.max(0, y + a - alto + 3);
-    const cobre = (b) => caixas.reduce((t, c) => t + Math.max(0, Math.min(b.x + b.w, c.x + c.w) - Math.max(b.x, c.x)) * Math.max(0, Math.min(b.y + b.a, c.y + c.a) - Math.max(b.y, c.y)), 0) + 40 * sobra(b);
-    const nomes = s('g', {}), escrever = (x, y, linhas, { perto = 12, cor, lugares } = {}) => {
+    const cobre = (b, igual) => caixas.reduce((t, c) => t + (igual ? 1 : c.peso || 1) * Math.max(0, Math.min(b.x + b.w, c.x + c.w) - Math.max(b.x, c.x)) * Math.max(0, Math.min(b.y + b.a, c.y + c.a) - Math.max(b.y, c.y)), 0) + 40 * sobra(b);
+    const nomes = s('g', {}), escrever = (pontos, linhas, { perto = 12, cor, lugares } = {}) => {
       const w = Math.max(...linhas.map((l) => largura(l, LETRA))) + 4, a = 12.5 * linhas.length, dx = perto + w / 2, dy = perto + a / 2 - 1;
-      const onde = (lugares || [[0, dy], [0, -dy], [dx, 0], [-dx, 0], [dx * 0.75, dy], [-dx * 0.75, dy], [dx * 0.75, -dy], [-dx * 0.75, -dy], [0, dy + 13], [0, -dy - 13]]).map(([p, r]) => ({ x: x + p - w / 2, y: y + r - a / 2, w, a }));
+      const onde = pontos.flatMap(([x, y]) => (lugares || [[0, dy], [0, -dy], [dx, 0], [-dx, 0], [dx * 0.75, dy], [-dx * 0.75, dy], [dx * 0.75, -dy], [-dx * 0.75, -dy], [0, dy + 13], [0, -dy - 13]]).map(([p, r]) => ({ x: x + p - w / 2, y: y + r - a / 2, w, a })));
       let melhor = onde[0], menos = Infinity;
       for (const b of onde) { const c = cobre(b); if (c < menos) { melhor = b; menos = c; } if (!c) break; }
       const bx = Math.max(3, Math.min(larg - w - 3, melhor.x)), by = Math.max(3, Math.min(alto - a - 3, melhor.y));
-      caixas.push({ ...melhor, x: bx, y: by });
+      caixas.push({ ...melhor, x: bx, y: by, peso: 3 });
       linhas.forEach((l, i) => nomes.append(s('text', { x: f1(bx + w / 2), y: f1(by + 10 + 12.5 * i), 'text-anchor': 'middle', class: 'nome-da-carta', style: cor ? { fill: cor } : null }, l)));
     };
-    const ocupar = (x, y, r) => caixas.push({ x: x - r, y: y - r, w: 2 * r, a: 2 * r }), ver = (n) => mostrar.has(n), kmh = (v) => num(3.6 * v), meio = (p) => aCada(p, 1e9, comprimento(p) / 2)[0] || [...p[p.length >> 1], 1, 0];
+    const ocupar = (x, y, r, peso) => caixas.push({ x: x - r, y: y - r, w: 2 * r, a: 2 * r, peso }), ver = (n) => mostrar.has(n), kmh = (v) => num(3.6 * v), trechos = (p) => [0.5, 0.25, 0.75, 0.12, 0.88].map((f) => aCada(p, 1e9, comprimento(p) * f)[0] || [...p[p.length >> 1], 1, 0]), meio = (p) => trechos(p)[0];
     const adiar = [];
-    if (q && ver('corredor') && q.corredor) { const p = naTela(q.corredor); g.append(corredor(faixa(p, op.alcance.corredor * k), op.semCheio ? 0 : 0.2)); const [x, y] = meio(p); adiar.push([1, () => escrever(x, y, op.zcas ? ['Corredor de umidade', 'padrão de ZCAS'] : ['Corredor de umidade'], { perto: 2, lugares: [[0, 0], [0, 16], [0, -16], [-40, -14], [40, 14], [-60, -24], [60, 24]], cor: 'var(--sis-corredor-texto)' })]); }
+    if (q && ver('corredor') && q.corredor) { const p = naTela(q.corredor); g.append(corredor(faixa(p, op.alcance.corredor * k), op.semCheio ? 0 : 0.2)); adiar.push([1, () => escrever(trechos(p), op.zcas ? ['Corredor de umidade', 'padrão de ZCAS'] : ['Corredor de umidade'], { perto: 2, lugares: [[0, 0], [0, 16], [0, -16]], cor: 'var(--sis-corredor-texto)' })]); }
     if (q && ver('cavados')) for (const l of q.cavados) g.append(cavado(naTela(l)));
-    if (q && ver('jatos')) for (const j of q.jatos) { const p = naTela(j.linha); if (p.at(-1)[0] > larg - 6) p.pop(); const [x, y] = meio(p); /* a ponta da seta fica dentro do mapa */ g.append(jato(p)); aCada(p, 12).forEach(([a, b]) => ocupar(a, b, 4)); adiar.push([3, () => escrever(x, y, [`Jato ${j.nome} ${kmh(j.max)} km/h`], { perto: 7, cor: 'var(--sis-jato-texto)' })]); }
-    if (q && ver('jbn') && q.jbn) { const p = naTela(q.jbn.linha), [x, y] = meio(p); g.append(corrente(p)); p.forEach(([a, b], i) => { if (i % 3 === 0) ocupar(a, b, 4); }); adiar.push([4, () => escrever(x, y, ['Jato de baixos níveis', `${kmh(q.jbn.max)} km/h`], { perto: 7, lugares: [[-64, 0], [64, 0], [-64, 18], [64, 18], [-64, -18], [64, -18]], cor: 'var(--sis-jbn)' })]); }
-    if (q && ver('frentes')) for (const f of q.frentes) { const p = naTela(f.linha), [x, y] = meio(p); g.append(frente(p, f.tipo)); aCada(p, 16).forEach(([a, b]) => ocupar(a, b, 5)); adiar.push([2, () => escrever(x, y, [f.tipo === 'fria' ? 'Frente fria' : 'Frente estacionária'], { perto: 9, cor: 'var(--sis-frente)' })]); }
-    const centro = (lon, lat, letra, cor, n, linhas) => { const [x, y] = [px(lon), py(lat)]; g.append(vortice(x, y, letra, cor)); ocupar(x, y, 11); adiar.push([n, () => escrever(x, y, linhas, { perto: 13, cor })]); };
+    if (q && ver('jatos')) for (const j of q.jatos) { const p = naTela(j.linha); if (p.at(-1)[0] > larg - 6) p.pop(); /* a ponta da seta fica dentro do mapa */ g.append(jato(p)); aCada(p, 12).forEach(([a, b]) => ocupar(a, b, 4)); adiar.push([3, () => escrever(trechos(p), [`Jato ${j.nome} ${kmh(j.max)} km/h`], { perto: 7, cor: 'var(--sis-jato-texto)' })]); }
+    if (q && ver('jbn') && q.jbn) { const p = naTela(q.jbn.linha), [x, y] = meio(p); g.append(corrente(p)); p.forEach(([a, b], i) => { if (i % 3 === 0) ocupar(a, b, 4); }); adiar.push([4, () => escrever([[x, y]], ['Jato de baixos níveis', `${kmh(q.jbn.max)} km/h`], { perto: 7, lugares: [[-64, 0], [64, 0], [-64, 18], [64, 18], [-64, -18], [64, -18]], cor: 'var(--sis-jbn)' })]); }
+    if (q && ver('frentes')) for (const f of q.frentes) { const p = naTela(f.linha); g.append(frente(p, f.tipo)); aCada(p, 16).forEach(([a, b]) => ocupar(a, b, 5)); adiar.push([2, () => escrever(trechos(p), [f.tipo === 'fria' ? 'Frente fria' : 'Frente estacionária'], { perto: 9, cor: 'var(--sis-frente)' })]); }
+    const centro = (lon, lat, letra, cor, n, linhas) => { const [x, y] = [px(lon), py(lat)]; g.append(vortice(x, y, letra, cor)); ocupar(x, y, 11, 4); adiar.push([n, () => escrever([[x, y]], linhas, { perto: 13, cor })]); };
     if (q && ver('bolivia') && q.bolivia) centro(q.bolivia[0], q.bolivia[1], 'A', 'var(--sis-bolivia-fio)', 0, ['Alta da Bolívia']);
     if (q && ver('vcan') && q.vcan) centro(q.vcan[0], q.vcan[1], 'B', 'var(--sis-vcan)', 0, ['VCAN']);
     if (q && ver('divergencia') && q.divergencia) {
       const [x, y] = [px(q.divergencia[0]), py(q.divergencia[1])];
       g.append(s('path', { d: [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b]) => `M${f1(x + 3 * a)} ${f1(y + 3 * b)}L${f1(x + 9 * a)} ${f1(y + 9 * b)}${seta(x + 10 * a, y + 10 * b, a, b, 5)}`).join(''), fill: 'var(--tinta)', stroke: 'var(--tinta)', 'stroke-width': 1.3 }));
-      ocupar(x, y, 12); adiar.push([5, () => escrever(x, y, ['Divergência: favorece chuva'], { perto: 13 })]);
+      ocupar(x, y, 12, 4); adiar.push([5, () => escrever([[x, y]], ['Divergência: favorece chuva'], { perto: 13 })]);
     }
-    const letra = (lon, lat, l, cor, n, linhas) => { const [x, y] = [px(lon), py(lat)]; g.append(s('text', { x: f1(x), y: f1(y + 5.5), 'text-anchor': 'middle', class: 'centro-da-carta', style: cor ? { fill: cor } : null }, l)); ocupar(x, y, 7); adiar.push([n, () => escrever(x, y, linhas, { perto: 8, cor })]); };
+    const letra = (lon, lat, l, cor, n, linhas) => { const [x, y] = [px(lon), py(lat)]; g.append(s('text', { x: f1(x), y: f1(y + 5.5), 'text-anchor': 'middle', class: 'centro-da-carta', style: cor ? { fill: cor } : null }, l)); ocupar(x, y, 7, 4); adiar.push([n, () => escrever([[x, y]], linhas, { perto: 8, cor })]); };
     if (q && ver('baixas')) for (const b of q.baixas) letra(b.lon, b.lat, 'B', b.nome === 'ciclone' ? 'var(--sis-ciclone-texto)' : null, b.nome === 'ciclone' ? 1 : 6, [`${{ ciclone: 'Ciclone', termica: 'Baixa térmica', sotavento: 'Baixa' }[b.nome]} ${b.hpa} hPa`]);
     if (q && ver('ciclones')) for (const b of q.baixas) if (b.nome === 'ciclone') letra(b.lon, b.lat, 'B', 'var(--sis-ciclone-texto)', 1, [`Ciclone ${b.hpa} hPa`]);
     if (q && ver('altas')) for (const [lon, lat, v] of q.altas) letra(lon, lat, 'A', null, 7, [`Alta ${v} hPa`]);
@@ -347,7 +348,7 @@ export function carta(op) {
       if (comprimento(l) < 110) continue;
       const t = op.isolinhas.rotulo(v), w = largura(t, NUMERO) + 2;
       let melhor = null;
-      for (const [x, y, dx, dy] of aCada(l, 22, 30)) { const b = { x: x - w / 2, y: y - 6, w, a: 12 }, c = cobre({ x: b.x - 7, y: b.y - 7, w: w + 14, a: 26 }) + 30 * Math.abs(dy); if (!melhor || c < melhor.c) melhor = { c, b, x, y, g: Math.atan2(dx < 0 ? -dy : dy, Math.abs(dx)) / RAD }; }
+      for (const [x, y, dx, dy] of aCada(l, 22, 30)) { const b = { x: x - w / 2, y: y - 6, w, a: 12 }, c = cobre({ x: b.x - 7, y: b.y - 7, w: w + 14, a: 26 }, true) + 30 * Math.abs(dy); if (!melhor || c < melhor.c) melhor = { c, b, x, y, g: Math.atan2(dx < 0 ? -dy : dy, Math.abs(dx)) / RAD }; }
       if (!melhor || melhor.c > 32) continue;
       caixas.push(melhor.b);
       nomes.append(s('text', { x: f1(melhor.x), y: f1(melhor.y + 3.5), 'text-anchor': 'middle', class: 'nivel-da-carta', transform: `rotate(${f1(melhor.g)} ${f1(melhor.x)} ${f1(melhor.y)})` }, t));

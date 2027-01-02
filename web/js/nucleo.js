@@ -191,8 +191,8 @@ export function botoesExportar(nome, pegar, nota = '') {
 
 // ---------------------------------------------------------------- controles
 
-export function segmentos({ rotulo, opcoes, valor, aoMudar }) {
-  const g = h('div', { class: 'segmentos', role: 'group', 'aria-label': rotulo }, opcoes.map(([v, nome]) =>
+export function segmentos({ rotulo, opcoes, valor, aoMudar, classe = 'segmentos' }) {
+  const g = h('div', { class: classe, role: 'group', 'aria-label': rotulo }, opcoes.map(([v, nome]) =>
     h('button', { type: 'button', 'aria-pressed': String(v === valor), onclick: (e) => {
       if (e.currentTarget.getAttribute('aria-pressed') === 'true') return;
       for (const b of g.children) b.setAttribute('aria-pressed', String(b === e.currentTarget));

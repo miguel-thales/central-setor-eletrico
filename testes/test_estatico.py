@@ -7,7 +7,7 @@ import pytest
 
 from central import atualizacao, config, estatico, externos, regulatorio
 from central.deposito import salvar_json
-from central.fontes import temperatura, vento as fonte_vento
+from central.fontes import chuva, temperatura, vento as fonte_vento
 from central.fontes.modelos import salvar
 from central.rede import registrar_pausa
 
@@ -33,7 +33,7 @@ def test_grava_e_regrava(tmp_path, poucas):
     assert not (alvo / "dados" / "sobra.json").exists()
     assert json.loads((alvo / "dados" / "serie" / "a" / "b.json").read_text()) == {"x": [1, None]}
     licencas = (alvo / "dados" / "LICENCAS.txt").read_text("utf-8")
-    assert "opendatacommons.org/licenses/odbl" in licencas and "© ESA WorldCover project 2021" in licencas
+    assert "opendatacommons.org/licenses/odbl" in licencas and "© ESA WorldCover project 2021" in licencas and "INPE/CPTEC" in licencas
 
 
 def test_leva_pronta_a_temperatura_do_ecmwf(tmp_path, poucas):
@@ -43,6 +43,15 @@ def test_leva_pronta_a_temperatura_do_ecmwf(tmp_path, poucas):
     estatico.exportar(str(tmp_path / "copia"), lambda m: None)
     prontas = sorted(a.name for a in (tmp_path / "copia/dados/pronto/temperatura_ecmwf").iterdir())
     assert prontas == [f"2026-12-{d}.npz" for d in (23, 24, 25, 26)]
+
+
+def test_leva_prontas_as_somas_da_chuva_do_ecmwf(tmp_path, poucas):
+    """E o que custa 54 MB por período, que Chuva observada compara com o que caiu."""
+    for dia in (1, 8):
+        salvar(chuva.pasta("ecmwf_somas"), date(2027, 1, dia), dias7=np.zeros(3))
+    estatico.exportar(str(tmp_path / "copia"), lambda m: None)
+    prontas = sorted((tmp_path / "copia/dados/pronto/chuva_ecmwf").iterdir())
+    assert [a.name for a in prontas] == ["2027-01-01.npz", "2027-01-08.npz"] and prontas[0].read_bytes() == (chuva.pasta("ecmwf_somas") / "2027-01-01.npz").read_bytes()
 
 
 def test_leva_pronto_o_vento(tmp_path, poucas):

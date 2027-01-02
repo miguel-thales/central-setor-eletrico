@@ -15,8 +15,9 @@ import time
 import traceback
 from pathlib import Path
 
-from . import carga_prevista, cascatas, catalogo, ena, forma, gsf, indices, intercambio, liquida, mapas, operacao, painel, pld_estimado, pmo, previsao, programa, quinzena, radar, referencias, regulatorio, series, similaridade, sobra, temperatura, vento
+from . import carga_prevista, cascatas, catalogo, chuva_observada, ena, forma, gsf, indices, intercambio, liquida, mapas, operacao, painel, pld_estimado, pmo, previsao, programa, quinzena, radar, referencias, regulatorio, series, similaridade, sobra, temperatura, vento
 from .atualizacao import situacao
+from .fontes import merge
 from .fontes import temperatura as fonte
 from .fontes import vento as fonte_vento
 from .servidor import WEB, _conjunto, _lista_catalogo, texto_json
@@ -42,6 +43,10 @@ ele traz a data do deck, a hora em que o modelo rodou e a hora da leitura. Em in
 A pasta mapa/ traz o relevo do ETOPO 2022 (NOAA) e os rios e lagos do Natural Earth, reduzidos pela central. Os dois são de domínio público. Nela, satelite.webp e perto/ são a imagem do Sentinel-2:
 © ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium, Creative Commons Atribuição 4.0 (https://creativecommons.org/licenses/by/4.0/).
 A central reduziu, clareou e sombreou a imagem, pintou as represas e completou a água da costa, onde a imagem acaba. bacias.json vem das bacias hidrográficas do IBGE, de 2021, simplificadas; a divisa entre o Paranaíba e o Paraná é cálculo da central.
+
+chuva-observada, mapa/chuva-observada e serie/chuva.merge usam o MERGE, do INPE/CPTEC (https://ftp.cptec.inpe.br/modelos/tempo/MERGE/GPM), Creative Commons Atribuição 4.0
+(https://creativecommons.org/licenses/by/4.0/), como informa o catálogo do INPE (https://data.inpe.br/bdc/stac/v1/collections/prec_merge_daily-1), modificado pela central: somas por período, médias por bacia e
+em células maiores e, no último dia, seis horas do GFS (NOAA) no lugar das que ainda não saíram. Referência: Rozante e outros (2010), https://doi.org/10.1175/2010WAF2222325.1.
 
 Os demais vêm de ONS e CCEE (Creative Commons Atribuição), NOAA (domínio público), ECMWF, Copernicus, CHIRPS e UNIFEI.
 Os créditos completos estão na página Fontes.
@@ -110,7 +115,7 @@ def rotas() -> dict[str, object]:
         "situacao": _situacao, "resumo": painel.resumo, "reservatorios": painel.reservatorios, "merito": painel.merito,
         "series": lambda: [s for s in publicas if s["id"] not in FORA],
         "radar": radar.resumo, "ena": ena.resumo, "programa": programa.resumo, "carga-prevista": carga_prevista.resumo, "carga-liquida-prevista": liquida.prevista, "pld-estimado": pld_estimado.resumo, "sobra": sobra.resumo, "forma": forma.resumo, "pmo": pmo.resumo, "gsf": gsf.resumo,
-        "clima": indices.resumo, "previsao": previsao.resumo, "quinzena": quinzena.resumo, "temperatura": temperatura.resumo, "temperatura-meses": temperatura.meses, "referencias": referencias.referencias, **{f"mapa/{k}": f for k, f in mapas.MAPAS.items()},
+        "clima": indices.resumo, "previsao": previsao.resumo, "quinzena": quinzena.resumo, "chuva-observada": chuva_observada.resumo, "temperatura": temperatura.resumo, "temperatura-meses": temperatura.meses, "referencias": referencias.referencias, **{f"mapa/{k}": f for k, f in mapas.MAPAS.items()},
         "expansao": regulatorio.expansao, "leiloes": regulatorio.leiloes, "limites": regulatorio.limites_pld,
         "decisoes-filtros": regulatorio.filtros_decisoes, "tarifas-filtros": regulatorio.filtros_tarifas,
         "catalogo": _lista_catalogo, **rotas_aneel(), **rotas_ena(),
@@ -187,6 +192,10 @@ def exportar(pasta: str, aviso=print) -> Path:
         pronta = destino / "dados" / "pronto" / "temperatura_ecmwf" / f"{r}.npz"
         pronta.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(fonte.pasta("ecmwf") / pronta.name, pronta)
+    for a in merge.somas_guardadas():  # e daqui a chuva que o ECMWF previu para os últimos dias: outros 200 MB, em arquivos de uns 15 kB
+        pronta = destino / "dados" / "pronto" / "chuva_ecmwf" / a.name
+        pronta.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(a, pronta)
     for m in vento.MODELOS:
         if fonte_vento.arquivo(m).exists():
             (destino / "dados" / "pronto").mkdir(parents=True, exist_ok=True)

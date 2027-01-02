@@ -57,6 +57,7 @@ Não há senha: quem estiver na mesma rede vê tudo, inclusive o que estiver na 
 | Entenda a operação | O que é cada conceito, com exemplos que você mexe e os números do dia |
 | Hidrologia | EAR e ENA por subsistema, REE e bacia; matriz de ENA desde 2000; reservatórios com volume, vazão e quanto cada um representa do armazenamento do subsistema |
 | ENA | A ENA bruta de cada ano hidrológico sobre os mesmos dias, com filtro de submercado, bacia, usina, mês e ano, em MWmed ou % da MLT; os últimos nove dias, de que bacia veio a mudança e a posição do ano desde 2000 |
+| Chuva observada | Mapas da chuva das últimas 24 horas e dos últimos 3, 7 e 14 dias pelo MERGE, a soma e o dia a dia de cada bacia, e a anomalia do GEFS e do ECMWF: o que cada um previa menos o que caiu |
 | Carga e geração | Ano contra ano, geração por fonte, dia médio hora a hora e intercâmbio |
 | Carga líquida | A carga global menos eólica e solar: estimativa por dia e por hora até o 14º dia, com a folga e, até a sexta-feira, com a previsão do deck do DESSEM; o que já se mediu por subsistema, por que mudou e a rampa do fim da tarde |
 | Programa do dia | O que o ONS programou na véspera, por fonte e meia hora; por que cada térmica entra; o corte já programado; a carga medida contra a programada |
@@ -213,7 +214,9 @@ A central divide a geração hidráulica do SIN, que o ONS publica todo dia, pel
 | NOAA, GEFS | Chuva, temperatura e vento previstos dia a dia até 15 dias, média de 31 cenários. Só a rodada das 00Z, que fica pronta de madrugada |
 | [ECMWF](https://www.ecmwf.int/en/forecasts/datasets/open-data) | Chuva prevista por semana operativa até 14 dias e temperatura dia a dia até 15, 50 cenários; vento de 6 em 6 horas até 15 dias, um cenário. Só a rodada das 00Z. A chuva são cerca de 110 MB por dia; a temperatura, 800 MB; o vento, com o do GEFS, uns 120 MB. Temperatura e vento só o robô do site baixa: a versão local lê dele o resultado pronto. `ecmwf = false` em `config.toml` desliga as três |
 | NOAA, boletins dos aeroportos (METAR) | Temperatura medida de hora em hora em 28 aeroportos |
-| NOAA, CPC | Chuva observada por dia, análise de pluviômetros |
+| [MERGE](https://ftp.cptec.inpe.br/modelos/tempo/MERGE/GPM), do INPE | Chuva observada por dia e por hora, de satélite e pluviômetros, em grade de 0,1°. Uns 50 MB na primeira vez e 3 MB por dia |
+| NOAA, GFS | As seis horas de chuva que completam o último dia do MERGE enquanto o do INPE não sai. Só a rodada das 00Z |
+| NOAA, CPC | Chuva observada por dia, análise de pluviômetros: completa os dias que já passaram na previsão de 15 dias |
 | [CHIRPS v3](https://www.chc.ucsb.edu/data/chirps3), Universidade da Califórnia | Chuva observada por mês desde 1981, de satélite e pluviômetros. O mês entra como preliminar por volta do dia 2 e vira definitivo na terceira semana |
 | UNIFEI, direto | SASDI, RG2, RG2+RG3 e IASAS, do Atlântico Sul. O servidor dela manda o certificado sem o do emissor, e no Linux a conexão é recusada; a central leva o que falta em `referencias/certificado_rnp.pem` e confere a cadeia até o fim |
 
@@ -222,6 +225,16 @@ O monitor se refaz uma vez por dia. A central pergunta por ele a cada atualizaç
 A chuva mensal até 1980 é a PREC/L, da NOAA, levada ao nível do CHIRPS pela razão entre as médias das duas de 1991 a 2020. O histórico até dezembro de 2025 acompanha a central, em `referencias/chuva_mensal.npz`; ela só baixa os meses seguintes, uns 3 MB cada. O site do monitor continua com a PREC/L, por isso a chuva observada de lá não bate com a daqui.
 
 O RONI é o índice com que a NOAA classifica El Niño e La Niña desde fevereiro de 2026. O ONI fica para comparar com textos antigos.
+
+### Chuva observada
+
+- **O dia** vai das 9h da véspera às 9h, em Brasília (12Z), e leva a data em que acaba. As “últimas 24 horas” são o último dia completo.
+- **Qual MERGE.** O do dia sai por volta das 13h20 e é refeito antes da meia-noite. Até lá vale o MERGE+GFS, que a central monta com o que já está no ar perto das 7h30: 18 horas do MERGE por hora, até as 3h, e as 6 seguintes, até as 9h, previstas pelo GFS das 00Z. A página avisa quando o último dia é o montado.
+- **O montado soma menos.** Em 40 dias de janeiro, fevereiro e novembro de 2026, ele deu de 81% a 90% do MERGE do dia; de 21/12/2026 a 01/01/2027, cerca de 55%. Como isso muda, a central monta também os dias que já têm o do INPE e mostra na página quanto um somou do outro nos últimos 14.
+- **A anomalia** é o previsto menos o observado, em mm. Cada período se compara com a rodada das 00Z de tantos dias antes quantos ele tem: os últimos 7 dias, com a de 7 dias atrás. O previsto é a média dos 31 cenários do GEFS e dos 50 do ECMWF, como eles publicam.
+- **Um pouco de excesso é o comum.** GEFS e ECMWF previram cerca de 30% mais chuva do que o MERGE mediu nos dias 1 a 7, e 45% mais nos dias 8 a 14.
+- **Grades:** 0,25° no mapa de quanto choveu; 0,5° na anomalia e nas médias por bacia, para o observado e os dois modelos estarem nas mesmas células.
+- **Do ECMWF** vem só a soma de cada período, que são dois passos da rodada, uns 54 MB. O robô do site faz a conta e a versão local lê dele o resultado.
 
 ### Chuva nos próximos 15 dias
 
@@ -274,7 +287,7 @@ Diagrama de Hovmöller, altura de 200 hPa, previsão por modelo do NMME, previs�
 
 ## Acrescentar meteorologia e outros fatores
 
-Ponha um CSV em `externos/` e descreva em um JSON. O guia está em [externos/LEIA-ME.md](externos/LEIA-ME.md). Com `"fator": true`, a série entra na conta de Anos de similaridade com peso ajustável na tela. Ainda falta na central a chuva diária do CPTEC, que é melhor que a da NOAA, mas cujo portal só libera uso comercial com autorização por escrito.
+Ponha um CSV em `externos/` e descreva em um JSON. O guia está em [externos/LEIA-ME.md](externos/LEIA-ME.md). Com `"fator": true`, a série entra na conta de Anos de similaridade com peso ajustável na tela.
 
 Para uma fonte baixada automaticamente, siga o exemplo dos índices em `central/fontes/clima.py` e registre a série em `central/series.py`.
 
@@ -332,7 +345,7 @@ No PowerShell, escreva `.\central.bat`. Para os testes, instale `pytest` e `http
 - **Chuva por bacia** vem de grade, de 0,5° na chuva de cada mês e nos próximos 15 dias e de 2° na previsão dos próximos meses: serve para comparar períodos, anos e modelos, não para medir um posto.
 - **Chuva observada por mês** é a do CHIRPS v3. Em 25 meses conferidos, sem contar os secos, a % da média ficou a uma distância típica de 6 a 17 pontos da do CPTEC, conforme a bacia; com a PREC/L, usada até 27/12/2026, a distância era de 10 a 28. Os pontos fracos são o Teles Pires e o Norte em setembro e outubro de 2026: Xingu com 62% e 71%, contra 112% e 90% no CPTEC. Em mm, o CHIRPS soma de 16% a 51% mais que o CPTEC: compare em % da média.
 - **Mês preliminar:** o mês mais novo aparece marcado até sair o dado definitivo. Em 15 meses, um diferiu do outro em 11 pontos da média, em média, e em 5 de dezembro a março. O pior foi setembro de 2026: o Tietê passou de 91% para 228%.
-- **Chuva observada por dia** soma cerca de 10% menos que a do CPTEC e tem poucos postos no Tocantins, no Teles Pires e no Xingu. Aparece só em mm, sem % da média.
+- **Chuva observada por dia** tem duas fontes. Em Chuva observada é o MERGE, do INPE. Nos dias que já passaram de Chuva, 15 dias, é a análise de pluviômetros da NOAA, que soma de 10% a 15% menos que o MERGE e tem poucos postos no Tocantins, no Teles Pires e no Xingu. As duas aparecem só em mm, sem % da média.
 - **Previsão dos europeus**, de chuva e de temperatura, é diferença para a média de 1993 a 2016; a do NMME e a chuva observada, para a de 1991 a 2020. De janeiro a março, uma média de chuva difere da outra em até 4%.
 - **RONI previsto** é conversão da central a partir do Niño 3.4 dos modelos, com erro típico de 0,07 °C só nessa conversão.
 - **SASDI** tem o sinal que a UNIFEI publica: nordeste menos sudoeste do Atlântico Sul. Parte dos estudos usa o contrário.
@@ -369,6 +382,8 @@ O [monitor de teleconexões](https://github.com/miguel-thales/monitor-teleconexo
 A previsão de 15 dias usa dados abertos do ECMWF (Copyright © European Centre for Medium-Range Weather Forecasts, www.ecmwf.int, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)) e do GEFS (NOAA), modificados pela central: médias por bacia, por cidade, por região de parques eólicos e por período. O ECMWF não responde por erro ou omissão nos dados.
 
 As áreas, a carga e parte da temperatura medida vêm do deck do [PrevCarga-DESSEM](https://github.com/ONSBR/prevcarga), Copyright 2026 Operador Nacional do Sistema Elétrico - ONS, [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0), modificados pela central. O resto da temperatura medida vem dos arquivos horários da NOAA e do [arquivo de METAR da Universidade Estadual de Iowa](https://mesonet.agron.iastate.edu/request/download.phtml?network=BR__ASOS); a população, da estimativa de 2026 do IBGE.
+
+A chuva observada por dia é a do [MERGE](https://ftp.cptec.inpe.br/modelos/tempo/MERGE/GPM), do INPE/CPTEC, em [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), como informa o [catálogo do INPE](https://data.inpe.br/bdc/stac/v1/collections/prec_merge_daily-1), modificada pela central: somas por período, médias por bacia e em células maiores e, no último dia, seis horas do GFS (NOAA) no lugar das que ainda não saíram. Referência: [Rozante e outros, 2010](https://doi.org/10.1175/2010WAF2222325.1).
 
 A chuva observada por mês e a média com que a previsão de chuva de 15 dias se compara vêm do [CHIRPS v3](https://doi.org/10.15780/G2JQ0P) (Climate Hazards Center, UC Santa Barbara, CC BY 4.0), modificado pela central: médias em células de 0,5°, por bacia e por período.
 

@@ -17,6 +17,11 @@ export const CHUVA_PCT = classes(SECO_UMIDO, [50, 75, 90, 110, 125, 150], ['até
 const CHUVA = ['chuva0', 'chuva1', 'chuva2', 'chuva3', 'chuva4', 'chuva5'], azuis = (limites, nomes) => ({ limites, itens: nomes.map((nome, i) => ({ nome, cor: `var(--${CHUVA[i]})`, tinta: `var(--${CHUVA[i]}-t)` })) });
 export const CHUVA_DIA = azuis([1, 5, 10, 20, 40], ['até 1 mm', '1 a 5', '5 a 10', '10 a 20', '20 a 40', '40 mm ou mais']);
 export const CHUVA_SOMA = azuis([5, 25, 50, 100, 200], ['até 5 mm', '5 a 25', '25 a 50', '50 a 100', '100 a 200', '200 mm ou mais']);
+/** O que já choveu: uma escala só para 24 horas e para 14 dias, para a cor dizer o mesmo nos quatro mapas. */
+export const CHUVA_CAIU = { limites: [1, 5, 10, 25, 50, 100, 200], itens: ['até 1 mm', '1 a 5', '5 a 10', '10 a 25', '25 a 50', '50 a 100', '100 a 200', '200 mm ou mais'].map((nome, i) => ({ nome, cor: `var(--${i ? `caiu${i}` : 'chuva0'})`, tinta: i > 4 ? 'var(--tinta-inv)' : 'var(--tinta)' })) };
+/** Previsto menos observado, por dias do período: quanto maior ele é, mais largas as classes. −20 redondo ganha cor como +20. */
+const erro = (a, b, c) => classes(SECO_UMIDO, [1e-9 - c, 1e-9 - b, 1e-9 - a, a, b, c], [`−${c} mm ou menos`, `−${c} a −${b}`, `−${b} a −${a}`, 'perto do observado', `+${a} a +${b}`, `+${b} a +${c}`, `+${c} mm ou mais`]);
+export const CHUVA_ERRO = { 1: erro(5, 10, 20), 3: erro(10, 25, 50), 7: erro(20, 50, 100), 14: erro(20, 50, 100) };
 export const MAR = classes(['div-pos3', 'div-pos2', 'div-pos1', 'div-0', 'div-neg1', 'div-neg2', 'div-neg3', 'quente4'], [-2, -1, -0.5, 0.5, 1, 2, 3.5],
   ['−2 °C ou menos', '−2 a −1', '−1 a −0,5', 'perto da média', '+0,5 a +1', '+1 a +2', '+2 a +3,5', '+3,5 °C ou mais']);
 const FRIO_QUENTE = ['div-pos3', 'div-pos2', 'div-pos1', 'div-0', 'div-neg1', 'div-neg2', 'div-neg3', 'quente4'];
@@ -149,7 +154,7 @@ export function mapa(op) {
 
   function desenhar(larg) {
     const k = larg / (a.leste - a.oeste), alto = (a.norte - a.sul) * k, rotulos = op.mini ? 0 : 16;
-    const px = (lon) => (lon - a.oeste) * k, py = (lat) => (a.norte - lat) * k, f = (v) => v.toFixed(1);
+    const px = (lon) => (lon - a.oeste) * k, py = (lat) => (a.norte - lat) * k, f = (v) => (v + 1e-6).toFixed(1); // a soma desempata: a borda de duas células vizinhas arredonda igual, sem vão entre elas
     const svg = s('svg', { viewBox: `0 0 ${larg} ${Math.round(alto + rotulos)}`, height: Math.round(alto + rotulos), tabindex: 0, role: 'img', 'aria-label': `${op.titulo}. Use as setas para percorrer o mapa.` });
     svg.append(s('defs', {}, s('clipPath', { id }, s('rect', { width: larg, height: alto }))));
     const g = s('g', { 'clip-path': `url(#${id})` }, s('rect', { width: larg, height: alto, fill: 'var(--terra)' }));

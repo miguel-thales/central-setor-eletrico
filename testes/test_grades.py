@@ -112,6 +112,23 @@ def test_grade_diaria_desiste_da_celula_quando_falta_mais_da_metade():
     assert saida[linha(0), coluna] == saida[linha(-10), coluna] == pytest.approx(2) and np.isnan(saida[linha(-20), coluna])
 
 
+def test_grade_fina_conserva_a_media_e_cabe_na_diaria():
+    """A mesma chuva nas duas grades: quatro células finas em volta de uma de 0,5° dão o que ela tem."""
+    g = (-60.05, 0.1, 924, 239.95, 0.1, 1001)  # a do MERGE por dia
+    v = np.add.outer(g[0] + g[1] * np.arange(g[2]), (g[3] + g[4] * np.arange(g[5])) / 10)
+    fino, diario = grades.para_grade(v, g, grades.FINA).reshape(grades.FINA[2], -1), grades.para_diaria(v, g).reshape(grades.DIARIA[2], -1)
+    np.testing.assert_allclose(fino[2:-2:2, 2:-2:2], diario[1:-1, 1:-1], atol=1e-6)
+    assert fino[0, 0] == pytest.approx(-36 + 27.8, abs=0.01)
+
+
+def test_terra_firme_deixa_o_mar_de_fora():
+    for grade in (grades.DIARIA, grades.FINA):
+        lat0, dlat, nlat, lon0, dlon, nlon = grade
+        dentro = lambda lat, lon: round((lat - lat0) / dlat) * nlon + round((lon + 360 - lon0) / dlon) in set(grades.terra(grade).tolist())
+        assert all(dentro(*p) for p in ((-15.5, -47.5), (-12, -76), (-33, -56), (-3, -44.5))) and not any(dentro(*p) for p in ((-25, -44), (-10, -35), (-20, -75), (4, -45)))
+        assert 0.55 < len(grades.terra(grade)) / (nlat * nlon) < 0.65
+
+
 def test_peso_diario_soma_um_e_cai_no_lugar_certo():
     w, d = grades.pesos_diaria(), grades.DIARIA
     i = np.arange(w.shape[1])

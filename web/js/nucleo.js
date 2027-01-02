@@ -24,6 +24,8 @@ export const h = (nome, attrs, ...filhos) => povoar(document.createElement(nome)
 export const s = (nome, attrs, ...filhos) => povoar(document.createElementNS('http://www.w3.org/2000/svg', nome), attrs, filhos);
 /** Frase que só vale na página, como “clique” ou “mais abaixo”: não vai na imagem nem no arquivo exportado. */
 export const soNaPagina = (texto) => h('span', { class: 'so-na-pagina' }, texto);
+/** O contrário: o que a página já diz em outro lugar, mas a imagem precisa levar junto. */
+export const soNaImagem = (texto) => h('span', { class: 'so-na-imagem' }, texto);
 
 // ---------------------------------------------------------------- formatos
 

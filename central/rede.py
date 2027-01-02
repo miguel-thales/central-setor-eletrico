@@ -75,6 +75,7 @@ POLITICAS = {
     "ecmwf_nuvem": Politica(paralelo=10, intervalo=0),  # o espelho do Google, só no robô do site: milhares de pedaços pequenos
     "metar": Politica(paralelo=1, intervalo=1),
     "cpc": Politica(paralelo=2, intervalo=0.3),
+    "merge": Politica(paralelo=3, intervalo=0.1),
     "chirps": Politica(paralelo=3, intervalo=0.2),
 }
 

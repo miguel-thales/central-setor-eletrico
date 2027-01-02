@@ -34,6 +34,7 @@ A_MONTANTE = {"PARANA": ("PARANAIBA", "GRANDE", "TIETE", "PARANAPANEMA", "PARANA
 BRASIL = (-36, 8, 278, 327)    # latitude e longitude (0 a 360) dos mapas de chuva
 # Chuva por dia e por mês: cada fonte tem a sua grade, e todas passam para a do GEFS sobre o Brasil, para a conta por bacia ser a mesma.
 DIARIA = (-36.0, 0.5, 89, 278.0, 0.5, 99)
+FINA = (-36.0, 0.25, 177, 278.0, 0.25, 197)  # a mesma área na grade do GFS: só para desenhar a chuva observada, que vem a cada 0,1°
 
 
 @dataclass(frozen=True)
@@ -205,6 +206,16 @@ def pesos_bacia(c: Campo, bacia: str) -> np.ndarray:
     return np.array([f.get(int(k), 0.0) for k in c.celulas])
 
 
+@lru_cache(maxsize=2)
+def terra(grade: tuple) -> np.ndarray:
+    """Células com o centro em terra firme, pela linha de costa dos mapas."""
+    lat, lon = (m.ravel() for m in np.meshgrid(grade[0] + grade[1] * np.arange(grade[2]), (grade[3] + grade[4] * np.arange(grade[5]) + 180) % 360 - 180, indexing="ij"))
+    dentro = np.zeros(lat.shape, bool)
+    for anel in contornos()["costa"]:
+        dentro ^= _dentro(lon, lat, anel)
+    return np.flatnonzero(dentro)
+
+
 @lru_cache(maxsize=1)
 def pesos_diaria() -> np.ndarray:
     """[bacia, célula de DIARIA], na ordem de BACIAS. Cada linha soma 1."""
@@ -215,29 +226,33 @@ def pesos_diaria() -> np.ndarray:
     return w
 
 
-@lru_cache(maxsize=8)
-def _sobreposicao(grade: tuple) -> tuple[tuple[np.ndarray, np.ndarray], ...]:
-    """Para linhas e para colunas: quais da grade tocam DIARIA, e quanto de cada uma cai em cada linha ou coluna dela, em graus."""
+@lru_cache(maxsize=12)
+def _sobreposicao(grade: tuple, alvo: tuple) -> tuple[tuple[np.ndarray, np.ndarray], ...]:
+    """Para linhas e para colunas: quais da grade tocam a de chegada, e quanto de cada uma cai em cada linha ou coluna dela, em graus."""
     def eixo(c0, dc, nc, s0, ds, ns, volta):
-        alvo, fonte = c0 + dc * np.arange(nc)[:, None], s0 + ds * np.arange(ns)[None, :]
+        chega, fonte = c0 + dc * np.arange(nc)[:, None], s0 + ds * np.arange(ns)[None, :]
         fonte = fonte % 360 if volta else fonte
-        comum = np.minimum(alvo + dc / 2, fonte + abs(ds) / 2) - np.maximum(alvo - dc / 2, fonte - abs(ds) / 2)
+        comum = np.minimum(chega + dc / 2, fonte + abs(ds) / 2) - np.maximum(chega - dc / 2, fonte - abs(ds) / 2)
         comum = np.where(comum > 1e-6, comum, 0)
         quais = np.flatnonzero(comum.any(axis=0))
         return quais, comum[:, quais]
 
-    return eixo(*DIARIA[:3], *grade[:3], False), eixo(*DIARIA[3:], *grade[3:], True)
+    return eixo(*alvo[:3], *grade[:3], False), eixo(*alvo[3:], *grade[3:], True)
 
 
-def para_diaria(v: np.ndarray, grade: tuple) -> np.ndarray:
-    """Um campo [latitude, longitude] de qualquer grade, em média por célula de DIARIA. Falta metade, falta a célula."""
-    (i, linhas), (j, colunas) = _sobreposicao(grade)
+def para_grade(v: np.ndarray, grade: tuple, alvo: tuple) -> np.ndarray:
+    """Um campo [latitude, longitude] de qualquer grade, em média por célula de outra. Falta metade, falta a célula."""
+    (i, linhas), (j, colunas) = _sobreposicao(grade, alvo)
     v = v[np.ix_(i, j)]
     tem = np.isfinite(v)
     # einsum e não @: as matrizes são pequenas e chegam às centenas, e o @ perderia mais tempo dividindo a conta entre os núcleos do que fazendo.
     soma, area = (np.einsum("ab,cb->ac", np.einsum("ab,bc->ac", linhas, x), colunas) for x in (np.where(tem, v, 0), tem.astype(float)))
     with np.errstate(invalid="ignore", divide="ignore"):
-        return np.where(area >= 0.5 * DIARIA[1] * DIARIA[4], soma / area, np.nan).ravel()
+        return np.where(area >= 0.5 * alvo[1] * alvo[4], soma / area, np.nan).ravel()
+
+
+def para_diaria(v: np.ndarray, grade: tuple) -> np.ndarray:
+    return para_grade(v, grade, DIARIA)
 
 
 def nas_cidades(c: Campo, onde: list[tuple[float, float]]) -> np.ndarray:

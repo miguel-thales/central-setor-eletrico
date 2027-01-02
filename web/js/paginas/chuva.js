@@ -163,7 +163,7 @@ const COMO_LER = [
   'A semana operativa vai de sábado a sexta. O dia da chuva vai das 9h da véspera às 9h, em Brasília.',
   'GEFS e ECMWF chovem mais do que os pluviômetros medem: nas rodadas conferidas, cerca de 30% a mais nos dias 1 a 7 e 45% a mais nos dias 8 a 14. Por isso a % compara cada modelo com a média dele mesmo para a época, tirada de rodadas passadas e da chuva observada (CHIRPS v3). Contra a média observada, quase tudo pareceria acima do normal.',
   'Os mm são os que o modelo publica, sem correção. Não os some à chuva observada.',
-  'A chuva observada é a análise de pluviômetros da NOAA. Ela soma cerca de 10% menos que a do CPTEC e tem poucos postos no Tocantins, no Teles Pires e no Xingu; por isso aparece só em mm.',
+  ['A chuva observada é a análise de pluviômetros da NOAA. Ela soma de 10% a 15% menos que o MERGE, do INPE, que está em ', h('a', { href: '#chuva-observada' }, 'Chuva observada'), ', e tem poucos postos no Tocantins, no Teles Pires e no Xingu; por isso aparece só em mm.'],
   'O contorno das bacias no mapa é a área em que a média é medida. No Madeira, no São Francisco, no Uruguai e no Tocantins ela para perto de Santo Antônio, Sobradinho, Foz do Chapecó e Tucuruí: a chuva que cai dali até a foz não entra na conta.',
   'Isto é previsão de chuva, não de vazão: quanto dela vira ENA depende do solo e da chuva das semanas anteriores.',
 ];

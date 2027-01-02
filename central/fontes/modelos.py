@@ -14,7 +14,7 @@ import numpy as np
 from .. import grib
 from ..rede import Cliente, trocar
 
-GEFS = "https://noaa-gefs-pds.s3.amazonaws.com"
+GEFS, GFS = "https://noaa-gefs-pds.s3.amazonaws.com", "https://noaa-gfs-bdp-pds.s3.amazonaws.com"
 ECMWF = ("https://storage.googleapis.com/ecmwf-open-data", "https://data.ecmwf.int/forecasts")  # o espelho responde mais rápido que a origem
 CENARIOS = 40  # menos que isso no índice do ECMWF: a rodada ainda está sendo feita
 
@@ -35,25 +35,33 @@ def datas(pasta: Path) -> list[date]:
     return sorted(date.fromisoformat(a.stem) for a in pasta.glob("????-??-??.npz"))
 
 
-def campos_gefs(cliente: Cliente, rodada: date, hora: int, variaveis: tuple[str, ...], nivel: str, quando: str, de: int, unidade: str) -> list[grib.CampoGrib]:
-    """Média dos 31 membros, um campo por variável. `quando`: como o índice diz o instante, ou a janela que vai de `de` a `hora`."""
-    base = f"{GEFS}/gefs.{rodada:%Y%m%d}/00/atmos/pgrb2ap5/geavg.t00z.pgrb2a.0p50.f{hora:03d}"
+def _campos_noaa(cliente: Cliente, modelo: str, base: str, rodada: date, hora: int, variaveis: tuple[str, ...], nivel: str, quando: str, de: int, unidade: str) -> list[grib.CampoGrib]:
     linhas, saida = [l.split(":") for l in cliente.pedir(f"{base}.idx").text.splitlines()], []
     for variavel in variaveis:
         k = next((i for i, l in enumerate(linhas) if l[3:6] == [variavel, nivel, quando]), None)
         if k is None or k + 1 == len(linhas):
-            raise ValueError(f"o índice do GEFS não traz {variavel} no passo {hora}")
+            raise ValueError(f"o índice do {modelo} não traz {variavel} no passo {hora}")
         ini = int(linhas[k][1])
         c = grib.abrir(cliente.trecho(base, ini, int(linhas[k + 1][1]) - ini))
         if (c.rodada, c.de, c.ate, c.unidade) != (f"{rodada:%Y%m%d}00", de, hora, unidade):
-            raise ValueError(f"o GEFS mandou {c.nome} de {c.de} a {c.ate} h da rodada {c.rodada}, em {c.unidade}")
+            raise ValueError(f"o {modelo} mandou {c.nome} de {c.de} a {c.ate} h da rodada {c.rodada}, em {c.unidade}")
         saida.append(c)
     return saida
+
+
+def campos_gefs(cliente: Cliente, rodada: date, hora: int, variaveis: tuple[str, ...], nivel: str, quando: str, de: int, unidade: str) -> list[grib.CampoGrib]:
+    """Média dos 31 membros, um campo por variável. `quando`: como o índice diz o instante, ou a janela que vai de `de` a `hora`."""
+    return _campos_noaa(cliente, "GEFS", f"{GEFS}/gefs.{rodada:%Y%m%d}/00/atmos/pgrb2ap5/geavg.t00z.pgrb2a.0p50.f{hora:03d}", rodada, hora, variaveis, nivel, quando, de, unidade)
 
 
 def janela_gefs(cliente: Cliente, rodada: date, hora: int, variavel: str, nivel: str, conta: str, unidade: str) -> grib.CampoGrib:
     """Média dos 31 membros nas 6 horas que terminam em `hora`. `conta`: acc (soma), max ou min."""
     return campos_gefs(cliente, rodada, hora, (variavel,), nivel, f"{hora - 6}-{hora} hour {conta} fcst", hora - 6, unidade)[0]
+
+
+def chuva_gfs(cliente: Cliente, rodada: date, hora: int) -> grib.CampoGrib:
+    """Chuva das 6 horas que terminam em `hora`, em mm, no GFS: um cenário só, em grade de 0,25°."""
+    return _campos_noaa(cliente, "GFS", f"{GFS}/gfs.{rodada:%Y%m%d}/00/atmos/gfs.t00z.pgrb2.0p25.f{hora:03d}", rodada, hora, ("APCP",), "surface", f"{hora - 6}-{hora} hour acc fcst", hora - 6, "kg m**-2")[0]
 
 
 def _itens_ecmwf(cliente: Cliente, base: str, rodada: date, hora: int, unica: bool) -> tuple[str, list[dict]]:

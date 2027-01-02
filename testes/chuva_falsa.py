@@ -3,7 +3,7 @@ import io
 import json
 import tarfile
 from dataclasses import replace
-from datetime import date
+from datetime import date, datetime
 
 import numpy as np
 import pandas as pd
@@ -11,7 +11,8 @@ import requests
 from PIL import Image
 
 from central import chuva_mensal, grades, rede
-from central.fontes import chuva
+from central.fontes import chuva, merge
+from central.fontes.modelos import GFS
 
 GRADE = (10.0, -0.5, 101, 275.0, 0.5, 111)  # um pedaço do mundo que cobre o Brasil, do norte para o sul, como vem das fontes
 N = grades.DIARIA[2] * grades.DIARIA[5]
@@ -31,6 +32,25 @@ def grib(mm, unidade: str, rodada: date, de: int, ate: int) -> bytes:
     }.items():
         e.codes_set(h, k, v)
     e.codes_set_values(h, (np.broadcast_to(np.asarray(mm, float), (nlat, nlon)) * (0.001 if unidade == "m" else 1)).ravel())
+    dado = e.codes_get_message(h)
+    e.codes_release(h)
+    return dado
+
+
+def grib_merge(mm, quando: datetime) -> bytes:
+    """Um arquivo do MERGE, por dia ou por hora: a chuva do período que termina em `quando`, com a data como se fosse uma rodada. `mm`: um número ou uma matriz em GRADE."""
+    import eccodes as e
+
+    lat0, dlat, nlat, lon0, dlon, nlon = GRADE
+    h = e.codes_grib_new_from_samples("regular_ll_sfc_grib2")
+    for k, v in {
+        "centre": 255, "tablesVersion": 1, "localTablesVersion": 0, "Ni": nlon, "Nj": nlat, "latitudeOfFirstGridPointInDegrees": lat0, "longitudeOfFirstGridPointInDegrees": lon0,
+        "latitudeOfLastGridPointInDegrees": lat0 + dlat * (nlat - 1), "longitudeOfLastGridPointInDegrees": lon0 + dlon * (nlon - 1), "iDirectionIncrementInDegrees": dlon,
+        "jDirectionIncrementInDegrees": -dlat, "dataDate": int(f"{quando:%Y%m%d}"), "dataTime": int(f"{quando:%H%M}"), "productDefinitionTemplateNumber": 0,
+        "parameterCategory": 15, "parameterNumber": 5, "typeOfFirstFixedSurface": 1, "packingType": "grid_simple", "bitsPerValue": 16,
+    }.items():
+        e.codes_set(h, k, v)
+    e.codes_set_values(h, np.broadcast_to(np.asarray(mm, float), (nlat, nlon)).ravel())
     dado = e.codes_get_message(h)
     e.codes_release(h)
     return dado
@@ -120,7 +140,7 @@ class Nuvem:
         monkeypatch.setattr(chuva, "_hoje", lambda: hoje)
         monkeypatch.setattr(chuva, "_LATINA", (34.75, -0.5, 190, 240.25, 0.5, 172))  # dez vezes mais grossas, para o teste andar
         monkeypatch.setattr(chuva, "_MUNDO", (59.75, -0.5, 240, -179.75, 0.5, 720))
-        for fonte in ("gefs", "ecmwf", "ecmwf_nuvem", "monitor", "cpc", "chirps"):  # sem espera entre chamadas nem novas tentativas
+        for fonte in ("gefs", "ecmwf", "ecmwf_nuvem", "monitor", "cpc", "merge", "chirps"):  # sem espera entre chamadas nem novas tentativas
             monkeypatch.setitem(rede.POLITICAS, fonte, replace(rede.POLITICAS[fonte], intervalo=0, tentativas=1))
         return self
 
@@ -207,6 +227,22 @@ class Nuvem:
         """A mesma chuva em todo lugar. `mes`: como 2026-11."""
         t, grade = pd.Timestamp(mes), chuva._MUNDO if preliminar else chuva._LATINA
         self.arquivos[(chuva.PRELIMINAR if preliminar else chuva.DEFINITIVO).format(t)] = arquivo_chirps(lambda lat, lon: 0 * lat + mm, grade, preliminar)
+
+    def merge(self, dia: date, mm):
+        """O dia que acaba às 12Z, como o INPE publica no começo da tarde."""
+        self.arquivos[merge.DO_DIA.format(dia)] = grib_merge(mm, datetime(dia.year, dia.month, dia.day, 12))
+
+    def merge_hora(self, quando: datetime, mm):
+        """A hora que termina em `quando`, em UTC."""
+        self.arquivos[merge.DA_HORA.format(quando)] = grib_merge(mm, quando)
+
+    def gfs(self, rodada: date, mm, hora: int = 12):
+        """A chuva das 6 horas que terminam em `hora`."""
+        outro, campo, d = grib(99, "mm", rodada, 0, hora), grib(mm, "mm", rodada, hora - 6, hora), f"d={rodada:%Y%m%d}00"
+        base = f"{GFS}/gfs.{rodada:%Y%m%d}/00/atmos/gfs.t00z.pgrb2.0p25.f{hora:03d}"
+        self.arquivos[base] = campo + outro  # o GFS traz também a soma desde o começo da rodada
+        self.arquivos[f"{base}.idx"] = (f"1:0:{d}:APCP:surface:{hora - 6}-{hora} hour acc fcst:\n2:{len(campo)}:{d}:APCP:surface:0-{hora} hour acc fcst:\n"
+                                        f"3:{len(campo) + len(outro)}:{d}:CPOFP:surface:{hora} hour fcst:\n").encode()
 
     def observada(self, dia: date, mm: float):
         """Terra com `mm` e, a leste de 45° O, falta."""

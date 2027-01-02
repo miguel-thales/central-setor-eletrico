@@ -7,6 +7,7 @@ const TEMAS = [
   ['', [['mesa', 'Mesa', 'M3 3h7v9H3zM14 3h7v5h-7zM14 12h7v9h-7zM3 16h7v5H3z'], ['radar', 'Fora do comum', 'M12 3v2M12 19v2M3 12h2M19 12h2M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 5a7 7 0 1 0 0 14 7 7 0 0 0 0-14z']]],
   ['Água, carga e geração', [['hidrologia', 'Hidrologia', 'M2 7c2 0 3-2 5-2s3 2 5 2 3-2 5-2 3 2 5 2M2 13c2 0 3-2 5-2s3 2 5 2 3-2 5-2 3 2 5 2M2 19c2 0 3-2 5-2s3 2 5 2 3-2 5-2 3 2 5 2'],
     ['ena', 'ENA', 'M3 3v18h18M6 17c2 0 2-7 5-7s3 4 5 4 2-8 5-8M6 19c4 0 5-4 8-4s4 2 7 2'],
+    ['chuva-observada', 'Chuva observada', 'M7 3h10v3a5 5 0 0 1-3 4.600V21h-4V10.600A5 5 0 0 1 7 6zM10 14h2M10 17.500h2'],
     ['carga', 'Carga e geração', 'M2 12h4l3-8 5 16 3-8h5'], ['carga-liquida', 'Carga líquida', 'M3 21V9h4v12M10 21v-7h4v7M17 21v-10h4v10M3 5h4M10 3v6l-2-2M10 9l2-2M17 7h4'], ['programa', 'Programa do dia', 'M4 5h16v16H4zM8 2v5M16 2v5M8 12h8M8 16h5'], ['termicas', 'Térmicas', 'M12 3c1 4 5 6 5 11a5 5 0 0 1-10 0c0-2 1-4 2-5 0 2 1 3 2 3 1-3-1-6 1-9z'],
     ['sobra', 'Sobra de energia', 'M13 2L5 13h5l-1 9 8-12h-5zM3 3l18 18']]],
   ['Operação do sistema', [['operacao', 'Operação do dia', 'M4 4h6v5H4zM14 4h6v5h-6zM9 15h6v5H9zM10 6.500h4M7 9l4 6M17 9l-4 6'],

@@ -1,4 +1,4 @@
-"""Campos em GRIB2, o formato das previsões e da chuva observada do CPTEC. Quem abre é a ecCodes, biblioteca do ECMWF."""
+"""Campos em GRIB2, o formato das previsões e da chuva observada do INPE. Quem abre é a ecCodes, biblioteca do ECMWF."""
 from __future__ import annotations
 
 import threading

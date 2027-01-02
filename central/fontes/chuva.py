@@ -32,7 +32,8 @@ CHIRPS = "https://data.chc.ucsb.edu/products/CHIRPS/v3.0"
 DEFINITIVO, PRELIMINAR = CHIRPS + "/monthly/latam/bils/chirps-v3.0.{:%Y%m}.tar.gz", CHIRPS + "/prelim/monthly/global/tifs/chirps-v3.0.{:%Y.%m}.tif"
 
 DIAS_GEFS, DIAS_ECMWF = 15, 14     # dias inteiros de pluviômetro que cabem em cada rodada
-RODADAS = 4                        # na primeira vez, e depois de dias desligada: quantas rodadas do GEFS buscar
+RODADAS = 4                        # na primeira vez, e depois de dias desligada: quantas rodadas do GEFS buscar, na temperatura
+ATRAS = 16                         # e na chuva: a dos últimos 14 dias observados se compara com a rodada de antes deles (merge.py)
 OBSERVADOS, REVER = 45, 3          # dias de chuva observada na primeira vez, e quantos dos últimos conferir de novo
 _CPC_GRADE = (-36.25, 0.5, 90, 0.25, 0.5, 720)  # as linhas do arquivo que cobrem o Brasil
 _CPC_INICIO, _CPC_BYTES = 107 * 720 * 4, 90 * 720 * 4
@@ -85,14 +86,15 @@ def rodada_gefs(cliente: Cliente, rodada: date) -> dict[str, np.ndarray]:
 
 # ---------------------------------------------------------------- ECMWF
 
-def _acumulado_ecmwf(cliente: Cliente, base: str, rodada: date, hora: int, andou) -> np.ndarray:
+def _acumulado_ecmwf(cliente: Cliente, base: str, rodada: date, hora: int, andou=lambda: None) -> np.ndarray:
     """[cenário, célula]: chuva desde o início da rodada até `hora`, em mm."""
-    campos = []
-    for onde in cenarios_ecmwf(cliente, base, rodada, hora, "tp"):
+    def cenario(onde: tuple[str, int, int]) -> np.ndarray:
         c = campo_ecmwf(cliente, onde, rodada, hora, "tp", 0, "m")
-        campos.append(1000 * para_diaria(c.v, c.grade))
         andou()
-    return np.array(campos)
+        return 1000 * para_diaria(c.v, c.grade)
+
+    with ThreadPoolExecutor(cliente.politica.paralelo) as ex:
+        return np.array([*ex.map(cenario, cenarios_ecmwf(cliente, base, rodada, hora, "tp"))])
 
 
 def _rodada_ecmwf(cliente: Cliente, base: str, rodada: date, aviso) -> str:
@@ -194,7 +196,7 @@ def _colher(rel: Relatorio, chave: str, faz) -> bool | None:
 def gefs(aviso=lambda _: None) -> Relatorio:
     """As rodadas das 00Z que faltam entre as mais recentes, da mais nova para a mais velha."""
     rel, cliente, tem = Relatorio("gefs"), Cliente("gefs"), set(guardadas("gefs"))
-    for rodada in (_hoje() - timedelta(days=k) for k in range(RODADAS)):
+    for rodada in (_hoje() - timedelta(days=k) for k in range(ATRAS)):
         if rodada in tem:
             rel.iguais += 1
             continue

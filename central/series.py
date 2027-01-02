@@ -634,7 +634,7 @@ SERIES: list[Serie] = [
           {"mm": Campo("Chuva no mês", "mm", 0, "soma"), "normal": Campo("Média de 1991 a 2020", "mm", 0, "soma")}, ("chuva_mensal",),
           lambda: f"select data, dim, mm, normal from {ler_parquet(brutos('chuva_mensal'))} order by dim, data",
           "Média na área da bacia, do CHIRPS v3, que junta satélite e pluviômetros, com contornos do IBGE. Até 1980, a análise PREC/L da NOAA, levada ao nível do CHIRPS. "
-          "O mês mais novo é preliminar até a terceira semana do mês seguinte. Em mm, o CHIRPS soma mais que o CPTEC: compare em % da média. "
+          "O mês mais novo é preliminar até a terceira semana do mês seguinte. Em mm, o CHIRPS soma mais que o MERGE, do INPE: compare em % da média. "
           "Paraná é toda a área a montante de Itaipu; São Francisco, até Sobradinho; Madeira, até Santo Antônio."),
     Serie("chuva.prevista", "Chuva prevista por bacia", "Clima", "Monitor", "nmme e c3s", "M", "Bacia",
           {"nmme": Campo("NMME", "mm"), "europeus": Campo("Média dos europeus", "mm"), "normal": Campo("Média de 1991 a 2020", "mm"),
@@ -644,7 +644,11 @@ SERIES: list[Serie] = [
     Serie("chuva.observada", "Chuva observada por dia e bacia", "Clima", "NOAA", "CPC Unified Gauge", "D", "Bacia", {"mm": Campo("Chuva no dia", "mm", 1, "soma")},
           ("chuva_observada",), lambda: f"select data, dim, mm from {ler_parquet(brutos('chuva_observada'))} order by dim, data",
           "Média na área da bacia, da análise de pluviômetros da NOAA em grade de 0,5°. O dia vai das 9h da véspera às 9h, em Brasília, e a NOAA refaz os dois últimos. "
-          "Soma cerca de 10% menos que a do CPTEC e tem poucos postos no Tocantins, no Teles Pires e no Xingu."),
+          "Soma de 10% a 15% menos que o MERGE, do INPE, e tem poucos postos no Tocantins, no Teles Pires e no Xingu."),
+    Serie("chuva.merge", "Chuva observada por dia e bacia, MERGE", "Clima", "INPE", "MERGE, GPM diário", "D", "Bacia", {"mm": Campo("Chuva no dia", "mm", 1, "soma")},
+          ("chuva_merge",), lambda: f"select data, dim, mm from {ler_parquet(brutos('chuva_merge'))} order by dim, data",
+          "Média na área da bacia, do MERGE, que junta satélite e pluviômetros em grade de 0,1°. O dia vai das 9h da véspera às 9h, em Brasília. O INPE publica o arquivo por volta das 13h20 e o refaz antes da meia-noite. "
+          "A central guarda desde novembro de 2026."),
     Serie("chuva.gefs", "Chuva prevista por dia e bacia, GEFS", "Clima", "NOAA", "GEFS", "D", "Bacia",
           {"mm": Campo("Chuva no dia", "mm", 1, "soma"), "media": Campo("Média do GEFS para a época", "mm", 1, "soma")}, ("chuva_gefs",),
           lambda: f"select data, dim, arg_max(mm, rodada) mm, arg_max(media, rodada) media from {ler_parquet(brutos('chuva_gefs'))} group by all order by dim, data",

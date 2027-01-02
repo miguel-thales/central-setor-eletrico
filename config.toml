@@ -30,7 +30,8 @@ endereco = "https://miguel-thales.github.io/monitor-teleconexoes/data"
 [previsao]
 # Previsão de chuva e de temperatura do ECMWF, 50 cenários: cerca de 110 MB por dia. false desliga só ela; o GEFS continua.
 ecmwf = true
-# De onde vem a temperatura do ECMWF já calculada: são 800 MB por rodada, e quem faz a conta é o robô do site. "" faz a conta nesta máquina.
+# De onde vem, já calculado, o que pesa no ECMWF: a temperatura, 800 MB por rodada, e a chuva que ele previa para os últimos dias, até 220 MB por dia.
+# Quem faz a conta é o robô do site. "" faz a conta nesta máquina.
 site = "https://miguel-thales.github.io/central-setor-eletrico"
 
 [dados]

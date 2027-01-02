@@ -44,10 +44,8 @@ Um ponto sem vírgula é decimal: `1.234` é lido como 1,234, não como mil duze
 - O fator entra na receita **Hidrologia e clima** com peso 1, o mesmo da ENA, dividido entre os locais do arquivo. Em **Pesos próprios** você muda o peso.
 - A tabela “Qual receita acertou mais no histórico” mostra se o fator ajudou.
 
-## O que ainda não vem pronto
+## O que já vem pronto
 
-Chuva diária, previsão de chuva para os próximos dias e temperatura. O ONS descontinuou o conjunto “Precipitação Diária Observada”, que só cobre 2020 e 2021, e esta pasta é a porta de entrada.
-
-A central já baixa sozinha os índices climáticos, a chuva mensal por bacia desde 1950 e a previsão sazonal do NMME e dos modelos europeus: estão em Séries, no grupo Clima.
+A central já baixa sozinha os índices climáticos, a chuva de cada mês por bacia desde 1950, a de cada dia, pelo MERGE e pela NOAA, e a previsão de chuva e de temperatura dos próximos dias e meses: estão em Séries, no grupo Clima. Esta pasta é para o que não está lá.
 
 Nada desta pasta sai na cópia de leitura (`central.bat exportar`).

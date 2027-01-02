@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from . import chuva_mensal, grades, quinzena, temperatura
+from . import chuva_mensal, chuva_observada, grades, quinzena, temperatura
 from .indices import INDICES, LOCAIS, _valores
 from .previsao import CONJUNTOS
 from .series import ler
@@ -72,4 +72,4 @@ def series() -> dict:
     return {"ano0": ANO0, "mes": ref.month, "ano": ref.year, "ena": {d: [limpo(l, 1) for l in ena_seguinte(d, ref.year, versao)] for d in LOCAIS}, "indices": indices}
 
 
-MAPAS = {"contornos": contornos, "mar": mar, "chuva": chuva, "meses": meses, "series": series, "quinzena": quinzena.mapa, "temperatura": temperatura.mapa}
+MAPAS = {"contornos": contornos, "mar": mar, "chuva": chuva, "meses": meses, "series": series, "quinzena": quinzena.mapa, "chuva-observada": chuva_observada.mapa, "temperatura": temperatura.mapa}

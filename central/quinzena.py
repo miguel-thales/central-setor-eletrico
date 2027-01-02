@@ -35,9 +35,9 @@ def _abrir(fonte: str, dia: date) -> dict[str, np.ndarray]:
         return {k: z[k] for k in z.files}
 
 
-def _tabela_observada() -> pd.DataFrame:
-    dias = guardadas("observada")
-    return grades.linhas(dias, mm=grades.media_bacias(np.array([_abrir("observada", d)["mm"] for d in dias], float))).dropna(subset="mm")
+def _tabela_observada(fonte: str = "observada") -> pd.DataFrame:
+    dias = guardadas(fonte)
+    return grades.linhas(dias, mm=grades.media_bacias(np.array([_abrir(fonte, d)["mm"] for d in dias], float))).dropna(subset="mm")
 
 
 def _tabela_gefs() -> pd.DataFrame:
@@ -63,7 +63,7 @@ def _tabela_ecmwf() -> pd.DataFrame:
     return pd.concat(partes, ignore_index=True)
 
 
-TABELAS = {"observada": _tabela_observada, "gefs": _tabela_gefs, "ecmwf": _tabela_ecmwf}
+TABELAS = {"observada": _tabela_observada, "merge": lambda: _tabela_observada("merge"), "gefs": _tabela_gefs, "ecmwf": _tabela_ecmwf}
 
 
 def derivar(aviso=lambda _: None) -> dict[str, str]:
